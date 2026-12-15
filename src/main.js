@@ -113,6 +113,7 @@ let draggingSplit = false;
 // Batch processing queue
 const batchQueue = [];
 let batchRunning = false;
+let billingReady = false;
 
 // Update GPU / CPU badges
 $('engineLabel').textContent = renderer.backend === 'webgl2' ? 'WebGL2 GPU' : 'Canvas 2D CPU';
@@ -139,7 +140,7 @@ function applyTheme(theme) {
   } catch {
     // Ignore storage errors
   }
-  if (typeof syncCustomBrandUi === 'function') {
+  if (billingReady) {
     syncCustomBrandUi();
   }
 }
@@ -1601,6 +1602,7 @@ const billing = createBillingManager({
   onRequireUpgrade: openUpgradeModal,
   onToast: toast,
 });
+billingReady = true;
 
 $('accountStatusBtn').addEventListener('click', () => {
   const st = billing.getState();
