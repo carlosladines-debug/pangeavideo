@@ -1,0 +1,18 @@
+# Ignore desktop binaries, Rust build artifacts, local env secrets, and dev tools on Vercel
+src-tauri/
+installers/
+native/
+scripts/
+tests/
+supabase/
+models/
+.github/
+.env
+.env.*
+!.env.example
+dist/
+node_modules/
+*.dmg
+*.exe
+*.zip
+.DS_Store

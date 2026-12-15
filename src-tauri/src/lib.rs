@@ -1,0 +1,470 @@
+use serde::{Deserialize, Serialize};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+static SESSION_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemCapabilities {
+    pub ffmpeg_available: bool,
+    pub ffmpeg_path: Option<String>,
+    pub ffmpeg_version: Option<String>,
+    pub platform: String,
+    pub arch: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscodeOptions {
+    pub session_id: String,
+    pub output_name: String,
+    pub format: String,
+    pub width: u32,
+    pub height: u32,
+    pub bitrate: u32,
+    #[serde(default)]
+    pub ai_upscale: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscodeResult {
+    pub output_path: String,
+    pub size_bytes: u64,
+}
+
+/// Resolves the FFmpeg executable across env override, bundled sidecar, PATH,
+/// and standard macOS/Linux/Windows installation directories.
+pub fn resolve_ffmpeg_path() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    if let Ok(env_path) = std::env::var("PANGEA_FFMPEG_PATH") {
+        if !env_path.trim().is_empty() {
+            candidates.push(PathBuf::from(env_path));
+        }
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" }));
+        }
+    }
+
+    if cfg!(windows) {
+        candidates.push(PathBuf::from("ffmpeg.exe"));
+        candidates.push(PathBuf::from(r"C:\ffmpeg\bin\ffmpeg.exe"));
+        candidates.push(PathBuf::from(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"));
+    } else {
+        candidates.push(PathBuf::from("ffmpeg"));
+        candidates.push(PathBuf::from("/opt/homebrew/bin/ffmpeg"));
+        candidates.push(PathBuf::from("/usr/local/bin/ffmpeg"));
+        candidates.push(PathBuf::from("/usr/bin/ffmpeg"));
+    }
+
+    for candidate in candidates {
+        if let Ok(output) = Command::new(&candidate).arg("-version").output() {
+            if output.status.success() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn read_ffmpeg_version(path: &Path) -> Option<String> {
+    let output = Command::new(path).arg("-version").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    stdout.lines().next().map(|line| line.trim().to_string())
+}
+
+pub fn sanitize_filename(raw: &str) -> String {
+    let mut result = String::with_capacity(raw.len());
+    let mut prev_underscore = false;
+    for c in raw.chars() {
+        if c.is_ascii_alphanumeric() || c == '-' || c == ' ' {
+            result.push(c);
+            prev_underscore = false;
+        } else if !prev_underscore {
+            result.push('_');
+            prev_underscore = true;
+        }
+    }
+    let trimmed = result.trim_matches(|c: char| c == ' ' || c == '_' || c == '.');
+    if trimmed.is_empty() {
+        "pangea-export".to_string()
+    } else {
+        trimmed.chars().take(80).collect()
+    }
+}
+
+fn validate_session_id(session_id: &str) -> Result<(), String> {
+    if session_id.is_empty()
+        || session_id.len() > 80
+        || !session_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err("ID de sesión de exportación inválido".to_string());
+    }
+    Ok(())
+}
+
+fn session_temp_path(session_id: &str) -> Result<PathBuf, String> {
+    validate_session_id(session_id)?;
+    Ok(std::env::temp_dir().join(format!("pangea_export_{session_id}.tmp")))
+}
+
+fn resolve_output_dir() -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
+
+    if let Some(home_dir) = home {
+        let downloads = home_dir.join("Downloads");
+        if downloads.is_dir() {
+            return downloads;
+        }
+        return home_dir;
+    }
+    std::env::temp_dir()
+}
+
+fn unique_output_path(dir: &Path, base_name: &str, ext: &str) -> PathBuf {
+    let safe_base = sanitize_filename(base_name);
+    let initial = dir.join(format!("{safe_base}.{ext}"));
+    if !initial.exists() {
+        return initial;
+    }
+    for idx in 2..10_000 {
+        let candidate = dir.join(format!("{safe_base}_{idx}.{ext}"));
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    dir.join(format!("{safe_base}_{ts}.{ext}"))
+}
+
+pub fn build_ffmpeg_args(
+    input: &Path,
+    output: &Path,
+    format: &str,
+    width: u32,
+    height: u32,
+    bitrate: u32,
+    ai_upscale: bool,
+) -> Result<Vec<String>, String> {
+    let even_w = width.max(2) & !1;
+    let even_h = height.max(2) & !1;
+    let clamped_bitrate = bitrate.clamp(500_000, 80_000_000);
+    let bitrate_arg = format!("{clamped_bitrate}");
+
+    // High-precision Lanczos + subtle detail preservation when AI upscaling is active
+    let video_filter = if ai_upscale {
+        format!(
+            "scale={even_w}:{even_h}:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.40:3:3:0.12"
+        )
+    } else {
+        format!("scale={even_w}:{even_h}:flags=lanczos")
+    };
+
+    let mut args = vec![
+        "-y".to_string(),
+        "-i".to_string(),
+        input.to_string_lossy().into_owned(),
+    ];
+
+    match format {
+        "mp4" => {
+            args.extend([
+                "-vf".to_string(),
+                video_filter,
+                "-c:v".to_string(),
+                "libx264".to_string(),
+                "-preset".to_string(),
+                if ai_upscale { "slow" } else { "medium" }.to_string(),
+                "-pix_fmt".to_string(),
+                "yuv420p".to_string(),
+                "-b:v".to_string(),
+                bitrate_arg,
+                "-c:a".to_string(),
+                "aac".to_string(),
+                "-b:a".to_string(),
+                "192k".to_string(),
+                "-movflags".to_string(),
+                "+faststart".to_string(),
+            ]);
+        }
+        "mov" => {
+            args.extend([
+                "-vf".to_string(),
+                video_filter,
+                "-c:v".to_string(),
+                "libx264".to_string(),
+                "-preset".to_string(),
+                if ai_upscale { "slow" } else { "medium" }.to_string(),
+                "-pix_fmt".to_string(),
+                "yuv420p".to_string(),
+                "-b:v".to_string(),
+                bitrate_arg,
+                "-c:a".to_string(),
+                "aac".to_string(),
+                "-b:a".to_string(),
+                "192k".to_string(),
+            ]);
+        }
+        "webm" => {
+            args.extend([
+                "-vf".to_string(),
+                video_filter,
+                "-c:v".to_string(),
+                "libvpx-vp9".to_string(),
+                "-b:v".to_string(),
+                bitrate_arg,
+                "-c:a".to_string(),
+                "libopus".to_string(),
+                "-b:a".to_string(),
+                "128k".to_string(),
+            ]);
+        }
+        "gif" => {
+            let gif_w = even_w.min(960);
+            let filter = format!(
+                "fps=15,scale={gif_w}:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
+            );
+            args.extend(["-vf".to_string(), filter, "-loop".to_string(), "0".to_string()]);
+        }
+        other => {
+            return Err(format!("Formato de exportación no soportado: {other}"));
+        }
+    }
+
+    args.push(output.to_string_lossy().into_owned());
+    Ok(args)
+}
+
+#[tauri::command]
+fn ffmpeg_available() -> bool {
+    resolve_ffmpeg_path().is_some()
+}
+
+#[tauri::command]
+fn get_system_capabilities() -> SystemCapabilities {
+    let ffmpeg = resolve_ffmpeg_path();
+    let version = ffmpeg.as_deref().and_then(read_ffmpeg_version);
+    SystemCapabilities {
+        ffmpeg_available: ffmpeg.is_some(),
+        ffmpeg_path: ffmpeg.map(|p| p.to_string_lossy().into_owned()),
+        ffmpeg_version: version,
+        platform: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+    }
+}
+
+#[tauri::command]
+fn begin_export_session(source_ext: String) -> Result<String, String> {
+    let safe_ext = sanitize_filename(&source_ext);
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let seq = SESSION_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let session_id = format!("{ts}_{seq}_{safe_ext}");
+    let path = session_temp_path(&session_id)?;
+    fs::File::create(&path).map_err(|e| format!("No se pudo crear archivo temporal: {e}"))?;
+    Ok(session_id)
+}
+
+#[tauri::command]
+fn append_export_chunk(session_id: String, chunk: Vec<u8>) -> Result<(), String> {
+    let path = session_temp_path(&session_id)?;
+    let mut file = OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .map_err(|e| format!("No se pudo abrir archivo temporal: {e}"))?;
+    file.write_all(&chunk)
+        .map_err(|e| format!("No se pudo escribir chunk de exportación: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn cancel_export_session(session_id: String) -> Result<(), String> {
+    let path = session_temp_path(&session_id)?;
+    if path.exists() {
+        let _ = fs::remove_file(path);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn transcode_export_session(options: TranscodeOptions) -> Result<TranscodeResult, String> {
+    let input_path = session_temp_path(&options.session_id)?;
+    if !input_path.exists() {
+        return Err("No existe el archivo temporal de la sesión".to_string());
+    }
+
+    let ffmpeg = resolve_ffmpeg_path().ok_or_else(|| {
+        let _ = fs::remove_file(&input_path);
+        "FFmpeg no está disponible en este equipo".to_string()
+    })?;
+
+    let ext = match options.format.as_str() {
+        "mp4" | "mov" | "webm" | "gif" => options.format.as_str(),
+        other => {
+            let _ = fs::remove_file(&input_path);
+            return Err(format!("Formato inválido: {other}"));
+        }
+    };
+
+    let output_dir = resolve_output_dir();
+    let output_path = unique_output_path(&output_dir, &options.output_name, ext);
+
+    let args = match build_ffmpeg_args(
+        &input_path,
+        &output_path,
+        ext,
+        options.width,
+        options.height,
+        options.bitrate,
+        options.ai_upscale,
+    ) {
+        Ok(a) => a,
+        Err(err) => {
+            let _ = fs::remove_file(&input_path);
+            return Err(err);
+        }
+    };
+
+    let output = Command::new(&ffmpeg)
+        .args(&args)
+        .output()
+        .map_err(|e| {
+            let _ = fs::remove_file(&input_path);
+            format!("Error al ejecutar FFmpeg: {e}")
+        })?;
+
+    let _ = fs::remove_file(&input_path);
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let tail: String = stderr.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" | ");
+        return Err(format!("FFmpeg falló al codificar: {tail}"));
+    }
+
+    let size_bytes = fs::metadata(&output_path).map(|m| m.len()).unwrap_or(0);
+    Ok(TranscodeResult {
+        output_path: output_path.to_string_lossy().into_owned(),
+        size_bytes,
+    })
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            ffmpeg_available,
+            get_system_capabilities,
+            begin_export_session,
+            append_export_chunk,
+            transcode_export_session,
+            cancel_export_session
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Pangea Video Studio");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitizes_unsafe_filenames() {
+        assert_eq!(sanitize_filename("../mi video:final?.mp4"), "mi video_final_mp4");
+        assert_eq!(sanitize_filename("   ...  "), "pangea-export");
+        assert_eq!(sanitize_filename("clip-01_edit"), "clip-01_edit");
+    }
+
+    #[test]
+    fn rejects_path_traversal_session_ids() {
+        assert!(validate_session_id("1234_1_webm").is_ok());
+        assert!(validate_session_id("../evil").is_err());
+        assert!(validate_session_id("foo/bar").is_err());
+        assert!(validate_session_id("").is_err());
+    }
+
+    #[test]
+    fn builds_valid_ffmpeg_args_for_all_formats() {
+        let input = PathBuf::from("/tmp/in.webm");
+        let output = PathBuf::from("/tmp/out.mp4");
+
+        let mp4 = build_ffmpeg_args(&input, &output, "mp4", 1921, 1081, 12_000_000, false).unwrap();
+        assert!(mp4.contains(&"libx264".to_string()));
+        assert!(mp4.contains(&"scale=1920:1080:flags=lanczos".to_string()));
+        assert!(mp4.contains(&"+faststart".to_string()));
+
+        let mp4_sr = build_ffmpeg_args(&input, &output, "mp4", 3840, 2160, 26_000_000, true).unwrap();
+        assert!(mp4_sr.iter().any(|a| a.contains("accurate_rnd") && a.contains("unsharp")));
+        assert!(mp4_sr.contains(&"slow".to_string()));
+
+        let mov = build_ffmpeg_args(&input, &PathBuf::from("/tmp/out.mov"), "mov", 1280, 720, 6_000_000, false).unwrap();
+        assert!(mov.contains(&"libx264".to_string()));
+
+        let webm = build_ffmpeg_args(&input, &PathBuf::from("/tmp/out.webm"), "webm", 1280, 720, 3_000_000, false).unwrap();
+        assert!(webm.contains(&"libvpx-vp9".to_string()));
+
+        let gif = build_ffmpeg_args(&input, &PathBuf::from("/tmp/out.gif"), "gif", 1920, 1080, 6_000_000, false).unwrap();
+        assert!(gif.iter().any(|a| a.contains("palettegen") && a.contains("scale=960:-1")));
+
+        assert!(build_ffmpeg_args(&input, &output, "avi", 1280, 720, 3_000_000, false).is_err());
+    }
+
+    #[test]
+    fn end_to_end_ffmpeg_transcode_when_installed() {
+        let Some(ffmpeg) = resolve_ffmpeg_path() else {
+            return; // Skip if CI environment lacks FFmpeg
+        };
+        let work_dir = std::env::temp_dir().join("pangea_rust_test_transcode");
+        let _ = fs::create_dir_all(&work_dir);
+        let src = work_dir.join("synthetic.webm");
+        let dst_mp4 = work_dir.join("PS_4k_151226.mp4");
+        let dst_gif = work_dir.join("PS_GIF_151226.gif");
+
+        let gen = Command::new(&ffmpeg)
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=duration=0.4:size=320x180:rate=15",
+                "-c:v",
+                "libvpx",
+                src.to_str().unwrap(),
+            ])
+            .output()
+            .expect("ffmpeg synthetic source failed");
+        assert!(gen.status.success(), "Failed generating synthetic WebM");
+
+        let mp4_args = build_ffmpeg_args(&src, &dst_mp4, "mp4", 640, 360, 4_000_000, true).unwrap();
+        let mp4_out = Command::new(&ffmpeg).args(&mp4_args).output().unwrap();
+        assert!(mp4_out.status.success(), "MP4 upscale transcode failed: {}", String::from_utf8_lossy(&mp4_out.stderr));
+        assert!(fs::metadata(&dst_mp4).unwrap().len() > 0);
+
+        let gif_args = build_ffmpeg_args(&src, &dst_gif, "gif", 320, 180, 2_000_000, false).unwrap();
+        let gif_out = Command::new(&ffmpeg).args(&gif_args).output().unwrap();
+        assert!(gif_out.status.success(), "GIF transcode failed: {}", String::from_utf8_lossy(&gif_out.stderr));
+        assert!(fs::metadata(&dst_gif).unwrap().len() > 0);
+
+        let _ = fs::remove_dir_all(&work_dir);
+    }
+}

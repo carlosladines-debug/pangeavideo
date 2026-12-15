@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Pangea Video Studio",
+  "version": "0.2.2",
+  "identifier": "com.pangea.videostudio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "title": "Pangea Video Studio",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 1024,
+        "minHeight": 700,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: https://asset.localhost; media-src 'self' blob: data: asset: https://asset.localhost; connect-src 'self' blob: data: ipc: http://ipc.localhost https://ipc.localhost https://*.supabase.co https://pangeavideo.vercel.app https://*.vercel.app; object-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Video",
+    "shortDescription": "Editor de video local con IA Real-ESRGAN",
+    "longDescription": "Editor de video local-first de Pangea con motor GPU WebGL2, superresolución neuronal Real-ESRGAN 4x, filtros CapCut, 13 lentes ópticas y exportación nativa con FFmpeg.",
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["Spanish", "English"],
+        "displayLanguageSelector": false,
+        "installMode": "currentUser",
+        "compression": "zlib"
+      }
+    }
+  }
+}

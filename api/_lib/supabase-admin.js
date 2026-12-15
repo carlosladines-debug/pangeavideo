@@ -1,0 +1,116 @@
+import { createClient } from '@supabase/supabase-js';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const STATIC_ALLOWED_ORIGINS = new Set([
+  'https://pangeavideo.vercel.app',
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'http://localhost:5173',
+]);
+
+export function buildCorsHeaders(request, extra = {}) {
+  const origin = request?.headers?.get('origin') || '';
+  const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+  const allowed =
+    origin && (STATIC_ALLOWED_ORIGINS.has(origin) || (appUrl && origin === appUrl));
+
+  const headers = {
+    'Cache-Control': 'no-store',
+    ...extra,
+  };
+  if (allowed) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+    headers['Vary'] = 'Origin';
+  }
+  return headers;
+}
+
+export function handleCorsPreflight(request) {
+  return new Response(null, { status: 204, headers: buildCorsHeaders(request) });
+}
+
+export function getSupabaseAdmin() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) {
+    throw new Error('Faltan variables SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en el servidor');
+  }
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export async function authenticateRequest(request) {
+  const authHeader = request.headers.get('authorization') || '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match) return { user: null, error: 'Token de sesión requerido' };
+
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin.auth.getUser(match[1]);
+  if (error || !data?.user) {
+    return { user: null, error: 'Sesión inválida o expirada' };
+  }
+  return { user: data.user, admin, error: null };
+}
+
+/**
+ * Verifies Standard Webhooks HMAC-SHA256 signature sent by Polar (polar.sh).
+ * Headers: webhook-id, webhook-timestamp, webhook-signature ("v1,<base64> ...")
+ */
+export function verifyPolarWebhookSignature({
+  rawBody,
+  webhookId,
+  webhookTimestamp,
+  webhookSignature,
+  secret,
+  nowSec = Math.floor(Date.now() / 1000),
+  toleranceSec = 300,
+}) {
+  if (!rawBody || !webhookId || !webhookTimestamp || !webhookSignature || !secret) {
+    return false;
+  }
+
+  const ts = Number(webhookTimestamp);
+  if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > toleranceSec) {
+    return false;
+  }
+
+  // Standard Webhooks secrets may start with "whsec_" or "polar_whs_" and be base64 or raw UTF-8
+  let keyBytes;
+  if (secret.startsWith('whsec_')) {
+    keyBytes = Buffer.from(secret.slice('whsec_'.length), 'base64');
+  } else if (secret.startsWith('polar_whs_')) {
+    // Polar signs with the raw UTF-8 secret or base64 depending on version; test both safely
+    keyBytes = Buffer.from(secret, 'utf8');
+  } else {
+    keyBytes = Buffer.from(secret, 'utf8');
+  }
+
+  const signedContent = `${webhookId}.${webhookTimestamp}.${rawBody}`;
+  const expected = createHmac('sha256', keyBytes).update(signedContent).digest('base64');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+
+  const altKey = secret.startsWith('polar_whs_')
+    ? Buffer.from(secret.slice('polar_whs_'.length), 'base64')
+    : null;
+  const altExpectedBuf = altKey
+    ? Buffer.from(createHmac('sha256', altKey).update(signedContent).digest('base64'), 'utf8')
+    : null;
+
+  const signatures = webhookSignature.split(' ').filter(Boolean);
+  for (const part of signatures) {
+    const [version, sig] = part.split(',');
+    if (version !== 'v1' || !sig) continue;
+    const sigBuf = Buffer.from(sig, 'utf8');
+    if (sigBuf.length === expectedBuf.length && timingSafeEqual(sigBuf, expectedBuf)) {
+      return true;
+    }
+    if (altExpectedBuf && sigBuf.length === altExpectedBuf.length && timingSafeEqual(sigBuf, altExpectedBuf)) {
+      return true;
+    }
+  }
+  return false;
+}

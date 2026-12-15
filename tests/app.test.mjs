@@ -1,0 +1,366 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  DEFAULT_SETTINGS,
+  computeEffectiveSettings,
+  formatSliderValue,
+  formatTime,
+  temperatureToRgbMultipliers,
+} from '../src/presets.js';
+import { enhanceImageData } from '../src/enhancer.js';
+import {
+  buildExportBaseName,
+  computeTargetDimensions,
+  computeUpscaleInfo,
+  formatDateDDMMYY,
+  formatResolutionTag,
+  getNextExportIndex,
+  pickSupportedMime,
+  setNextExportIndex,
+} from '../src/export-utils.js';
+import {
+  createEmptyProject,
+  deleteProject,
+  loadActiveProject,
+  loadProjects,
+  upsertProject,
+} from '../src/projects.js';
+import { parseCubeLut } from '../src/lut.js';
+import {
+  deleteCustomPreset,
+  loadCustomPresets,
+  saveCustomPreset,
+} from '../src/custom-presets.js';
+import {
+  blendNaturalNeuralDetail,
+  computeTileGrid,
+  rgbaToNchwFloat32,
+  writeNchwTileToRgba,
+} from '../src/neural-upscaler.js';
+import { GALLERY_TTL_MS, isGalleryExpired } from '../src/gallery.js';
+import { verifyPolarWebhookSignature } from '../api/_lib/supabase-admin.js';
+import { createHmac } from 'node:crypto';
+
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+test('computeEffectiveSettings combines sliders and CapCut/cinema look presets scaled by filterIntensity', () => {
+  const noir = computeEffectiveSettings({
+    ...DEFAULT_SETTINGS,
+    filter: 'noir',
+    filterIntensity: 100,
+    contrast: 90,
+  });
+  assert.equal(noir.contrast, 100);
+  assert.equal(noir.bwAmount, 1);
+  assert.equal(noir.vignette, 34);
+
+  const halfTeal = computeEffectiveSettings({
+    ...DEFAULT_SETTINGS,
+    filter: 'teal',
+    filterIntensity: 50,
+  });
+  assert.equal(halfTeal.filterIntensity, 50);
+  assert.ok(halfTeal.shadowsRgb[2] > 1.05, 'Teal shadows should shift cool/cyan');
+  assert.ok(halfTeal.highlightsRgb[0] > 1.05, 'Teal highlights should shift warm/orange');
+
+  const warm = computeEffectiveSettings({ ...DEFAULT_SETTINGS, temperature: 10000 });
+  assert.equal(warm.temperature, 100);
+});
+
+test('temperatureToRgbMultipliers keeps neutral at 1.0 and shifts warm/cool cleanly', () => {
+  const neutral = temperatureToRgbMultipliers(0);
+  assert.deepEqual(neutral, [1, 1, 1]);
+
+  const warm = temperatureToRgbMultipliers(80);
+  assert.ok(warm[0] > 1 && warm[2] < 1);
+
+  const cool = temperatureToRgbMultipliers(-80);
+  assert.ok(cool[2] > 1 && cool[0] < 1);
+});
+
+test('formatSliderValue and formatTime handle edge cases', () => {
+  assert.equal(formatSliderValue('temperature', 6500), '6500 K');
+  assert.equal(formatSliderValue('sharpness', 38), '38');
+  assert.equal(formatTime(0), '00:00');
+  assert.equal(formatTime(NaN), '00:00');
+  assert.equal(formatTime(125.9), '02:05');
+});
+
+test('enhanceImageData is deterministic (no alternate-frame flicker), denoises small noise, sharpens strong edges', () => {
+  const width = 5;
+  const height = 5;
+
+  const makeEdgeBuffer = () => {
+    const buf = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const val = x >= 2 ? 180 : 60;
+        buf[i] = val;
+        buf[i + 1] = val;
+        buf[i + 2] = val;
+        buf[i + 3] = 255;
+      }
+    }
+    return buf;
+  };
+
+  const frame1 = makeEdgeBuffer();
+  const frame2 = makeEdgeBuffer();
+  enhanceImageData(frame1, width, height, 60);
+  enhanceImageData(frame2, width, height, 60);
+  assert.deepEqual(frame1, frame2, 'Consecutive frames must render identically without flicker');
+
+  const brightEdgeIdx = (2 * width + 2) * 4;
+  const darkEdgeIdx = (2 * width + 1) * 4;
+  assert.ok(frame1[brightEdgeIdx] > 180);
+  assert.ok(frame1[darkEdgeIdx] < 60);
+
+  const noisy = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < noisy.length; i += 4) {
+    noisy[i] = 100;
+    noisy[i + 1] = 100;
+    noisy[i + 2] = 100;
+    noisy[i + 3] = 255;
+  }
+  const centerIdx = (2 * width + 2) * 4;
+  noisy[centerIdx] = 103;
+  enhanceImageData(noisy, width, height, 80);
+  assert.ok(noisy[centerIdx] < 103);
+});
+
+test('computeTargetDimensions guarantees even H.264-safe dimensions across aspect ratios', () => {
+  assert.deepEqual(computeTargetDimensions(1920, 1080, 'source', 'source'), { width: 1920, height: 1080 });
+  assert.deepEqual(computeTargetDimensions(1921, 1081, 'source', 'source'), { width: 1922, height: 1082 });
+  assert.deepEqual(computeTargetDimensions(1920, 1080, '1080', '9:16'), { width: 1080, height: 1920 });
+  assert.deepEqual(computeTargetDimensions(1920, 1080, '1080', '1:1'), { width: 1080, height: 1080 });
+  assert.deepEqual(computeTargetDimensions(1920, 1080, '1080', '4:5'), { width: 1080, height: 1350 });
+});
+
+test('buildExportBaseName generates sequential Pangeast<N>_<Formato>_<diamesaño> naming format', () => {
+  const sampleDate = new Date(2027, 11, 15); // 15 Dec 2027
+  assert.equal(formatDateDDMMYY(sampleDate), '151227');
+  assert.equal(formatResolutionTag('2160', 3840, 2160, 'mp4'), '4k');
+  assert.equal(formatResolutionTag('1440', 2560, 1440, 'mp4'), '2k');
+  assert.equal(formatResolutionTag('1080', 1080, 1920, 'mp4'), '1080p');
+  assert.equal(formatResolutionTag('source', 1280, 720, 'mp4'), '720p');
+  assert.equal(formatResolutionTag('1080', 1920, 1080, 'gif'), 'GIF');
+
+  assert.equal(
+    buildExportBaseName({
+      exportIndex: 1,
+      resolutionSetting: '2160',
+      targetWidth: 3840,
+      targetHeight: 2160,
+      format: 'mp4',
+      date: sampleDate,
+    }),
+    'Pangeast1_4k_151227'
+  );
+  assert.equal(
+    buildExportBaseName({
+      exportIndex: 2,
+      resolutionSetting: '1080',
+      targetWidth: 1080,
+      targetHeight: 1920,
+      format: 'webm',
+      date: sampleDate,
+    }),
+    'Pangeast2_1080p_151227'
+  );
+
+  const storage = createMemoryStorage();
+  assert.equal(getNextExportIndex(storage), 1);
+  setNextExportIndex(3, storage);
+  assert.equal(getNextExportIndex(storage), 3);
+});
+
+test('computeUpscaleInfo detects when target resolution exceeds imported video resolution', () => {
+  const same = computeUpscaleInfo(1920, 1080, 'source');
+  assert.equal(same.needsUpscale, false);
+  assert.equal(same.factor, 1);
+
+  const down = computeUpscaleInfo(3840, 2160, '1080');
+  assert.equal(down.needsUpscale, false);
+
+  const up4k = computeUpscaleInfo(1280, 720, '2160');
+  assert.equal(up4k.needsUpscale, true);
+  assert.equal(up4k.width, 3840);
+  assert.equal(up4k.height, 2160);
+  assert.equal(up4k.factor, 3);
+});
+
+test('parseCubeLut parses valid 3D .cube LUTs and rejects invalid ones', () => {
+  const cubeText = `
+    # Test 2x2x2 LUT
+    TITLE "Cine Warm Test"
+    LUT_3D_SIZE 2
+    0.0 0.0 0.0
+    1.0 0.0 0.0
+    0.0 1.0 0.0
+    1.0 1.0 0.0
+    0.0 0.0 1.0
+    1.0 0.0 1.0
+    0.0 1.0 1.0
+    1.0 1.0 1.0
+  `;
+  const parsed = parseCubeLut(cubeText);
+  assert.equal(parsed.title, 'Cine Warm Test');
+  assert.equal(parsed.size, 2);
+  assert.equal(parsed.data.length, 2 * 2 * 2 * 4);
+  assert.equal(parsed.data[4], 255); // second entry red = 255
+  assert.equal(parsed.data[7], 255); // alpha = 255
+
+  assert.throws(() => parseCubeLut('LUT_1D_SIZE 16\n0 0 0'), /3D/);
+  assert.throws(() => parseCubeLut('LUT_3D_SIZE 2\n0 0 0'), /insuficientes/);
+});
+
+test('custom presets CRUD stores and deletes user presets locally', () => {
+  const storage = createMemoryStorage();
+  assert.equal(loadCustomPresets(storage).length, 0);
+  const p = saveCustomPreset('Comercial Warm', { ...DEFAULT_SETTINGS, filter: 'golden' }, storage);
+  assert.equal(loadCustomPresets(storage).length, 1);
+  assert.equal(loadCustomPresets(storage)[0].name, 'Comercial Warm');
+  deleteCustomPreset(p.id, storage);
+  assert.equal(loadCustomPresets(storage).length, 0);
+});
+
+test('pickSupportedMime selects first supported candidate or returns null', () => {
+  const mime = pickSupportedMime('mp4', (m) => m === 'video/mp4');
+  assert.equal(mime, 'video/mp4');
+  assert.equal(pickSupportedMime('mov', () => false), null);
+});
+
+test('local projects CRUD stores, activates, updates, and deletes projects', () => {
+  const storage = createMemoryStorage();
+  const active = loadActiveProject(storage);
+  assert.equal(loadProjects(storage).length, 1);
+
+  const p2 = upsertProject(createEmptyProject('Comercial Pangea'), storage);
+  assert.equal(loadProjects(storage).length, 2);
+  assert.equal(loadActiveProject(storage).id, p2.id);
+
+  const remaining = deleteProject(p2.id, storage);
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].id, active.id);
+});
+
+test('neural upscaler tile grid and NCHW round-trip stitch seamlessly at 4x scale', () => {
+  const tiles = computeTileGrid(300, 200, 192, 12);
+  assert.equal(tiles.length, 4); // 2 cols x 2 rows
+  assert.equal(tiles[0].padLeft, 0);
+  assert.equal(tiles[1].padLeft, 12); // overlap padding on interior edge
+  assert.equal(tiles[0].validW + tiles[1].validW, 300);
+  assert.equal(tiles[0].validH + tiles[2].validH, 200);
+
+  // Verify RGBA -> NCHW -> RGBA 4x tile stitching
+  const srcRgba = new Uint8ClampedArray([
+    255, 128, 64, 255,
+    0, 255, 128, 255,
+  ]);
+  const nchw = rgbaToNchwFloat32(srcRgba, 2, 1);
+  assert.equal(nchw.length, 6);
+  assert.ok(Math.abs(nchw[0] - 1.0) < 0.01);
+  assert.ok(Math.abs(nchw[2] - 128 / 255) < 0.01);
+
+  const dstRgba = new Uint8ClampedArray(2 * 4 * 1 * 4 * 4);
+  const fakeOut = new Float32Array(3 * 8 * 4).fill(0.5);
+  writeNchwTileToRgba(
+    fakeOut,
+    8,
+    4,
+    { dstX: 0, dstY: 0, validW: 2, validH: 1, padLeft: 0, padTop: 0 },
+    4,
+    dstRgba,
+    8
+  );
+  assert.equal(dstRgba[0], 128);
+  assert.equal(dstRgba[3], 255);
+});
+
+test('blendNaturalNeuralDetail preserves original skin texture rather than overwriting 100% ceramic', () => {
+  // Smooth skin patch where Real-ESRGAN over-smoothed to flat 150, while original had natural micro-texture (144..156)
+  const w = 3;
+  const h = 3;
+  const neural = new Uint8ClampedArray(w * h * 4);
+  const orig = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    neural[i * 4] = 150;
+    neural[i * 4 + 1] = 120;
+    neural[i * 4 + 2] = 100;
+    neural[i * 4 + 3] = 255;
+
+    const tex = i === 4 ? 160 : 146; // subtle pore texture in center
+    orig[i * 4] = tex;
+    orig[i * 4 + 1] = 120;
+    orig[i * 4 + 2] = 100;
+    orig[i * 4 + 3] = 255;
+  }
+
+  blendNaturalNeuralDetail(neural, orig, w, h, 0.55, 0);
+  // Center pixel should retain natural skin micro-texture (> 152) rather than staying flat 150
+  assert.ok(neural[4 * 4] > 152, `Expected preserved skin texture > 152, got ${neural[4 * 4]}`);
+});
+
+test('isGalleryExpired triggers auto-cleanup after prolonged tab closure (> 30 min)', () => {
+  const now = 1_700_000_000_000;
+  assert.equal(isGalleryExpired(now - 5 * 60 * 1000, now, GALLERY_TTL_MS), false);
+  assert.equal(isGalleryExpired(now - 31 * 60 * 1000, now, GALLERY_TTL_MS), true);
+  assert.equal(isGalleryExpired(0, now, GALLERY_TTL_MS), false);
+});
+
+test('verifyPolarWebhookSignature accepts valid HMAC-SHA256 signatures and rejects tampered/expired ones', () => {
+  const secret = 'polar_whs_test_secret_12345';
+  const webhookId = 'msg_01ABC';
+  const nowSec = 1_760_000_000;
+  const rawBody = JSON.stringify({ type: 'subscription.active', data: { id: 'sub_1' } });
+  const sig = createHmac('sha256', Buffer.from(secret, 'utf8'))
+    .update(`${webhookId}.${nowSec}.${rawBody}`)
+    .digest('base64');
+
+  assert.equal(
+    verifyPolarWebhookSignature({
+      rawBody,
+      webhookId,
+      webhookTimestamp: String(nowSec),
+      webhookSignature: `v1,${sig}`,
+      secret,
+      nowSec,
+    }),
+    true
+  );
+
+  // Tampered payload must fail
+  assert.equal(
+    verifyPolarWebhookSignature({
+      rawBody: rawBody.replace('sub_1', 'sub_hacked'),
+      webhookId,
+      webhookTimestamp: String(nowSec),
+      webhookSignature: `v1,${sig}`,
+      secret,
+      nowSec,
+    }),
+    false
+  );
+
+  // Expired timestamp (> 300s) must fail
+  assert.equal(
+    verifyPolarWebhookSignature({
+      rawBody,
+      webhookId,
+      webhookTimestamp: String(nowSec - 600),
+      webhookSignature: `v1,${sig}`,
+      secret,
+      nowSec,
+    }),
+    false
+  );
+});

@@ -1,0 +1,17 @@
+{
+  "name": "Pangea Video Studio",
+  "short_name": "Pangea Studio",
+  "description": "Editor de video local-first con GPU WebGL2, IA Real-ESRGAN 4x, filtros CapCut y 13 lentes ópticas.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#110f10",
+  "theme_color": "#0d0d0d",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

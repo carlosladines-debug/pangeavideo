@@ -1,0 +1,56 @@
+====================================================================
+  PANGEA VIDEO STUDIO v0.2.2 — GUÍA RÁPIDA DE INSTALACIÓN EN macOS
+====================================================================
+
+IMPORTANTE: Pangea Video Studio NO es un programa malicioso.
+--------------------------------------------------------------------
+Si macOS muestra el aviso:
+  "Apple no pudo verificar que Pangea Video Studio no contenga
+   software malicioso..."
+
+No te preocupes: esto ocurre únicamente porque Pangea Video Studio
+es una aplicación independiente que aún no utiliza un certificado
+comercial notarizado de Apple Developer.
+
+- El programa es 100% seguro y no contiene virus ni telemetría oculta.
+- Todo el motor de color, filtros e IA Real-ESRGAN 4× funciona de
+  manera LOCAL en tu Mac: tus videos nunca salen de tu equipo.
+- También puedes verificar o usar la versión web oficial en:
+  https://pangeavideo.vercel.app
+
+
+CÓMO INSTALAR Y ABRIR POR PRIMERA VEZ (solo se hace una vez)
+--------------------------------------------------------------------
+PASO 1: Arrastra "Pangea Video Studio.app" dentro de la carpeta
+        "Applications" (Aplicaciones).
+
+PASO 2: Abre "Pangea Video Studio" desde Aplicaciones.
+        Si aparece el aviso de seguridad de Apple, pulsa "Listo"
+        (NO pulses "Mover al basurero").
+
+PASO 3: Abre Configuración del Sistema (System Settings):
+        1. Ve a "Privacidad y seguridad" (Privacy & Security).
+        2. Baja hasta el apartado "Seguridad" (Security).
+        3. Verás el mensaje: Se bloqueó "Pangea Video Studio".
+        4. Pulsa el botón "Abrir de todos modos" (Open Anyway) e
+           ingresa tu contraseña o Touch ID.
+
+¡Listo! A partir de ese momento la aplicación abrirá siempre con
+doble clic normal.
+
+
+ALTERNATIVA RÁPIDA (Terminal, opcional)
+--------------------------------------------------------------------
+Si prefieres quitar la marca de descarga de macOS en un solo paso,
+abre la app Terminal y pega este comando después de copiarla a
+Aplicaciones:
+
+  xattr -cr "/Applications/Pangea Video Studio.app"
+
+
+SOPORTE Y ENLACES OFICIALES
+--------------------------------------------------------------------
+- Versión Web:  https://pangeavideo.vercel.app
+- Privacidad:   https://pangeavideo.vercel.app/privacidad.html
+- Términos:     https://pangeavideo.vercel.app/terminos.html
+====================================================================

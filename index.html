@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="es" data-theme="original">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0d0d0d" />
+    <title>Pangea Video Studio</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <img class="brand-logo-dark" src="/assets/Pangea.svg" alt="Pangea" />
+          <img class="brand-logo-light" src="/assets/Pangea-light.svg" alt="Pangea" />
+          <span class="brand-divider"></span>
+          <span class="brand-product">VIDEO<br /><small>STUDIO</small></span>
+        </div>
+
+        <nav aria-label="Navegación principal">
+          <button id="editorNav" class="nav-item active" data-view="editor" type="button">
+            <span>◉</span> Editor
+          </button>
+          <button id="projectsNav" class="nav-item" data-view="projects" type="button">
+            <span>⌁</span> Mis proyectos
+          </button>
+          <button id="batchNav" class="nav-item" data-view="batch" type="button">
+            <span>▧</span> Procesamiento por lotes
+          </button>
+          <button id="galleryNav" class="nav-item" data-view="gallery" type="button">
+            <span>▣</span> Galería <em id="galleryCountBadge" class="nav-badge hidden">0</em>
+          </button>
+          <button id="resourcesNav" class="nav-item" data-view="resources" type="button">
+            <span>⚙</span> Recursos y diagnóstico
+          </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="local-card">
+            <span class="status-dot"></span>
+            <div>
+              <strong>Procesamiento local</strong>
+              <small>Tus videos no salen del equipo</small>
+            </div>
+          </div>
+          <button id="helpBtn" class="help" type="button">
+            ? <span>Ayuda y atajos</span>
+          </button>
+          <div id="sidebarVersion" class="sidebar-version" title="Versión instalada de Pangea Video Studio">
+            Pangea Studio · v0.2.1
+          </div>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <input
+              id="projectTitle"
+              class="project-title-input"
+              type="text"
+              value="PROYECTO SIN TÍTULO"
+              maxlength="60"
+              aria-label="Nombre del proyecto"
+              title="Haz clic para renombrar el proyecto"
+            />
+            <h1 class="topbar-title-row">
+              Editor de video
+              <span id="appVersionBadge" class="version-badge" title="Versión actual">v0.2.1</span>
+            </h1>
+          </div>
+
+          <div class="top-actions">
+            <button id="accountStatusBtn" class="plan-pill-btn" type="button" title="Cuenta y estado de prueba / membresía Pro">
+              Prueba: 3/3 renders
+            </button>
+            <div class="theme-switcher" role="group" aria-label="Tema de la interfaz">
+              <button class="theme-btn active" data-theme-choice="original" type="button" title="Tema original Pangea">
+                Original
+              </button>
+              <button class="theme-btn" data-theme-choice="black" type="button" title="Tema negro OLED">
+                Negro
+              </button>
+              <button class="theme-btn" data-theme-choice="light" type="button" title="Tema blanco claro">
+                Blanco
+              </button>
+            </div>
+            <span id="saveStatus">Guardado local</span>
+            <div class="menu-wrapper">
+              <button id="moreMenuBtn" class="icon-btn" type="button" aria-label="Más opciones" aria-expanded="false">
+                ⋯
+              </button>
+              <div id="moreMenu" class="dropdown-menu hidden" role="menu">
+                <button id="menuNewProject" type="button" role="menuitem">Nuevo proyecto</button>
+                <button id="menuResetAdjust" type="button" role="menuitem">Restablecer ajustes</button>
+                <button id="menuResetCounter" type="button" role="menuitem">Reiniciar contador Pangeast1</button>
+                <button id="menuOpenResources" type="button" role="menuitem">Diagnóstico del equipo</button>
+                <button id="menuOpenShortcuts" type="button" role="menuitem">Atajos de teclado</button>
+              </div>
+            </div>
+            <button id="exportTop" class="primary-btn" type="button">
+              Exportar <span>↗</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Barra global de progreso de exportación (visible en todas las pestañas) -->
+        <div id="globalExportBar" class="global-export-bar hidden" role="status" aria-live="polite">
+          <div class="global-export-info">
+            <span class="status-dot"></span>
+            <strong id="globalExportLabel">Exportando…</strong>
+            <span id="globalExportPct">0%</span>
+          </div>
+          <div class="global-export-track">
+            <div id="globalExportFill" class="global-export-fill"></div>
+          </div>
+          <button id="globalCancelExportBtn" class="mini-action-btn cancel-inline-btn" type="button">
+            Cancelar
+          </button>
+        </div>
+
+        <!-- Vista principal: Editor -->
+        <div id="editorView" class="content-grid">
+          <section class="preview-panel">
+            <div id="dropzone" class="dropzone">
+              <div id="emptyState" class="empty-state">
+                <div class="upload-icon">↑</div>
+                <h2>Arrastra tu video aquí</h2>
+                <p>o selecciona un archivo desde tu equipo</p>
+                <button id="chooseBtn" class="outline-btn" type="button">Seleccionar video</button>
+                <small>MP4, MOV, WebM · hasta 4K</small>
+              </div>
+              <video id="video" playsinline></video>
+              <canvas id="canvas"></canvas>
+
+              <!-- Márgenes seguros (TikTok, Instagram, YouTube) -->
+              <div id="safeZoneOverlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
+
+              <!-- Comparador Antes / Después interactivo -->
+              <div id="compareOverlay" class="compare-overlay hidden">
+                <span class="compare-badge left">ORIGINAL</span>
+                <span id="compareRightBadge" class="compare-badge right">MEJORADO</span>
+                <div id="compareHandle" class="compare-handle" title="Arrastra para comparar">
+                  <span>⇆</span>
+                </div>
+              </div>
+
+              <div id="videoControls" class="video-controls">
+                <button id="playBtn" type="button" aria-label="Reproducir o pausar" title="Reproducir / Pausar (Espacio)">▶</button>
+                <input id="timeline" type="range" min="0" max="100" step="0.1" value="0" aria-label="Línea de tiempo" />
+                <span id="timeLabel">00:00 / 00:00</span>
+                <button id="compareBtn" class="compare-toggle" type="button" title="Comparar Antes / Después (C)">
+                  ◫ Comparar
+                </button>
+                <div class="audio-control">
+                  <button id="muteBtn" class="audio-btn" type="button" aria-label="Silenciar o activar audio" title="Silenciar / Activar audio (M)">
+                    <svg class="icon-vol-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg class="icon-vol-off hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <line x1="23" y1="9" x2="17" y2="15"></line>
+                      <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                  </button>
+                  <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" value="100" aria-label="Volumen" title="Volumen" />
+                </div>
+                <button id="fullscreenBtn" class="audio-btn" type="button" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+              </div>
+            </div>
+
+            <div class="preview-footer">
+              <div class="preview-file-group">
+                <span id="fileLabel">Ningún archivo seleccionado</span>
+                <button id="changeVideoBtn" class="mini-action-btn hidden" type="button">Cambiar video</button>
+                <button id="screenshotBtn" class="mini-action-btn hidden" type="button" title="Capturar fotograma actual a la Galería (S)">
+                  📷 Captura
+                </button>
+                <button id="neuralPreviewBtn" class="mini-action-btn neural-btn hidden" type="button" title="Ejecutar red neuronal Real-ESRGAN 4× con preservación natural de piel">
+                  ✦ Real-ESRGAN 4×
+                </button>
+              </div>
+              <span class="preview-meta">
+                <span id="engineLabel" class="engine-badge">WebGL2 GPU</span>
+                <span id="resolutionLabel">—</span>
+              </span>
+            </div>
+
+            <!-- Recorte rápido de duración (Trim In / Out) -->
+            <div id="trimBar" class="trim-bar hidden">
+              <div class="trim-head">
+                <strong>Recorte de clip (Trim)</strong>
+                <span id="trimSummary">00:00 → 00:00 · 00:00</span>
+              </div>
+              <div class="trim-controls">
+                <button id="setTrimInBtn" class="mini-action-btn" type="button" title="Fijar inicio en el segundo actual">
+                  [ Inicio aquí
+                </button>
+                <label class="trim-input-group">
+                  <span>In</span>
+                  <input id="trimStartInput" type="number" min="0" step="0.1" value="0" />
+                </label>
+                <label class="trim-input-group">
+                  <span>Out</span>
+                  <input id="trimEndInput" type="number" min="0" step="0.1" value="0" />
+                </label>
+                <button id="setTrimOutBtn" class="mini-action-btn" type="button" title="Fijar fin en el segundo actual">
+                  Fin aquí ]
+                </button>
+                <button id="resetTrimBtn" class="mini-action-btn" type="button">
+                  ↺ Completo
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <aside class="controls-panel">
+            <div class="tabs" role="tablist">
+              <button class="tab active" data-tab="adjust" type="button" role="tab">Ajustes</button>
+              <button class="tab" data-tab="filters" type="button" role="tab">Filtros</button>
+              <button class="tab" data-tab="effects" type="button" role="tab">Efectos</button>
+              <button class="tab" data-tab="export" type="button" role="tab">Exportar</button>
+            </div>
+
+            <div id="adjustTab" class="tab-content">
+              <div class="section-head">
+                <h3>Mejora inteligente</h3>
+                <span id="enhancerPill" class="ai-pill">MEJORA LOCAL · GPU</span>
+              </div>
+              <label class="switch-row">
+                <span>
+                  <strong>Mejorar detalles HD</strong>
+                  <small>Claridad multi-escala, micro-nitidez y antiruido</small>
+                </span>
+                <input id="enhance" type="checkbox" checked />
+                <i></i>
+              </label>
+              <label class="control-row">
+                <span>Intensidad IA <b id="sharpnessValue">50</b></span>
+                <input id="sharpness" type="range" min="0" max="100" value="50" />
+              </label>
+
+              <div class="divider"></div>
+              <h3>Encuadre y márgenes seguros</h3>
+              <div class="mini-label">Relación de aspecto</div>
+              <div class="chip-row" id="aspectRow">
+                <button class="chip-btn active" data-aspect="source" type="button">Original</button>
+                <button class="chip-btn" data-aspect="16:9" type="button">16:9</button>
+                <button class="chip-btn" data-aspect="9:16" type="button">9:16</button>
+                <button class="chip-btn" data-aspect="4:5" type="button">4:5</button>
+                <button class="chip-btn" data-aspect="1:1" type="button">1:1</button>
+              </div>
+              <div id="reframeExtras" class="reframe-extras hidden">
+                <div class="chip-row">
+                  <button class="chip-btn active" data-fit="cover" type="button">Recortar</button>
+                  <button class="chip-btn" data-fit="blur" type="button">Fondo blur CapCut</button>
+                </div>
+                <label id="reframeXWrap" class="control-row compact-row">
+                  <span>Posición horizontal <b id="reframeXValue">0</b></span>
+                  <input id="reframeX" type="range" min="-100" max="100" value="0" />
+                </label>
+              </div>
+
+              <div class="mini-label">Márgenes seguros (vista previa)</div>
+              <div class="chip-row" id="safeZoneRow">
+                <button class="chip-btn active" data-safezone="none" type="button">Ninguno</button>
+                <button class="chip-btn" data-safezone="tiktok" type="button">TikTok</button>
+                <button class="chip-btn" data-safezone="instagram" type="button">Instagram</button>
+                <button class="chip-btn" data-safezone="ytShorts" type="button">YT Shorts</button>
+                <button class="chip-btn" data-safezone="youtube" type="button">YouTube</button>
+              </div>
+
+              <div class="divider"></div>
+              <h3>Luz y color</h3>
+
+              <label class="control-row">
+                <span>Exposición <b id="exposureValue">0</b></span>
+                <input id="exposure" type="range" min="-100" max="100" value="0" />
+              </label>
+              <label class="control-row">
+                <span>Contraste <b id="contrastValue">0</b></span>
+                <input id="contrast" type="range" min="-100" max="100" value="0" />
+              </label>
+              <label class="control-row">
+                <span>Saturación <b id="saturationValue">0</b></span>
+                <input id="saturation" type="range" min="-100" max="100" value="0" />
+              </label>
+              <label class="control-row">
+                <span>Sombras <em class="polarity-hint">− quita / + aumenta</em> <b id="shadowsValue">0</b></span>
+                <input id="shadows" type="range" min="-100" max="100" value="0" />
+              </label>
+              <label class="control-row">
+                <span>Luces <b id="highlightsValue">0</b></span>
+                <input id="highlights" type="range" min="-100" max="100" value="0" />
+              </label>
+              <label class="control-row">
+                <span>Temperatura <b id="temperatureValue">6500 K</b></span>
+                <input id="temperature" type="range" min="2000" max="10000" step="100" value="6500" />
+              </label>
+              <label class="control-row">
+                <span>Viñeta <b id="vignetteValue">0</b></span>
+                <input id="vignette" type="range" min="0" max="100" value="0" />
+              </label>
+              <button id="resetBtn" class="text-btn" type="button">↺ Restablecer ajustes</button>
+            </div>
+
+            <div id="filtersTab" class="tab-content hidden">
+              <div class="section-head filter-head">
+                <h3>Looks y filtros</h3>
+                <button id="syncThumbBtn" class="mini-action-btn" type="button" title="Actualizar miniaturas con el fotograma actual">
+                  ↻ Usar frame actual
+                </button>
+              </div>
+              <div class="filter-grid" id="filterGrid">
+                <button data-filter="none" class="filter-card active" type="button">
+                  <canvas class="filter-thumb" data-preview="none"></canvas>
+                  <small>Original</small>
+                </button>
+                <button data-filter="clearHd" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="clearHd"></canvas>
+                  <small>Clear 4K</small>
+                </button>
+                <button data-filter="cinema" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="cinema"></canvas>
+                  <small>Cine</small>
+                </button>
+                <button data-filter="teal" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="teal"></canvas>
+                  <small>Teal &amp; Orange</small>
+                </button>
+                <button data-filter="moody" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="moody"></canvas>
+                  <small>Moody Dark</small>
+                </button>
+                <button data-filter="golden" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="golden"></canvas>
+                  <small>Golden Hour</small>
+                </button>
+                <button data-filter="portra" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="portra"></canvas>
+                  <small>Kodak Portra</small>
+                </button>
+                <button data-filter="velvia" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="velvia"></canvas>
+                  <small>Fuji Velvia</small>
+                </button>
+                <button data-filter="vintage" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="vintage"></canvas>
+                  <small>Película 35mm</small>
+                </button>
+                <button data-filter="dreamy" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="dreamy"></canvas>
+                  <small>Dreamy Pastel</small>
+                </button>
+                <button data-filter="cyberpunk" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="cyberpunk"></canvas>
+                  <small>Cyberpunk</small>
+                </button>
+                <button data-filter="documentary" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="documentary"></canvas>
+                  <small>Documental</small>
+                </button>
+                <button data-filter="noir" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="noir"></canvas>
+                  <small>Noir B&amp;W</small>
+                </button>
+                <button data-filter="vhs" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="vhs"></canvas>
+                  <small>Retro VHS 90s</small>
+                </button>
+                <button data-filter="soft" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="soft"></canvas>
+                  <small>Soft Focus</small>
+                </button>
+                <button data-filter="cleanGirl" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="cleanGirl"></canvas>
+                  <small>Clean Girl</small>
+                </button>
+                <button data-filter="darkAcademia" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="darkAcademia"></canvas>
+                  <small>Dark Academia</small>
+                </button>
+                <button data-filter="tokyoNight" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="tokyoNight"></canvas>
+                  <small>Tokyo Night</small>
+                </button>
+                <button data-filter="kodakGold" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="kodakGold"></canvas>
+                  <small>Kodak Gold</small>
+                </button>
+                <button data-filter="oppenheimer" class="filter-card" type="button">
+                  <canvas class="filter-thumb" data-preview="oppenheimer"></canvas>
+                  <small>Oppenheimer</small>
+                </button>
+              </div>
+
+              <label class="control-row filter-intensity-row">
+                <span>Intensidad del filtro <b id="filterIntensityValue">85%</b></span>
+                <input id="filterIntensity" type="range" min="0" max="100" value="85" />
+              </label>
+
+              <div class="divider"></div>
+              <div class="section-head filter-head">
+                <h3>LUT 3D (.cube)</h3>
+                <div class="inline-actions">
+                  <button id="loadLutBtn" class="mini-action-btn" type="button">+ Cargar .cube</button>
+                  <button id="clearLutBtn" class="mini-action-btn hidden" type="button">Quitar</button>
+                </div>
+              </div>
+              <small id="lutStatusLabel" class="muted-note">Ninguna LUT .cube cargada</small>
+              <label id="lutIntensityWrap" class="control-row compact-row hidden">
+                <span>Intensidad LUT <b id="lutIntensityValue">85%</b></span>
+                <input id="lutIntensity" type="range" min="0" max="100" value="85" />
+              </label>
+
+              <div class="divider"></div>
+              <div class="section-head filter-head">
+                <h3>Mis presets</h3>
+                <button id="saveCustomPresetBtn" class="mini-action-btn" type="button">★ Guardar actual</button>
+              </div>
+              <div id="customPresetsList" class="custom-presets-list"></div>
+            </div>
+
+            <div id="effectsTab" class="tab-content hidden">
+              <h3>Efectos en tendencia (CapCut)</h3>
+              <div class="lens-row" id="effectsRow">
+                <button class="lens-choice active" data-effect="none" type="button">Ninguno</button>
+                <button class="lens-choice" data-effect="edgeGlow" type="button">Edge Glow</button>
+                <button class="lens-choice" data-effect="lightLeak" type="button">Light Leak</button>
+                <button class="lens-choice" data-effect="rgbGlitch" type="button">Glitch RGB</button>
+                <button class="lens-choice" data-effect="cameraShake" type="button">Camera Shake</button>
+                <button class="lens-choice" data-effect="zoomPulse" type="button">Zoom Pulse</button>
+                <button class="lens-choice" data-effect="angelAura" type="button">Angel Aura</button>
+                <button class="lens-choice" data-effect="crtRetro" type="button">Monitor CRT</button>
+                <button class="lens-choice" data-effect="flashBeat" type="button">Flash Beat</button>
+                <button class="lens-choice" data-effect="vignettePulse" type="button">Cine Pulse</button>
+              </div>
+              <p id="effectDesc" class="lens-desc">Sin efecto dinámico</p>
+              <label class="control-row filter-intensity-row">
+                <span>Intensidad del efecto <b id="effectIntensityValue">65%</b></span>
+                <input id="effectIntensity" type="range" min="0" max="100" value="65" />
+              </label>
+
+              <div class="divider"></div>
+              <h3>Óptica / lentes</h3>
+              <div class="lens-row">
+                <button class="lens-choice active" data-lens="none" type="button">Ninguno</button>
+                <button class="lens-choice" data-lens="wide" type="button">Gran angular 16mm</button>
+                <button class="lens-choice" data-lens="fish" type="button">Ojo de pez 8mm</button>
+                <button class="lens-choice" data-lens="anamorphic" type="button">Anamórfico 2.39</button>
+                <button class="lens-choice" data-lens="bokeh" type="button">Bokeh f/1.4</button>
+                <button class="lens-choice" data-lens="vintageGlass" type="button">Helios Vintage</button>
+                <button class="lens-choice" data-lens="proMist" type="button">Black Pro-Mist</button>
+                <button class="lens-choice" data-lens="tiltShift" type="button">Tilt-Shift</button>
+                <button class="lens-choice" data-lens="prism" type="button">Prisma óptico</button>
+                <button class="lens-choice" data-lens="macro" type="button">Macro 100mm</button>
+                <button class="lens-choice" data-lens="starFilter" type="button">Estrella 4×</button>
+                <button class="lens-choice" data-lens="splitDiopter" type="button">Split Diopter</button>
+                <button class="lens-choice" data-lens="cine35" type="button">Cine 35mm Prime</button>
+                <button class="lens-choice" data-lens="haloGlass" type="button">Halo Cristal</button>
+              </div>
+              <p id="lensDesc" class="lens-desc">Sin lente óptica</p>
+            </div>
+
+            <div id="exportTab" class="tab-content hidden">
+              <h3>Destino de exportación</h3>
+              <label class="select-row">
+                <span>Resolución</span>
+                <select id="resolution">
+                  <option value="source">Original</option>
+                  <option value="1080">Full HD · 1080p</option>
+                  <option value="1440">2K · 1440p</option>
+                  <option value="2160">4K · 2160p</option>
+                </select>
+              </label>
+              <label class="select-row">
+                <span>Formato</span>
+                <select id="format">
+                  <option value="mp4">MP4 · H.264</option>
+                  <option value="webm">WebM · VP9 + Opus</option>
+                  <option value="mov">MOV · H.264</option>
+                  <option value="gif">GIF animado</option>
+                </select>
+              </label>
+              <label class="select-row">
+                <span>Calidad</span>
+                <select id="quality">
+                  <option value="high">Alta · 12 Mbps</option>
+                  <option value="medium">Media · 6 Mbps</option>
+                  <option value="small">Ligera · 3 Mbps</option>
+                </select>
+              </label>
+              <label class="switch-row upscale-switch">
+                <span>
+                  <strong>Superresolución IA al escalar</strong>
+                  <small>Reconstrucción real de píxeles 4× con red neuronal</small>
+                </span>
+                <input id="aiUpscale" type="checkbox" checked />
+                <i></i>
+              </label>
+              <div id="neuralOptionsWrap" class="neural-options-box">
+                <label class="select-row compact-select">
+                  <span>Motor de escalado</span>
+                  <select id="upscaleMode">
+                    <option value="neural">Real-ESRGAN 4× (Red Neuronal ONNX)</option>
+                    <option value="fast">GPU Rápido (Bicúbico + CAS)</option>
+                  </select>
+                </label>
+                <label id="neuralFpsWrap" class="select-row compact-select">
+                  <span>Fluidez IA (fotogramas/seg)</span>
+                  <select id="neuralFps">
+                    <option value="24">24 fps · Cine (recomendado)</option>
+                    <option value="30">30 fps · Estándar</option>
+                    <option value="15">15 fps · Rápido</option>
+                  </select>
+                </label>
+                <label id="neuralFidelityWrap" class="control-row compact-row">
+                  <span>Fuerza IA <em class="polarity-hint">natural ↔ intenso</em> <b id="neuralFidelityValue">75%</b></span>
+                  <input id="neuralFidelity" type="range" min="20" max="100" value="75" />
+                </label>
+                <div class="neural-model-row">
+                  <small id="neuralModelLabel">Modelo: Real-ESRGAN x4 (ONNX local)</small>
+                  <button id="loadOnnxBtn" class="mini-action-btn" type="button" title="Cargar otro modelo .onnx local">+ .onnx</button>
+                </div>
+              </div>
+              <label class="switch-row upscale-switch">
+                <span>
+                  <strong>Silenciar audio al exportar</strong>
+                  <small>Genera el video final sin pista de sonido</small>
+                </span>
+                <input id="muteExportAudio" type="checkbox" />
+                <i></i>
+              </label>
+              <div id="upscaleBadge" class="upscale-badge hidden"></div>
+              <div class="export-filename-box">
+                <span>Archivo de salida</span>
+                <code id="exportFilenamePreview">Pangeast1_1080p_151226.mp4</code>
+              </div>
+              <div class="export-note">
+                ⓘ El índice (<code>Pangeast1</code>, <code>Pangeast2</code>…) aumenta automáticamente con cada nuevo video importado que exportes.
+              </div>
+              <div id="exportProgress" class="export-progress hidden">
+                <div class="export-progress-track">
+                  <div id="exportProgressFill" class="export-progress-fill"></div>
+                </div>
+                <small id="exportProgressLabel">Preparando…</small>
+              </div>
+              <div id="nativeExportResult" class="native-export-result hidden"></div>
+              <div class="export-action-row">
+                <button id="exportBtn" class="export-btn" type="button">
+                  Exportar video <span>↗</span>
+                </button>
+                <button id="cancelExportBtn" class="cancel-export-btn hidden" type="button">
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Vista: Mis proyectos -->
+        <section id="projectsPanel" class="sub-panel hidden">
+          <div class="resources-heading">
+            <div>
+              <p class="eyebrow">GUARDADO LOCAL</p>
+              <h2>Mis proyectos</h2>
+              <p>Tus configuraciones de color, looks y lentes se guardan localmente en este equipo.</p>
+            </div>
+            <div class="heading-actions">
+              <button id="newProjectBtn" class="primary-btn" type="button">+ Nuevo proyecto</button>
+              <button id="backFromProjects" class="outline-btn" type="button">← Volver al editor</button>
+            </div>
+          </div>
+          <div id="projectsGrid" class="projects-grid"></div>
+        </section>
+
+        <!-- Vista: Procesamiento por lotes (Batch) -->
+        <section id="batchPanel" class="sub-panel hidden">
+          <div class="resources-heading">
+            <div>
+              <p class="eyebrow">PRODUCCIÓN EN SERIE</p>
+              <h2>Procesamiento por lotes</h2>
+              <p>Aplica el look, lente, reencuadre, LUT y escalado IA actuales del editor a múltiples videos de una sola vez.</p>
+            </div>
+            <div class="heading-actions">
+              <button id="addBatchFilesBtn" class="outline-btn" type="button">+ Añadir videos</button>
+              <button id="runBatchBtn" class="primary-btn" type="button">Procesar cola ↗</button>
+              <button id="cancelBatchBtn" class="cancel-export-btn batch-cancel-btn hidden" type="button">
+                Cancelar lote
+              </button>
+              <button id="downloadAllBatchBtn" class="primary-btn batch-download-all-btn hidden" type="button">
+                Descargar todo ↓
+              </button>
+              <button id="backFromBatch" class="outline-btn" type="button">← Volver</button>
+            </div>
+          </div>
+          <div id="batchSummaryBanner" class="diagnostic-banner ok"></div>
+          <div id="batchDropzone" class="batch-dropzone">
+            Arrastra varios videos aquí o pulsa <strong>+ Añadir videos</strong> para crear la cola de exportación secuencial (<code>PangeastN</code>).
+          </div>
+          <div id="batchProgressWrap" class="export-progress hidden">
+            <div class="export-progress-track">
+              <div id="batchProgressFill" class="export-progress-fill"></div>
+            </div>
+            <small id="batchProgressLabel">Listo</small>
+          </div>
+          <div id="batchQueueList" class="batch-queue-list"></div>
+        </section>
+
+        <!-- Vista: Galería temporal de capturas -->
+        <section id="galleryPanel" class="sub-panel hidden">
+          <div class="resources-heading">
+            <div>
+              <p class="eyebrow">CAPTURAS DE FOTOGRAMAS</p>
+              <h2>Galería</h2>
+              <p>Capturas tomadas desde el preview del video. Se eliminan automáticamente si cierras la pestaña por más de 30 minutos.</p>
+            </div>
+            <div class="heading-actions">
+              <button id="clearGalleryBtn" class="outline-btn" type="button">Vaciar galería</button>
+              <button id="backFromGallery" class="outline-btn" type="button">← Volver al editor</button>
+            </div>
+          </div>
+          <div id="galleryGrid" class="gallery-grid"></div>
+        </section>
+
+        <!-- Vista: Recursos y diagnóstico -->
+        <section id="resourcesPanel" class="sub-panel hidden">
+          <div class="resources-heading">
+            <div>
+              <p class="eyebrow">COMPROBACIÓN DEL EQUIPO</p>
+              <h2>Recursos y diagnóstico</h2>
+              <p>Comprueba si este equipo puede editar y exportar localmente.</p>
+            </div>
+            <button id="backEditor" class="outline-btn" type="button">← Volver al editor</button>
+          </div>
+          <div id="diagnosticBanner" class="diagnostic-banner"></div>
+          <div id="diagnosticGrid" class="diagnostic-grid"></div>
+          <div class="install-guide">
+            <h3>Requisitos por sistema</h3>
+            <div class="guide-columns">
+              <div>
+                <strong>Windows</strong>
+                <p>Windows 10/11, Edge WebView2 (incluido en Windows 11) y FFmpeg en el sistema o junto a la app para exportación nativa.</p>
+              </div>
+              <div>
+                <strong>macOS</strong>
+                <p>macOS 12 o superior con WebKit y aceleración WebGL2. Instala FFmpeg con Homebrew (<code>brew install ffmpeg</code>) para MP4/MOV/GIF nativos.</p>
+              </div>
+              <div>
+                <strong>Modo escritorio</strong>
+                <p>La app Tauri ejecuta FFmpeg localmente sin subir videos a servidores. El módulo <code>src/enhancer.js</code> mantiene el punto de extensión para modelos ONNX.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Modal: Ayuda y atajos -->
+    <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="helpModalTitle">Ayuda y atajos de teclado</h2>
+          <button id="closeHelpModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <div class="shortcuts-list">
+          <div class="shortcut-row"><span>Reproducir / Pausar</span><kbd>Espacio</kbd></div>
+          <div class="shortcut-row"><span>Retroceder / Avanzar 5 s</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+          <div class="shortcut-row"><span>Comparar Antes / Después</span><kbd>C</kbd></div>
+          <div class="shortcut-row"><span>Silenciar / Activar audio</span><kbd>M</kbd></div>
+          <div class="shortcut-row"><span>Restablecer ajustes</span><kbd>R</kbd></div>
+          <div class="shortcut-row"><span>Ir a pestaña Exportar</span><kbd>E</kbd></div>
+          <div class="shortcut-row"><span>Abrir / Cerrar esta ayuda</span><kbd>?</kbd></div>
+        </div>
+        <p class="modal-tip">
+          Usa <strong>Márgenes seguros</strong> en Ajustes para verificar qué áreas tapan TikTok, Instagram Reels o YouTube antes de exportar.
+        </p>
+      </div>
+    </div>
+
+    <!-- Modal: Iniciar sesión / Crear cuenta (Supabase) -->
+    <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="modal-card auth-card">
+        <div class="modal-head">
+          <h2 id="authModalTitle">Tu cuenta Pangea Studio</h2>
+          <button id="closeAuthModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <p id="authSubtitle" class="modal-lead">
+          Crea tu cuenta gratis para desbloquear <strong>3 renders completos de prueba</strong> con IA Real-ESRGAN 4×, filtros CapCut y lentes ópticas.
+        </p>
+        <div class="auth-mode-tabs">
+          <button id="authTabSignIn" class="chip-btn active" type="button">Iniciar sesión</button>
+          <button id="authTabSignUp" class="chip-btn" type="button">Crear cuenta</button>
+        </div>
+        <form id="authForm" class="auth-form">
+          <label class="select-row">
+            <span>Correo electrónico</span>
+            <input id="authEmail" class="text-field" type="email" required placeholder="tu@correo.com" autocomplete="email" />
+          </label>
+          <label class="select-row">
+            <span>Contraseña</span>
+            <input id="authPassword" class="text-field" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" autocomplete="current-password" />
+          </label>
+          <p id="authErrorMsg" class="auth-error hidden"></p>
+          <button id="authSubmitBtn" class="primary-btn full-width" type="submit">Entrar</button>
+        </form>
+        <div class="auth-divider"><span>o continúa con</span></div>
+        <button id="googleAuthBtn" class="outline-btn full-width" type="button">Continuar con Google</button>
+        <p class="legal-links">
+          Al continuar aceptas los <a href="/terminos.html" target="_blank" rel="noopener">Términos</a>,
+          <a href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a> y
+          <a href="/reembolsos.html" target="_blank" rel="noopener">Reembolsos</a>.
+        </p>
+      </div>
+    </div>
+
+    <!-- Modal: Membresía Pangea Pro ($4.99/mes · $39.99/año vía Polar) -->
+    <div id="upgradeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upgradeModalTitle">
+      <div class="modal-card upgrade-card">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">APOYA EL DESARROLLO DE PANGEA STUDIO</p>
+            <h2 id="upgradeModalTitle">Desbloquea Pangea Video Studio Pro</h2>
+          </div>
+          <button id="closeUpgradeModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <p id="upgradeLead" class="modal-lead">
+          Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.
+        </p>
+        <div class="pricing-grid">
+          <article class="pricing-card">
+            <span class="pricing-tag">Flexible</span>
+            <h3>Pro Mensual</h3>
+            <div class="price-line"><strong>$4.99</strong><span>/ mes</span></div>
+            <small>Cancela cuando quieras · Pago seguro global vía Polar</small>
+            <ul>
+              <li>✓ Renders ilimitados hasta 4K</li>
+              <li>✓ IA Real-ESRGAN 4× local sin límites</li>
+              <li>✓ 20 filtros CapCut, 9 efectos y 13 lentes</li>
+              <li>✓ Procesamiento por lotes + LUTs 3D</li>
+            </ul>
+            <button id="buyMonthlyBtn" class="outline-btn full-width" type="button">Suscribirme $4.99/mes</button>
+          </article>
+
+          <article class="pricing-card featured">
+            <span class="pricing-tag best">Ahorra 33% · Recomendado</span>
+            <h3>Pro Anual</h3>
+            <div class="price-line"><strong>$39.99</strong><span>/ año</span></div>
+            <small>Equivale a <b>$3.33/mes</b> · Apoya un año de desarrollo</small>
+            <ul>
+              <li>✓ Todo lo del plan Pro Mensual</li>
+              <li>✓ Prioridad en nuevos filtros y lentes</li>
+              <li>✓ Acceso a actualizaciones Web + Mac + Windows</li>
+              <li>✓ Garantía de reembolso de 7 días</li>
+            </ul>
+            <button id="buyAnnualBtn" class="primary-btn full-width" type="button">Suscribirme $39.99/año ↗</button>
+          </article>
+        </div>
+        <div id="accountFooterRow" class="account-footer-row hidden">
+          <small id="accountEmailLabel"></small>
+          <button id="signOutBtn" class="text-btn" type="button">Cerrar sesión</button>
+        </div>
+        <p class="legal-links">
+          Pagos procesados de forma segura por <strong>Polar</strong> ·
+          <a href="/terminos.html" target="_blank" rel="noopener">Términos</a> ·
+          <a href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a> ·
+          <a href="/reembolsos.html" target="_blank" rel="noopener">Reembolsos</a>
+        </p>
+      </div>
+    </div>
+
+    <!-- Modal: Lightbox Galería -->
+    <div id="lightboxModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Vista previa de captura">
+      <div class="lightbox-card">
+        <div class="modal-head">
+          <strong id="lightboxTitle">Captura</strong>
+          <div class="inline-actions">
+            <a id="lightboxDownload" class="mini-action-btn" style="text-decoration: none;">Descargar PNG ↓</a>
+            <button id="closeLightbox" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+          </div>
+        </div>
+        <img id="lightboxImg" class="lightbox-img" alt="Captura de fotograma" />
+      </div>
+    </div>
+
+    <input id="fileInput" type="file" accept="video/*" hidden />
+    <input id="batchFileInput" type="file" accept="video/*" multiple hidden />
+    <input id="lutFileInput" type="file" accept=".cube" hidden />
+    <input id="onnxFileInput" type="file" accept=".onnx" hidden />
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <a id="downloadLink" class="download-link" hidden>Descargar archivo exportado ↓</a>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

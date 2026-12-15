@@ -1,0 +1,347 @@
+import { createClient } from '@supabase/supabase-js';
+
+export const TRIAL_RENDER_LIMIT = 3;
+export const PRICING_PLANS = {
+  monthly: {
+    id: 'monthly',
+    name: 'Pro Mensual',
+    priceUsd: 4.99,
+    periodLabel: '/ mes',
+    badge: 'Flexible',
+  },
+  annual: {
+    id: 'annual',
+    name: 'Pro Anual',
+    priceUsd: 39.99,
+    monthlyEquivalent: 3.33,
+    savingsPercent: 33,
+    periodLabel: '/ año',
+    badge: 'Mejor valor · Ahorra 33%',
+  },
+};
+
+const LOCAL_DEMO_CREDITS_KEY = 'pangea_local_demo_renders_v1';
+
+const SUPABASE_URL = import.meta.env?.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || '';
+const DEFAULT_CLOUD_API_BASE = 'https://pangeavideo.vercel.app';
+const CONFIGURED_API_BASE = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
+function isDesktopTauri() {
+  return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+}
+
+function resolveApiUrl(path) {
+  if (isDesktopTauri()) {
+    return `${CONFIGURED_API_BASE || DEFAULT_CLOUD_API_BASE}${path}`;
+  }
+  return path;
+}
+
+export function isCloudAuthConfigured() {
+  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+}
+
+function getLocalDemoRemaining() {
+  try {
+    const raw = localStorage.getItem(LOCAL_DEMO_CREDITS_KEY);
+    if (raw === null) return TRIAL_RENDER_LIMIT;
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) && n >= 0 ? Math.min(TRIAL_RENDER_LIMIT, n) : TRIAL_RENDER_LIMIT;
+  } catch {
+    return TRIAL_RENDER_LIMIT;
+  }
+}
+
+function setLocalDemoRemaining(n) {
+  const safe = Math.max(0, Math.min(TRIAL_RENDER_LIMIT, Math.floor(n)));
+  try {
+    localStorage.setItem(LOCAL_DEMO_CREDITS_KEY, String(safe));
+  } catch {
+    // Ignore storage errors
+  }
+  return safe;
+}
+
+export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade, onToast }) {
+  const cloudEnabled = isCloudAuthConfigured();
+  const supabase = cloudEnabled
+    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      })
+    : null;
+
+  let state = {
+    cloudEnabled,
+    loading: cloudEnabled,
+    user: null,
+    accessToken: null,
+    isPro: false,
+    plan: 'free',
+    subscriptionStatus: 'inactive',
+    freeRendersRemaining: cloudEnabled ? TRIAL_RENDER_LIMIT : getLocalDemoRemaining(),
+    totalRenders: 0,
+  };
+
+  function emit() {
+    if (onChange) onChange({ ...state });
+  }
+
+  async function refreshEntitlement() {
+    if (!cloudEnabled || !state.accessToken) {
+      state.loading = false;
+      emit();
+      return state;
+    }
+
+    try {
+      const res = await fetch(resolveApiUrl('/api/entitlement'), {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${state.accessToken}` },
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || 'No se pudo consultar el estado de tu cuenta');
+      }
+      const data = await res.json();
+      state.isPro = Boolean(data.isPro);
+      state.plan = data.plan || 'free';
+      state.subscriptionStatus = data.subscriptionStatus || 'inactive';
+      state.freeRendersRemaining = Number(data.freeRendersRemaining ?? 0);
+      state.totalRenders = Number(data.totalRenders ?? 0);
+    } catch (err) {
+      console.warn('Entitlement refresh failed:', err);
+      // Fallback: read own profile directly via Supabase RLS SELECT policy
+      if (supabase && state.user?.id) {
+        try {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('plan, subscription_status, free_renders_remaining, total_renders')
+            .eq('id', state.user.id)
+            .maybeSingle();
+          if (profile) {
+            state.isPro = profile.subscription_status === 'active';
+            state.plan = profile.plan || 'free';
+            state.subscriptionStatus = profile.subscription_status || 'inactive';
+            state.freeRendersRemaining = Number(profile.free_renders_remaining ?? 0);
+            state.totalRenders = Number(profile.total_renders ?? 0);
+          }
+        } catch {
+          // Ignore fallback errors
+        }
+      }
+    } finally {
+      state.loading = false;
+      emit();
+    }
+    return state;
+  }
+
+  async function init() {
+    if (!cloudEnabled || !supabase) {
+      state.loading = false;
+      emit();
+      return;
+    }
+
+    const { data } = await supabase.auth.getSession();
+    if (data?.session) {
+      state.user = data.session.user;
+      state.accessToken = data.session.access_token;
+      await refreshEntitlement();
+    } else {
+      state.loading = false;
+      emit();
+    }
+
+    supabase.auth.onAuthStateChange(async (_event, session) => {
+      state.user = session?.user || null;
+      state.accessToken = session?.access_token || null;
+      if (state.accessToken) {
+        await refreshEntitlement();
+      } else {
+        state.isPro = false;
+        state.plan = 'free';
+        state.subscriptionStatus = 'inactive';
+        state.freeRendersRemaining = TRIAL_RENDER_LIMIT;
+        emit();
+      }
+    });
+
+    // Auto-refresh entitlement when user returns to app window (e.g. after completing Polar payment)
+    window.addEventListener('focus', () => {
+      if (state.accessToken && !state.isPro) {
+        refreshEntitlement();
+      }
+    });
+
+    // Detect return from Polar Checkout
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('checkout') === 'success') {
+      params.delete('checkout');
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', cleanUrl);
+      if (onToast) onToast('Pago recibido · activando tu membresía Pangea Pro…');
+      // Poll briefly in case webhook arrives 1–2s after redirect
+      for (let i = 0; i < 4; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        await refreshEntitlement();
+        if (state.isPro) {
+          if (onToast) onToast('¡Bienvenido a Pangea Pro! Renders ilimitados desbloqueados.');
+          break;
+        }
+      }
+    }
+  }
+
+  async function signInWithEmail(email, password) {
+    if (!supabase) {
+      throw new Error('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel para activar el login real.');
+    }
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  }
+
+  async function signUpWithEmail(email, password) {
+    if (!supabase) {
+      throw new Error('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel para activar el registro real.');
+    }
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) throw error;
+    return data;
+  }
+
+  async function signInWithGoogle() {
+    if (!supabase) {
+      throw new Error('Configura Supabase en Vercel para activar Google Login.');
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) throw error;
+  }
+
+  async function signOut() {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    state.user = null;
+    state.accessToken = null;
+    state.isPro = false;
+    state.plan = 'free';
+    state.subscriptionStatus = 'inactive';
+    emit();
+  }
+
+  /**
+   * Checks & consumes 1 render credit (or allows unlimited if Pro) BEFORE exporting.
+   * Returns true if export is permitted, false if user must sign in or upgrade.
+   */
+  async function requestRenderPermission() {
+    // Local preview mode (before connecting Supabase env vars)
+    if (!cloudEnabled) {
+      if (state.freeRendersRemaining <= 0) {
+        if (onRequireUpgrade) onRequireUpgrade();
+        return false;
+      }
+      state.freeRendersRemaining = setLocalDemoRemaining(state.freeRendersRemaining - 1);
+      state.totalRenders += 1;
+      emit();
+      return true;
+    }
+
+    if (!state.user || !state.accessToken) {
+      if (onRequireAuth) {
+        onRequireAuth('Crea tu cuenta gratis para activar tus 3 renders completos de prueba.');
+      }
+      return false;
+    }
+
+    const res = await fetch(resolveApiUrl('/api/consume-render'), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${state.accessToken}` },
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (res.status === 401) {
+      if (onRequireAuth) onRequireAuth('Tu sesión expiró; vuelve a iniciar sesión para exportar.');
+      return false;
+    }
+
+    if (res.status === 402 || !data.allowed) {
+      state.freeRendersRemaining = 0;
+      state.isPro = false;
+      emit();
+      if (onRequireUpgrade) onRequireUpgrade();
+      return false;
+    }
+
+    if (!res.ok) {
+      throw new Error(data.error || 'No se pudo validar tu crédito de render');
+    }
+
+    state.isPro = Boolean(data.isPro);
+    state.freeRendersRemaining = Number(data.remaining ?? state.freeRendersRemaining);
+    state.totalRenders = Number(data.totalRenders ?? state.totalRenders);
+    emit();
+    return true;
+  }
+
+  async function startPolarCheckout(interval = 'annual') {
+    if (!cloudEnabled) {
+      if (onToast) {
+        onToast('Modo vista previa local: sube a Vercel con tus claves de Supabase y Polar para procesar pagos reales.');
+      }
+      return;
+    }
+
+    if (!state.user || !state.accessToken) {
+      if (onRequireAuth) onRequireAuth('Inicia sesión primero para vincular tu membresía Pro a tu cuenta.');
+      return;
+    }
+
+    const res = await fetch(resolveApiUrl('/api/create-checkout'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ interval }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.url) {
+      throw new Error(data.error || 'No se pudo abrir el checkout de Polar');
+    }
+    if (isDesktopTauri()) {
+      const opened = window.open(data.url, '_blank', 'noopener');
+      if (!opened) window.location.href = data.url;
+      if (onToast) onToast('Completa el pago en Polar y vuelve a esta ventana para activar ★ PRO automáticamente');
+    } else {
+      window.location.href = data.url;
+    }
+  }
+
+  function resetLocalDemoTrial() {
+    if (cloudEnabled) return;
+    state.freeRendersRemaining = setLocalDemoRemaining(TRIAL_RENDER_LIMIT);
+    emit();
+  }
+
+  return {
+    init,
+    getState: () => ({ ...state }),
+    refreshEntitlement,
+    signInWithEmail,
+    signUpWithEmail,
+    signInWithGoogle,
+    signOut,
+    requestRenderPermission,
+    startPolarCheckout,
+    resetLocalDemoTrial,
+  };
+}
