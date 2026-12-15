@@ -16,6 +16,8 @@
           <img id="customBrandLogo" class="brand-logo-custom hidden" alt="Logo personalizado" />
           <img class="brand-logo-dark brand-logo-v1" src="/assets/pangea-logo.png" alt="Pangea Studio" />
           <img class="brand-logo-light brand-logo-v1" src="/assets/pangea-logo.png" alt="Pangea Studio" />
+          <span id="brandDivider" class="brand-divider"></span>
+          <span id="brandProduct" class="brand-product">VIDEO<br /><small>STUDIO</small></span>
         </div>
 
         <nav aria-label="Navegación principal">
@@ -203,66 +205,79 @@
               </span>
             </div>
 
-            <!-- Biblioteca de Medios (archivos adjuntos del proyecto) -->
-            <div id="mediaLibraryBar" class="media-library-bar hidden">
-              <div class="media-library-head">
-                <div class="media-library-title">
-                  <strong>📁 Archivos adjuntos</strong>
-                  <span id="mediaCountBadge" class="nav-badge">0</span>
-                </div>
-                <div class="inline-actions">
-                  <button id="addMediaAssetBtn" class="mini-action-btn" type="button" title="Adjuntar videos o audios al proyecto">
-                    + Adjuntar video / audio
-                  </button>
-                  <button id="savePangeaFileBtn" class="mini-action-btn" type="button" title="Guardar proyecto local (.pangea)">
-                    💾 .pangea
-                  </button>
-                  <button id="openPangeaFileBtn" class="mini-action-btn" type="button" title="Abrir proyecto local (.pangea)">
-                    📂 Abrir
-                  </button>
-                </div>
-              </div>
-              <div id="mediaAssetsList" class="media-assets-list"></div>
+            <!-- Barra separadora redimensionable entre visor y línea de tiempo -->
+            <div id="workspaceSplitter" class="workspace-splitter hidden" title="Arrastra para ajustar el tamaño del visor y la línea de tiempo">
+              <span class="workspace-splitter-grip"></span>
             </div>
 
-            <!-- Línea de tiempo multiclip por canales (Video y Audio) -->
-            <div id="timelineDock" class="timeline-dock hidden">
-              <div class="timeline-toolbar">
-                <div class="timeline-tool-group">
-                  <button id="splitClipBtn" class="mini-action-btn timeline-primary-btn" type="button" data-tip="Cortar clip (C)">
-                    ✂ Dividir
-                  </button>
-                  <button id="addVideoTrackBtn" class="mini-action-btn" type="button" data-tip="Añadir canal de video (V2, V3…)">
-                    + Canal Video
-                  </button>
-                  <button id="addAudioTrackBtn" class="mini-action-btn" type="button" data-tip="Añadir canal de audio (A2, A3…)">
-                    + Canal Audio
-                  </button>
-                  <button id="packTimelineBtn" class="mini-action-btn" type="button" data-tip="Unir clips sin huecos">
-                    🧲 Unir
-                  </button>
-                  <button id="duplicateClipBtn" class="mini-action-btn" type="button" data-tip="Duplicar clip seleccionado">
-                    ❐
-                  </button>
-                  <button id="deleteClipBtn" class="mini-action-btn" type="button" data-tip="Eliminar clip seleccionado">
-                    🗑
-                  </button>
-                  <button id="resetTimelineBtn" class="mini-action-btn" type="button" data-tip="Restablecer línea de tiempo">
-                    ↺
-                  </button>
+            <!-- Dock inferior: Galería cuadrada de adjuntos (izquierda) + Línea de tiempo multiclip (derecha) -->
+            <div id="bottomStudioDock" class="bottom-studio-dock hidden">
+              <div id="mediaLibraryBar" class="media-library-bar">
+                <div class="media-library-head">
+                  <div class="media-library-title">
+                    <strong>📁 Adjuntos</strong>
+                    <span id="mediaCountBadge" class="nav-badge">0</span>
+                  </div>
+                  <div class="inline-actions">
+                    <button id="addMediaAssetBtn" class="mini-action-btn" type="button" title="Adjuntar videos o audios">
+                      + Adjuntar
+                    </button>
+                    <button id="savePangeaFileBtn" class="mini-action-btn" type="button" title="Guardar proyecto (.pangea)">
+                      💾
+                    </button>
+                    <button id="openPangeaFileBtn" class="mini-action-btn" type="button" title="Abrir proyecto (.pangea)">
+                      📂
+                    </button>
+                  </div>
                 </div>
-                <div class="timeline-meta-group">
-                  <span id="timelineSummary" class="timeline-summary">00:00 / 00:00 · 1 clip</span>
-                  <button id="tlZoomOutBtn" class="mini-action-btn" type="button" title="Alejar zoom">−</button>
-                  <button id="tlZoomInBtn" class="mini-action-btn" type="button" title="Acercar zoom">+</button>
-                </div>
+                <div id="mediaAssetsList" class="media-assets-list"></div>
               </div>
-              <div id="timelineScroll" class="timeline-scroll">
-                <div id="timelineCanvasWrap" class="timeline-canvas-wrap">
-                  <div id="timelineRuler" class="timeline-ruler"></div>
-                  <div id="timelineTracksWrap" class="timeline-tracks-wrap"></div>
-                  <div id="timelinePlayhead" class="timeline-playhead" title="Arrastra para mover el cabezal">
-                    <span class="timeline-playhead-head"></span>
+
+              <!-- Línea de tiempo multiclip por canales (Video y Audio) -->
+              <div id="timelineDock" class="timeline-dock">
+                <div class="timeline-toolbar">
+                  <div class="timeline-tool-group">
+                    <button id="undoBtn" class="mini-action-btn" type="button" title="Deshacer (Ctrl+Z / Cmd+Z)" disabled>
+                      ↶
+                    </button>
+                    <button id="redoBtn" class="mini-action-btn" type="button" title="Rehacer (Ctrl+Y / Cmd+Shift+Z)" disabled>
+                      ↷
+                    </button>
+                    <button id="splitClipBtn" class="mini-action-btn timeline-primary-btn" type="button" title="Dividir clip en el cabezal">
+                      ✂ Dividir
+                    </button>
+                    <button id="addVideoTrackBtn" class="mini-action-btn" type="button" title="Añadir canal de video (V2, V3…)">
+                      + Canal V
+                    </button>
+                    <button id="addAudioTrackBtn" class="mini-action-btn" type="button" title="Añadir canal de audio (A2, A3…)">
+                      + Canal A
+                    </button>
+                    <button id="packTimelineBtn" class="mini-action-btn" type="button" title="Unir clips sin huecos">
+                      🧲 Unir
+                    </button>
+                    <button id="duplicateClipBtn" class="mini-action-btn" type="button" title="Duplicar clip seleccionado">
+                      ❐
+                    </button>
+                    <button id="deleteClipBtn" class="mini-action-btn" type="button" title="Eliminar clip seleccionado">
+                      🗑
+                    </button>
+                    <button id="resetTimelineBtn" class="mini-action-btn" type="button" title="Restablecer línea de tiempo">
+                      ↺
+                    </button>
+                  </div>
+                  <div class="timeline-meta-group">
+                    <span id="timelineSummary" class="timeline-summary">00:00 / 00:00 · 1 clip</span>
+                    <button id="tlZoomOutBtn" class="mini-action-btn" type="button" title="Alejar zoom">−</button>
+                    <button id="tlZoomInBtn" class="mini-action-btn" type="button" title="Acercar zoom">+</button>
+                  </div>
+                </div>
+                <div id="timelineScroll" class="timeline-scroll">
+                  <div id="timelineCanvasWrap" class="timeline-canvas-wrap">
+                    <div id="timelineRuler" class="timeline-ruler"></div>
+                    <div id="timelineTracksWrap" class="timeline-tracks-wrap"></div>
+                    <div id="timelinePlayhead" class="timeline-playhead" title="Arrastra para mover el cabezal">
+                      <span class="timeline-playhead-head"></span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -274,6 +289,7 @@
               <button class="tab active" data-tab="adjust" type="button" role="tab">Ajustes</button>
               <button class="tab" data-tab="filters" type="button" role="tab">Filtros</button>
               <button class="tab" data-tab="effects" type="button" role="tab">Efectos</button>
+              <button class="tab" data-tab="sound" type="button" role="tab">Sonido</button>
               <button class="tab" data-tab="export" type="button" role="tab">Exportar</button>
             </div>
 
@@ -557,6 +573,31 @@
                 <button class="lens-choice" data-lens="haloGlass" type="button">Halo Cristal</button>
               </div>
               <p id="lensDesc" class="lens-desc">Sin lente óptica</p>
+            </div>
+
+            <div id="soundTab" class="tab-content hidden">
+              <div class="section-head">
+                <h3>Sonido del clip</h3>
+                <span id="soundClipBadge" class="ai-pill">CLIP ACTIVO</span>
+              </div>
+              <p id="soundClipLabel" class="muted-text" style="margin: 0 0 10px; font-size: 11px;">
+                Selecciona un clip en la línea de tiempo para ajustar su volumen por separado.
+              </p>
+              <label class="control-row">
+                <span>Volumen del clip <b id="clipVolumeValue">100%</b></span>
+                <input id="clipVolume" type="range" min="0" max="200" value="100" />
+              </label>
+              <label class="switch-row">
+                <span>
+                  <strong>Silenciar este clip</strong>
+                  <small>Aplica solo al clip seleccionado, sin afectar otros clips</small>
+                </span>
+                <input id="clipMutedToggle" type="checkbox" />
+                <i></i>
+              </label>
+              <button id="resetClipSoundBtn" class="outline-btn full-width" type="button" style="margin-top: 8px;">
+                ↺ Restablecer sonido a 100%
+              </button>
             </div>
 
             <div id="exportTab" class="tab-content hidden">

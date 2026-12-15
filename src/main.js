@@ -78,6 +78,7 @@ import {
   getTimelineDuration,
   getTrackClips,
   isTrackLocked,
+  moveClipToTrack,
   moveTimelineClipToTime,
   packTimelineClips,
   resolveActiveAudioClips,
@@ -150,6 +151,12 @@ const audioPlayers = new Map();
 let activeSubjectTrack = null;
 let subjectPickMode = false;
 let subjectTrackAbort = null;
+const undoStack = [];
+const redoStack = [];
+let masterPlaying = false;
+let lastMasterPlayTickMs = 0;
+let activePlaybackClipId = null;
+const videoPool = new Map();
 
 // Before / After split comparison state
 let compareEnabled = false;
@@ -410,61 +417,159 @@ function clearNeuralPreview() {
 let lastPlayedVideoTime = -1;
 let forceNextTextureUpload = true;
 
+function getSelectedClip() {
+  if (!timelineClips.length) return null;
+  return timelineClips.find((c) => c.id === selectedClipId) || timelineClips[0];
+}
+
+function getActivePlaybackClipAndSource() {
+  const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
+  if (vPos && !vPos.isGap && vPos.clip) {
+    return { vPos, clip: vPos.clip, isGap: false };
+  }
+  if (timelineClips.length > 0) {
+    return { vPos: null, clip: null, isGap: true };
+  }
+  return { vPos: null, clip: null, isGap: false };
+}
+
+function getVideoElementForClip(clip) {
+  if (!clip || !clip.url) return video;
+  if (clip.url === currentVideoUrl && video.src) return video;
+  let el = videoPool.get(clip.url);
+  if (!el) {
+    el = document.createElement('video');
+    el.playsInline = true;
+    el.preload = 'auto';
+    el.src = clip.url;
+    videoPool.set(clip.url, el);
+  }
+  return el;
+}
+
+function pauseAllPoolVideos(exceptEl = null) {
+  if (video !== exceptEl && !video.paused) video.pause();
+  for (const el of videoPool.values()) {
+    if (el !== exceptEl && !el.paused) el.pause();
+  }
+}
+
 function renderCurrentFrame(forceExportMode = false) {
-  if (!video.videoWidth || video.readyState < 2) return;
   const splitPos = !forceExportMode && compareEnabled ? compareSplit : -1;
-  const forceUpload = forceNextTextureUpload;
-  forceNextTextureUpload = false;
   if (!forceExportMode && neuralPreviewCanvas) {
     renderer.render(neuralPreviewCanvas, readUiState(), video.currentTime || 0, {
       splitPos,
       compareSource: video,
-      skipAiEnhance: true, // Prevent double bilateral smoothing/sharpening on top of Real-ESRGAN
-      reuseSourceTexture: !forceUpload,
+      skipAiEnhance: true,
+      reuseSourceTexture: !forceUploadSafe(),
       subjectTrack: activeSubjectTrack,
     });
     return;
   }
-  renderer.render(video, readUiState(), video.currentTime || 0, {
+
+  const { vPos, clip, isGap } = getActivePlaybackClipAndSource();
+  if (isGap) {
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    return;
+  }
+
+  const activeClip = clip || getSelectedClip();
+  const srcEl = activeClip ? getVideoElementForClip(activeClip) : video;
+  if (!srcEl || !srcEl.videoWidth || srcEl.readyState < 2) return;
+
+  const clipSettings = activeClip?.settings ? { ...DEFAULT_SETTINGS, ...activeClip.settings } : readUiState();
+  const forceUpload = forceNextTextureUpload || activeClip?.id !== activePlaybackClipId;
+  forceNextTextureUpload = false;
+  activePlaybackClipId = activeClip?.id || null;
+
+  renderer.render(srcEl, clipSettings, vPos ? vPos.sourceTime : srcEl.currentTime || 0, {
     splitPos,
     reuseSourceTexture: !forceUpload,
     forceUpload,
-    subjectTrack: activeSubjectTrack,
+    subjectTrack: activeClip?.subjectTrack || activeSubjectTrack,
   });
 }
 
+function forceUploadSafe() {
+  const f = forceNextTextureUpload;
+  forceNextTextureUpload = false;
+  return f;
+}
+
 function stopPlaybackLoop() {
+  masterPlaying = false;
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
     rafId = null;
   }
+  pauseAllPoolVideos(null);
   lastPlayedVideoTime = -1;
+  $('playBtn').textContent = '▶';
 }
 
 function startPlaybackLoop() {
-  stopPlaybackLoop();
-  const tick = () => {
-    if (activeView !== 'editor' || video.paused || video.ended) {
+  if (rafId !== null) cancelAnimationFrame(rafId);
+  masterPlaying = true;
+  lastMasterPlayTickMs = performance.now();
+  $('playBtn').textContent = '❚❚';
+
+  const tick = (now) => {
+    if (!masterPlaying || activeView !== 'editor') {
       rafId = null;
-      lastPlayedVideoTime = -1;
       return;
     }
-    // Enforce Trim Out during playback preview (unless exporting handles it)
-    if (!exporter.isExporting() && trimEnd > trimStart + 0.1 && video.currentTime >= trimEnd) {
-      video.pause();
-      video.currentTime = trimStart;
-      rafId = null;
-      lastPlayedVideoTime = -1;
-      forceNextTextureUpload = true;
-      requestRender();
-      return;
-    }
-    if (video.currentTime !== lastPlayedVideoTime) {
-      lastPlayedVideoTime = video.currentTime;
-      timelinePlayheadSec = video.currentTime;
-      syncAudioTracksAtTime(timelinePlayheadSec, true);
+    const dt = Math.min(0.1, Math.max(0, (now - lastMasterPlayTickMs) / 1000));
+    lastMasterPlayTickMs = now;
+
+    const totalDur = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
+    timelinePlayheadSec += dt;
+
+    if (totalDur > 0.05 && timelinePlayheadSec >= totalDur) {
+      timelinePlayheadSec = 0;
+      stopPlaybackLoop();
+      seekTimelineTo(0);
+      syncAudioTracksAtTime(0, false);
       renderCurrentFrame();
+      return;
     }
+
+    const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
+    if (vPos && !vPos.isGap && vPos.clip) {
+      const srcEl = getVideoElementForClip(vPos.clip);
+      pauseAllPoolVideos(srcEl);
+      const clipVol = (vPos.clip.volume ?? 100) / 100;
+      const masterVol = (Number($('volumeSlider')?.value ?? 100) || 0) / 100;
+      srcEl.volume = Math.min(1, Math.max(0, clipVol * masterVol));
+      srcEl.muted = Boolean(vPos.track?.muted || vPos.clip.muted || video.muted || masterVol === 0);
+
+      if (Math.abs((srcEl.currentTime || 0) - vPos.sourceTime) > 0.22) {
+        try {
+          srcEl.currentTime = vPos.sourceTime;
+        } catch {
+          // ignore seek error
+        }
+      }
+      if (srcEl.paused) {
+        srcEl.play().catch(() => {});
+      }
+    } else {
+      pauseAllPoolVideos(null);
+    }
+
+    syncAudioTracksAtTime(timelinePlayheadSec, true);
+
+    if (now - lastTimeUiUpdateMs >= 80) {
+      lastTimeUiUpdateMs = now;
+      $('timeline').value = totalDur ? String((timelinePlayheadSec / totalDur) * 100) : '0';
+      $('timeLabel').textContent = `${formatTime(timelinePlayheadSec)} / ${formatTime(totalDur)}`;
+      updateTimelinePlayheadUi();
+    }
+
+    renderCurrentFrame();
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
@@ -472,8 +577,12 @@ function startPlaybackLoop() {
 
 function requestRender() {
   invalidateUiStateCache();
-  if (!video.videoWidth || video.readyState < 2) return;
-  if (!video.paused && !video.ended) return;
+  // Persist UI adjustments into the currently selected clip independently
+  const sel = getSelectedClip();
+  if (sel) {
+    sel.settings = readUiState();
+  }
+  if (masterPlaying) return;
   if (pendingRenderRaf !== null) return;
   pendingRenderRaf = requestAnimationFrame(() => {
     pendingRenderRaf = null;
@@ -721,15 +830,97 @@ function updateTimelinePlayheadUi() {
   }
 }
 
+function updateUndoRedoButtons() {
+  if ($('undoBtn')) $('undoBtn').disabled = undoStack.length === 0;
+  if ($('redoBtn')) $('redoBtn').disabled = redoStack.length === 0;
+}
+
+function captureTimelineSnapshot() {
+  return {
+    tracks: timelineTracks.map((t) => ({ ...t })),
+    clips: timelineClips.map((c) => ({
+      ...c,
+      settings: c.settings ? { ...c.settings } : null,
+    })),
+    selectedClipId,
+  };
+}
+
+function pushTimelineHistory() {
+  undoStack.push(captureTimelineSnapshot());
+  if (undoStack.length > 50) undoStack.shift();
+  redoStack.length = 0;
+  updateUndoRedoButtons();
+}
+
+function restoreTimelineSnapshot(snap) {
+  if (!snap) return;
+  timelineTracks = snap.tracks.map((t) => ({ ...t }));
+  timelineClips = snap.clips.map((c) => ({
+    ...c,
+    settings: c.settings ? { ...c.settings } : null,
+  }));
+  selectedClipId = snap.selectedClipId;
+  selectTimelineClip(selectedClipId, { skipRender: true });
+  renderMultiTrackTimeline();
+  requestRender();
+}
+
+function undoTimeline() {
+  if (!undoStack.length) return;
+  redoStack.push(captureTimelineSnapshot());
+  const prev = undoStack.pop();
+  restoreTimelineSnapshot(prev);
+  updateUndoRedoButtons();
+  toast('Deshacer');
+}
+
+function redoTimeline() {
+  if (!redoStack.length) return;
+  undoStack.push(captureTimelineSnapshot());
+  const next = redoStack.pop();
+  restoreTimelineSnapshot(next);
+  updateUndoRedoButtons();
+  toast('Rehacer');
+}
+
+function syncSoundTabUi(clip) {
+  const label = $('soundClipLabel');
+  const volEl = $('clipVolume');
+  const valEl = $('clipVolumeValue');
+  const muteEl = $('clipMutedToggle');
+  if (!clip) {
+    if (label) label.textContent = 'Selecciona un clip en la línea de tiempo para ajustar su volumen por separado.';
+    return;
+  }
+  if (label) label.textContent = `Clip activo: ${clip.name} (${clip.trackId || 'V1'})`;
+  const vol = clip.volume ?? 100;
+  if (volEl) volEl.value = String(vol);
+  if (valEl) valEl.textContent = `${vol}%`;
+  if (muteEl) muteEl.checked = Boolean(clip.muted);
+}
+
+function selectTimelineClip(clipId, { skipRender = false } = {}) {
+  selectedClipId = clipId;
+  const clip = timelineClips.find((c) => c.id === clipId);
+  if (clip) {
+    if (clip.settings) {
+      applyStateToUi(clip.settings);
+    } else {
+      clip.settings = readUiState();
+    }
+    activeSubjectTrack = clip.subjectTrack || null;
+    syncSoundTabUi(clip);
+  }
+  if (!skipRender) {
+    renderMultiTrackTimeline();
+    requestRender();
+  }
+}
+
 function syncAudioTracksAtTime(timelineSec, isPlaying) {
   const activeAudio = resolveActiveAudioClips(timelineTracks, timelineClips, timelineSec);
   const activeIds = new Set(activeAudio.map((item) => item.clip.id));
-
-  // Mute main video if its active video track is muted or hidden
-  const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelineSec);
-  if (vPos?.track) {
-    video.muted = Boolean(vPos.track.muted || vPos.track.hidden || video.volume === 0);
-  }
 
   for (const [clipId, el] of audioPlayers.entries()) {
     if (!activeIds.has(clipId) || !isPlaying) {
@@ -739,7 +930,8 @@ function syncAudioTracksAtTime(timelineSec, isPlaying) {
 
   if (!isPlaying) return;
 
-  for (const { clip, sourceTime } of activeAudio) {
+  const masterVol = (Number($('volumeSlider')?.value ?? 100) || 0) / 100;
+  for (const { track, clip, sourceTime } of activeAudio) {
     if (clip.mediaKind !== 'audio' || !clip.url) continue;
     let el = audioPlayers.get(clip.id);
     if (!el || el.src !== clip.url) {
@@ -748,7 +940,9 @@ function syncAudioTracksAtTime(timelineSec, isPlaying) {
       el.preload = 'auto';
       audioPlayers.set(clip.id, el);
     }
-    el.volume = video.volume;
+    const clipVol = (clip.volume ?? 100) / 100;
+    el.volume = Math.min(1, Math.max(0, clipVol * masterVol));
+    el.muted = Boolean(track.muted || clip.muted || video.muted || masterVol === 0);
     if (Math.abs((el.currentTime || 0) - sourceTime) > 0.25) {
       try {
         el.currentTime = sourceTime;
@@ -767,36 +961,42 @@ function seekTimelineTo(sec) {
   timelinePlayheadSec = Math.max(0, Math.min(total, Number(sec) || 0));
   const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
   if (vPos && !vPos.isGap && vPos.clip) {
-    if (vPos.clip.url && video.src !== vPos.clip.url) {
-      currentVideoUrl = vPos.clip.url;
-      if (vPos.clip.file) currentFile = vPos.clip.file;
-      video.src = vPos.clip.url;
-      video.load();
-    }
-    if (Math.abs((video.currentTime || 0) - vPos.sourceTime) > 0.04) {
+    const srcEl = getVideoElementForClip(vPos.clip);
+    if (Math.abs((srcEl.currentTime || 0) - vPos.sourceTime) > 0.04) {
       try {
-        video.currentTime = vPos.sourceTime;
+        srcEl.currentTime = vPos.sourceTime;
       } catch {
         // ignore seek before metadata
       }
     }
+    forceNextTextureUpload = true;
   }
+  $('timeline').value = total ? String((timelinePlayheadSec / total) * 100) : '0';
+  $('timeLabel').textContent = `${formatTime(timelinePlayheadSec)} / ${formatTime(total)}`;
   updateTimelinePlayheadUi();
+  renderCurrentFrame();
 }
 
 function renderMediaLibrary() {
   const bar = $('mediaLibraryBar');
+  const dock = $('bottomStudioDock');
+  const splitter = $('workspaceSplitter');
   const list = $('mediaAssetsList');
   const badge = $('mediaCountBadge');
   if (!bar || !list) return;
   if (badge) badge.textContent = String(mediaAssets.length);
-  bar.classList.toggle('hidden', mediaAssets.length === 0 && timelineClips.length === 0);
+  const showDock = mediaAssets.length > 0 || timelineClips.length > 0;
+  dock?.classList.toggle('hidden', !showDock);
+  splitter?.classList.toggle('hidden', !showDock);
 
   list.innerHTML = '';
   mediaAssets.forEach((asset) => {
     const card = document.createElement('div');
     card.className = `media-asset-card${asset.status === 'missing' ? ' missing' : ''}`;
+    card.draggable = asset.status !== 'missing';
 
+    const extMatch = String(asset.name || '').match(/\.([a-z0-9]+)$/i);
+    const fmtTag = extMatch ? extMatch[1].toUpperCase() : asset.kind === 'audio' ? 'AUDIO' : 'VIDEO';
     const thumbHtml = asset.thumbnailDataUrl
       ? `<img class="media-asset-thumb" src="${asset.thumbnailDataUrl}" alt="${asset.name}" />`
       : `<div class="media-asset-thumb">${asset.kind === 'audio' ? '🎵' : '🎬'}</div>`;
@@ -804,23 +1004,36 @@ function renderMediaLibrary() {
     const actionHtml =
       asset.status === 'missing'
         ? `<button class="mini-action-btn" type="button" data-relink-asset="${asset.id}">Re-vincular</button>`
-        : `<button class="mini-action-btn" type="button" data-add-asset="${asset.id}" title="Añadir al canal en la línea de tiempo">+ Canal</button>`;
+        : `<button class="mini-action-btn" type="button" data-add-asset="${asset.id}" title="Añadir al canal">+ Canal</button>`;
 
     card.innerHTML = `
       ${thumbHtml}
-      <div class="media-asset-info">
-        <strong title="${asset.name}">${asset.name}</strong>
-        <small>${asset.kind === 'audio' ? 'Audio' : `${asset.width || '?'}×${asset.height || '?'}`} · ${formatTime(asset.duration)} · ${formatBytes(asset.size)}</small>
+      <div class="media-asset-badges">
+        <span class="media-asset-badge">${fmtTag}</span>
+        <span class="media-asset-badge">${formatTime(asset.duration)}</span>
       </div>
-      <div class="media-asset-actions">
-        ${actionHtml}
+      <div class="media-asset-scrim">
+        <div class="media-asset-info">
+          <strong title="${asset.name}">${asset.name}</strong>
+          <small>${asset.kind === 'audio' ? 'Audio' : `${asset.width || '?'}×${asset.height || '?'}`}</small>
+        </div>
+        <div class="media-asset-actions">
+          ${actionHtml}
+        </div>
       </div>
     `;
 
-    card.querySelector('[data-add-asset]')?.addEventListener('click', () => {
+    card.addEventListener('dragstart', (ev) => {
+      if (asset.status === 'missing') return;
+      ev.dataTransfer?.setData('text/pangea-media-id', asset.id);
+      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy';
+    });
+    card.querySelector('[data-add-asset]')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
       addAssetToTimeline(asset);
     });
-    card.querySelector('[data-relink-asset]')?.addEventListener('click', () => {
+    card.querySelector('[data-relink-asset]')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
       pendingRelinkAssetId = asset.id;
       $('relinkAssetInput')?.click();
     });
@@ -904,6 +1117,8 @@ function renderMultiTrackTimeline() {
   timelineTracks.forEach((track) => {
     const row = document.createElement('div');
     row.className = `timeline-track-row${track.locked ? ' is-locked' : ''}${track.hidden ? ' is-hidden' : ''}${track.muted ? ' is-muted' : ''}`;
+    row.dataset.trackId = track.id;
+    row.dataset.trackKind = track.kind;
 
     const header = document.createElement('div');
     header.className = 'timeline-track-header';
@@ -936,6 +1151,52 @@ function renderMultiTrackTimeline() {
     lane.className = 'timeline-track-lane';
     lane.style.width = `${laneWidth}px`;
 
+    // Accept dragged square media cards from the left gallery directly onto this track
+    row.addEventListener('dragover', (ev) => {
+      if (track.locked) return;
+      ev.preventDefault();
+      row.classList.add('drop-target');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
+    row.addEventListener('drop', (ev) => {
+      row.classList.remove('drop-target');
+      if (track.locked) {
+        toast(`El canal ${track.name} está bloqueado`);
+        return;
+      }
+      const mediaId = ev.dataTransfer?.getData('text/pangea-media-id');
+      if (!mediaId) return;
+      ev.preventDefault();
+      const asset = mediaAssets.find((m) => m.id === mediaId);
+      if (!asset) return;
+      const assetKind = asset.kind === 'audio' ? 'audio' : 'video';
+      if (assetKind !== track.kind) {
+        toast(`Este archivo (${assetKind}) debe soltarse en un canal de ${assetKind}`);
+        return;
+      }
+      const laneRect = lane.getBoundingClientRect();
+      const dropSec = Math.max(0, (ev.clientX - laneRect.left) / timelinePxPerSec);
+      pushTimelineHistory();
+      const newClip = createTimelineClip({
+        file: asset.file,
+        url: asset.url,
+        name: asset.name,
+        duration: asset.duration,
+        startSec: dropSec,
+        trackId: track.id,
+        mediaId: asset.id,
+        mediaKind: asset.kind,
+        settings: { ...DEFAULT_SETTINGS },
+      });
+      const tClips = getTrackClips(timelineClips, track.id);
+      const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
+      const placed = moveTimelineClipToTime([...tClips, newClip], newClip.id, dropSec);
+      timelineClips = [...others, ...placed];
+      selectTimelineClip(newClip.id);
+      if (asset.kind === 'video') getVideoElementForClip(newClip);
+      toast(`${asset.name} añadido a ${track.name}`);
+    });
+
     const clips = getTrackClips(timelineClips, track.id);
     clips.forEach((clip) => {
       const span = getClipSpan(clip);
@@ -951,39 +1212,71 @@ function renderMultiTrackTimeline() {
       `;
 
       el.addEventListener('pointerdown', (ev) => {
-        selectedClipId = clip.id;
+        ev.stopPropagation();
+        selectTimelineClip(clip.id, { skipRender: true });
         if (track.locked) {
           toast(`Canal ${track.name} bloqueado`);
           renderMultiTrackTimeline();
           return;
         }
+        pushTimelineHistory();
         const isLeft = ev.target.classList.contains('left');
         const isRight = ev.target.classList.contains('right');
         const startX = ev.clientX;
         const origStart = clip.startSec || 0;
         const origIn = clip.inSec;
         const origOut = clip.outSec;
+        let currentTargetTrackId = track.id;
 
         const onMove = (moveEv) => {
           const dt = (moveEv.clientX - startX) / timelinePxPerSec;
-          const tClips = getTrackClips(timelineClips, track.id);
-          const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
-          let updatedTrackClips = tClips;
-          if (isLeft) {
-            updatedTrackClips = trimTimelineClip(tClips, clip.id, { inSec: origIn + dt });
-          } else if (isRight) {
-            updatedTrackClips = trimTimelineClip(tClips, clip.id, { outSec: origOut + dt });
-          } else {
-            updatedTrackClips = moveTimelineClipToTime(tClips, clip.id, Math.max(0, origStart + dt));
+          if (!isLeft && !isRight) {
+            // Detect cross-channel drag by pointer Y
+            const rows = Array.from(document.querySelectorAll('.timeline-track-row'));
+            rows.forEach((r) => r.classList.remove('drop-target'));
+            const hitRow = rows.find((r) => {
+              const rect = r.getBoundingClientRect();
+              return moveEv.clientY >= rect.top && moveEv.clientY <= rect.bottom;
+            });
+            if (hitRow && hitRow.dataset.trackId && hitRow.dataset.trackKind === track.kind) {
+              const targetTrack = timelineTracks.find((t) => t.id === hitRow.dataset.trackId);
+              if (targetTrack && !targetTrack.locked) {
+                currentTargetTrackId = hitRow.dataset.trackId;
+                if (currentTargetTrackId !== track.id) hitRow.classList.add('drop-target');
+              }
+            }
           }
-          timelineClips = [...others, ...updatedTrackClips];
+
+          if (currentTargetTrackId !== track.id && !isLeft && !isRight) {
+            timelineClips = moveClipToTrack(
+              timelineClips,
+              timelineTracks,
+              clip.id,
+              currentTargetTrackId,
+              Math.max(0, origStart + dt)
+            );
+          } else {
+            const tClips = getTrackClips(timelineClips, track.id);
+            const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
+            let updatedTrackClips = tClips;
+            if (isLeft) {
+              updatedTrackClips = trimTimelineClip(tClips, clip.id, { inSec: origIn + dt });
+            } else if (isRight) {
+              updatedTrackClips = trimTimelineClip(tClips, clip.id, { outSec: origOut + dt });
+            } else {
+              updatedTrackClips = moveTimelineClipToTime(tClips, clip.id, Math.max(0, origStart + dt));
+            }
+            timelineClips = [...others, ...updatedTrackClips];
+          }
           renderMultiTrackTimeline();
         };
 
         const onUp = () => {
+          document.querySelectorAll('.timeline-track-row').forEach((r) => r.classList.remove('drop-target'));
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           renderMultiTrackTimeline();
+          renderCurrentFrame();
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
@@ -999,6 +1292,66 @@ function renderMultiTrackTimeline() {
 
   updateTimelinePlayheadUi();
 }
+
+$('undoBtn')?.addEventListener('click', undoTimeline);
+$('redoBtn')?.addEventListener('click', redoTimeline);
+
+$('clipVolume')?.addEventListener('input', () => {
+  const clip = getSelectedClip();
+  const vol = Number($('clipVolume').value) || 0;
+  if ($('clipVolumeValue')) $('clipVolumeValue').textContent = `${vol}%`;
+  if (clip) {
+    clip.volume = vol;
+    syncAudioTracksAtTime(timelinePlayheadSec, masterPlaying);
+  }
+});
+
+$('clipMutedToggle')?.addEventListener('change', () => {
+  const clip = getSelectedClip();
+  if (clip) {
+    pushTimelineHistory();
+    clip.muted = Boolean($('clipMutedToggle').checked);
+    syncAudioTracksAtTime(timelinePlayheadSec, masterPlaying);
+  }
+});
+
+$('resetClipSoundBtn')?.addEventListener('click', () => {
+  const clip = getSelectedClip();
+  if (!clip) return;
+  pushTimelineHistory();
+  clip.volume = 100;
+  clip.muted = false;
+  syncSoundTabUi(clip);
+  syncAudioTracksAtTime(timelinePlayheadSec, masterPlaying);
+  toast('Sonido del clip restablecido a 100%');
+});
+
+// Resizable Workspace Splitter between preview and bottom dock (Media Gallery + Timeline)
+$('workspaceSplitter')?.addEventListener('pointerdown', (ev) => {
+  const dock = $('bottomStudioDock');
+  const splitter = $('workspaceSplitter');
+  if (!dock || !splitter) return;
+  ev.preventDefault();
+  splitter.classList.add('dragging');
+  const startY = ev.clientY;
+  const startHeight = dock.getBoundingClientRect().height || 224;
+
+  const onMove = (moveEv) => {
+    const dy = startY - moveEv.clientY;
+    const nextHeight = Math.max(155, Math.min(460, Math.round(startHeight + dy)));
+    dock.style.setProperty('--bottom-dock-height', `${nextHeight}px`);
+    positionOverlays();
+  };
+
+  const onUp = () => {
+    splitter.classList.remove('dragging');
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    positionOverlays();
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+});
 
 $('timelineRuler')?.addEventListener('click', (e) => {
   const rect = $('timelineRuler').getBoundingClientRect();
@@ -1020,14 +1373,15 @@ $('splitClipBtn')?.addEventListener('click', () => {
     toast('Mueve el cabezal dentro de un clip para dividirlo');
     return;
   }
+  pushTimelineHistory();
   const others = timelineClips.filter((c) => (c.trackId || 'V1') !== targetTrack.id);
   timelineClips = [...others, ...res.clips];
-  selectedClipId = res.rightId;
-  renderMultiTrackTimeline();
+  selectTimelineClip(res.rightId);
   toast('Clip dividido');
 });
 
 $('addVideoTrackBtn')?.addEventListener('click', () => {
+  pushTimelineHistory();
   const res = addTimelineTrack(timelineTracks, 'video');
   timelineTracks = res.tracks;
   renderMultiTrackTimeline();
@@ -1035,6 +1389,7 @@ $('addVideoTrackBtn')?.addEventListener('click', () => {
 });
 
 $('addAudioTrackBtn')?.addEventListener('click', () => {
+  pushTimelineHistory();
   const res = addTimelineTrack(timelineTracks, 'audio');
   timelineTracks = res.tracks;
   renderMultiTrackTimeline();
@@ -1042,6 +1397,7 @@ $('addAudioTrackBtn')?.addEventListener('click', () => {
 });
 
 $('packTimelineBtn')?.addEventListener('click', () => {
+  pushTimelineHistory();
   timelineTracks.forEach((tr) => {
     if (tr.locked) return;
     const packed = packTimelineClips(getTrackClips(timelineClips, tr.id));
@@ -1060,11 +1416,12 @@ $('duplicateClipBtn')?.addEventListener('click', () => {
     toast('Canal bloqueado');
     return;
   }
+  pushTimelineHistory();
   const res = duplicateTimelineClip(getTrackClips(timelineClips, trackId), clip.id);
   const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
   timelineClips = [...others, ...res.clips];
-  if (res.newClipId) selectedClipId = res.newClipId;
-  renderMultiTrackTimeline();
+  if (res.newClipId) selectTimelineClip(res.newClipId);
+  else renderMultiTrackTimeline();
 });
 
 $('deleteClipBtn')?.addEventListener('click', () => {
@@ -1080,14 +1437,15 @@ $('deleteClipBtn')?.addEventListener('click', () => {
     toast('Debe quedar al menos 1 clip en el proyecto');
     return;
   }
+  pushTimelineHistory();
   const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
   timelineClips = [...others, ...(res.deleted ? res.clips : [])];
-  selectedClipId = timelineClips[0]?.id || null;
-  renderMultiTrackTimeline();
+  selectTimelineClip(timelineClips[0]?.id || null);
 });
 
 $('resetTimelineBtn')?.addEventListener('click', () => {
   if (!currentFile || !video.duration) return;
+  pushTimelineHistory();
   timelineTracks = createDefaultTracks();
   const baseAsset = mediaAssets.find((m) => m.kind === 'video' && m.status === 'ready');
   const clip = createTimelineClip({
@@ -1098,11 +1456,11 @@ $('resetTimelineBtn')?.addEventListener('click', () => {
     trackId: 'V1',
     mediaId: baseAsset?.id || null,
     mediaKind: 'video',
+    settings: readUiState(),
   });
   timelineClips = [clip];
-  selectedClipId = clip.id;
   timelinePlayheadSec = 0;
-  renderMultiTrackTimeline();
+  selectTimelineClip(clip.id);
   toast('Línea de tiempo restablecida');
 });
 
@@ -1473,8 +1831,8 @@ function loadFile(selected) {
     $('changeVideoBtn').classList.remove('hidden');
     $('screenshotBtn').classList.remove('hidden');
     $('neuralPreviewBtn').classList.remove('hidden');
-    $('mediaLibraryBar')?.classList.remove('hidden');
-    $('timelineDock')?.classList.remove('hidden');
+    $('workspaceSplitter')?.classList.remove('hidden');
+    $('bottomStudioDock')?.classList.remove('hidden');
     $('fileLabel').textContent = selected.name;
     $('playBtn').textContent = '▶';
     $('timeLabel').textContent = `00:00 / ${formatTime(video.duration)}`;
@@ -1499,9 +1857,10 @@ function loadFile(selected) {
             trackId: 'V1',
             mediaId: asset.id,
             mediaKind: 'video',
+            settings: readUiState(),
           });
           timelineClips = [vClip];
-          selectedClipId = vClip.id;
+          selectTimelineClip(vClip.id, { skipRender: true });
         }
         renderMediaLibrary();
         renderMultiTrackTimeline();
@@ -1539,14 +1898,17 @@ function updateAudioIcons() {
 }
 
 function togglePlay() {
-  if (!currentFile) return;
-  if (video.paused) {
-    if (trimEnd > trimStart + 0.1 && (video.currentTime < trimStart || video.currentTime >= trimEnd - 0.05)) {
-      video.currentTime = trimStart;
+  if (!currentFile && timelineClips.length === 0) return;
+  if (!masterPlaying) {
+    const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
+    if (total > 0 && timelinePlayheadSec >= total - 0.05) {
+      timelinePlayheadSec = 0;
     }
-    video.play().catch(() => toast('No se pudo iniciar la reproducción'));
+    startPlaybackLoop();
   } else {
-    video.pause();
+    stopPlaybackLoop();
+    syncAudioTracksAtTime(timelinePlayheadSec, false);
+    renderCurrentFrame();
   }
 }
 
@@ -1614,9 +1976,9 @@ video.addEventListener('timeupdate', () => {
 });
 
 $('timeline').addEventListener('input', (event) => {
-  if (!video.duration) return;
-  video.currentTime = (Number(event.target.value) / 100) * video.duration;
-  requestRender();
+  const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
+  if (!total) return;
+  seekTimelineTo((Number(event.target.value) / 100) * total);
 });
 
 // Adjustment sliders & controls
@@ -3269,6 +3631,19 @@ document.addEventListener('keydown', (event) => {
   }
 
   if (typing) return;
+
+  const mod = event.metaKey || event.ctrlKey;
+  if (mod && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    if (event.shiftKey) redoTimeline();
+    else undoTimeline();
+    return;
+  }
+  if (mod && event.key.toLowerCase() === 'y') {
+    event.preventDefault();
+    redoTimeline();
+    return;
+  }
 
   if (event.key === '?' || (event.key === '/' && event.shiftKey)) {
     event.preventDefault();

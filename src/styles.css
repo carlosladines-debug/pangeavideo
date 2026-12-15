@@ -1145,16 +1145,15 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
   padding-right: 2px;
 }
 
 .dropzone {
   position: relative;
-  aspect-ratio: 16 / 9;
-  max-height: calc(100vh - 245px);
+  flex: 1;
+  min-height: 160px;
   width: 100%;
-  flex-shrink: 0;
   background: #141112;
   border: 1px dashed var(--dropzone-border);
   border-radius: 9px;
@@ -2632,49 +2631,101 @@ kbd {
   gap: 8px;
 }
 
-/* Media Library (Archivos adjuntos del proyecto) */
+/* Workspace Splitter & Bottom Studio Dock (Left Square Gallery + Right Timeline) */
+.workspace-splitter {
+  height: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.workspace-splitter-grip {
+  width: 56px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  transition: background 0.15s, width 0.15s;
+}
+
+.workspace-splitter:hover .workspace-splitter-grip,
+.workspace-splitter.dragging .workspace-splitter-grip {
+  background: var(--brand);
+  width: 84px;
+}
+
+.bottom-studio-dock {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 10px;
+  height: var(--bottom-dock-height, 224px);
+  min-height: 155px;
+  max-height: 460px;
+  flex-shrink: 0;
+}
+
+/* Media Library (Square tiles on left of Timeline) */
 .media-library-bar {
-  margin-top: 8px;
+  margin-top: 0;
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 7px;
-  padding: 8px 10px;
-  flex-shrink: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .media-library-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 6px;
+  flex-shrink: 0;
 }
 
 .media-library-title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 11px;
 }
 
 .media-assets-list {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  overflow-y: auto;
+  align-content: start;
+  padding-right: 2px;
+  flex: 1;
+  min-height: 0;
 }
 
 .media-asset-card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 220px;
-  max-width: 270px;
-  padding: 6px 8px;
+  position: relative;
+  aspect-ratio: 1 / 1;
   border-radius: 6px;
   background: var(--panel2);
   border: 1px solid var(--line);
-  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  cursor: grab;
+  transition: border-color 0.14s, transform 0.12s;
+}
+
+.media-asset-card:hover {
+  border-color: var(--brand);
+}
+
+.media-asset-card:active {
+  cursor: grabbing;
 }
 
 .media-asset-card.missing {
@@ -2682,26 +2733,52 @@ kbd {
 }
 
 .media-asset-thumb {
-  width: 44px;
-  height: 30px;
-  border-radius: 4px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  flex-shrink: 0;
+  font-size: 24px;
 }
 
-.media-asset-info {
-  min-width: 0;
-  flex: 1;
+.media-asset-scrim {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(to top, rgba(10, 9, 10, 0.92) 0%, rgba(10, 9, 10, 0.65) 75%, transparent 100%);
+  padding: 18px 6px 5px;
+}
+
+.media-asset-badges {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  right: 4px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.media-asset-badge {
+  background: rgba(10, 9, 10, 0.84);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font: 700 8.5px var(--font-mono);
+  text-transform: uppercase;
 }
 
 .media-asset-info strong {
   display: block;
-  font-size: 10.5px;
+  font-size: 9.5px;
+  color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2709,24 +2786,30 @@ kbd {
 
 .media-asset-info small {
   display: block;
-  font: 10px var(--font-mono);
-  color: var(--muted);
+  font: 600 9px var(--font-mono);
+  color: #d6ccc9;
 }
 
 .media-asset-actions {
+  position: relative;
+  z-index: 3;
   display: flex;
-  gap: 4px;
-  flex-shrink: 0;
+  justify-content: flex-end;
+  margin-top: 3px;
 }
 
-/* Multi-Track Timeline (Canales Video / Audio) */
+/* Multi-Track Timeline (Right side of Bottom Dock) */
 .timeline-dock {
-  margin-top: 8px;
+  margin-top: 0;
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 7px;
   padding: 8px 10px;
-  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .timeline-toolbar {
@@ -2760,10 +2843,16 @@ kbd {
 .timeline-scroll {
   overflow-x: auto;
   overflow-y: auto;
-  max-height: 175px;
+  flex: 1;
+  min-height: 0;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--bg);
+}
+
+.timeline-track-row.drop-target .timeline-track-lane {
+  outline: 1.5px dashed var(--brand);
+  background: color-mix(in srgb, var(--brand) 10%, var(--bg));
 }
 
 .timeline-canvas-wrap {

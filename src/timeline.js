@@ -29,6 +29,10 @@ export function createTimelineClip({
   trackId = 'V1',
   mediaId = null,
   mediaKind = 'video',
+  settings = null,
+  volume = 100,
+  muted = false,
+  subjectTrack = null,
 }) {
   const safeDur = Math.max(0.1, Number(duration) || 0.1);
   const safeIn = Math.max(0, Math.min(safeDur - 0.1, Number(inSec) || 0));
@@ -49,6 +53,10 @@ export function createTimelineClip({
     trackId: String(trackId || (mediaKind === 'audio' ? 'A1' : 'V1')),
     mediaId: mediaId || null,
     mediaKind: mediaKind === 'audio' ? 'audio' : 'video',
+    settings: settings ? { ...settings } : null,
+    volume: Number.isFinite(Number(volume)) ? Math.max(0, Math.min(200, Number(volume))) : 100,
+    muted: Boolean(muted),
+    subjectTrack: subjectTrack || null,
   };
 }
 
@@ -251,6 +259,10 @@ export function splitClipAtTimelineTime(clips, timelineSec, minSegmentSec = 0.15
     trackId: clip.trackId,
     mediaId: clip.mediaId,
     mediaKind: clip.mediaKind,
+    settings: clip.settings,
+    volume: clip.volume,
+    muted: clip.muted,
+    subjectTrack: clip.subjectTrack,
   });
 
   const next = [...clips];
@@ -349,6 +361,10 @@ export function duplicateTimelineClip(clips, clipId) {
     trackId: orig.trackId,
     mediaId: orig.mediaId,
     mediaKind: orig.mediaKind,
+    settings: orig.settings,
+    volume: orig.volume,
+    muted: orig.muted,
+    subjectTrack: orig.subjectTrack,
   });
   const next = [...clips];
   next.splice(idx + 1, 0, copy);

@@ -112,6 +112,10 @@ export function serializePangeaProject({
     outSec: c.outSec,
     startSec: c.startSec,
     color: c.color,
+    settings: c.settings || null,
+    volume: c.volume ?? 100,
+    muted: Boolean(c.muted),
+    subjectTrack: c.subjectTrack || null,
   }));
 
   return JSON.stringify(
