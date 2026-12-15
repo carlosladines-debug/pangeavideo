@@ -115,6 +115,19 @@ body {
   display: block;
 }
 
+.brand-logo-v1 {
+  width: 112px !important;
+  height: auto !important;
+  max-height: 76px;
+  object-fit: contain;
+}
+
+:root[data-theme='light'] .brand-logo-v1 {
+  background: #161314;
+  padding: 6px 10px;
+  border-radius: 7px;
+}
+
 .brand-logo-custom {
   display: none;
   max-width: 148px;
@@ -408,14 +421,14 @@ body {
 }
 
 .modal-card.upgrade-card {
-  max-width: 840px;
-  width: min(840px, 95vw);
-  max-height: calc(100vh - 16px);
-  overflow: hidden;
+  max-width: 860px;
+  width: min(860px, 95vw);
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
   padding: 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .upgrade-card .modal-head {
