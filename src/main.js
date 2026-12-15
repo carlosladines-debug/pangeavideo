@@ -1568,9 +1568,22 @@ async function loadAndRenderAdminCoupons() {
       const item = document.createElement('div');
       item.className = 'admin-coupon-item';
       const pct = d.percentOff != null ? `${d.percentOff}%` : d.basis_points ? `${Math.round(d.basis_points / 100)}%` : 'Cupón';
-      const count = d.redemptionsCount ?? d.redemptions_count ?? 0;
-      const max = d.maxRedemptions ?? d.max_redemptions ?? null;
-      const uses = max ? `${count}/${max} usos` : `${count} usos`;
+      const count = Number(d.redemptionsCount ?? d.redemptions_count ?? 0);
+      const maxRaw = d.maxRedemptions ?? d.max_redemptions ?? null;
+      const max = maxRaw != null ? Number(maxRaw) : null;
+      let usageLabel = '';
+      if (max !== null && Number.isFinite(max)) {
+        const remaining = Math.max(0, max - count);
+        if (remaining === 0) {
+          usageLabel = `Agotado (${count}/${max} · 0 restantes)`;
+        } else if (count > 0) {
+          usageLabel = `Usado ${count}/${max} · ${remaining} restantes`;
+        } else {
+          usageLabel = `Sin usar · ${remaining} disponibles`;
+        }
+      } else {
+        usageLabel = count > 0 ? `Usado ${count}× · Ilimitado` : 'Sin usar · Ilimitado';
+      }
       const durLabel =
         d.duration === 'forever'
           ? 'Siempre'
@@ -1579,7 +1592,7 @@ async function loadAndRenderAdminCoupons() {
             : '1er cobro';
       const expLabel = d.endsAt ? ` · hasta ${String(d.endsAt).slice(0, 10)}` : '';
       item.innerHTML = `
-        <span><span class="admin-coupon-code">${d.code}</span> · ${pct} · ${durLabel} · ${uses}${expLabel}</span>
+        <span><span class="admin-coupon-code">${d.code}</span> · ${pct} · ${durLabel} · <strong>${usageLabel}</strong>${expLabel}</span>
         <button class="text-btn" type="button" data-delete-coupon="${d.id}">Eliminar</button>
       `;
       item.querySelector('[data-delete-coupon]')?.addEventListener('click', async () => {
