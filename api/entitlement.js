@@ -1,5 +1,5 @@
 import { metric } from '@vercel/functions';
-import { authenticateRequest, buildCorsHeaders, handleCorsPreflight } from './_lib/supabase-admin.js';
+import { authenticateRequest, buildCorsHeaders, handleCorsPreflight, isAdminUser } from './_lib/supabase-admin.js';
 
 export async function OPTIONS(request) {
   return handleCorsPreflight(request);
@@ -48,6 +48,7 @@ export async function GET(request) {
         plan: profile.plan,
         subscriptionStatus: profile.subscription_status,
         isPro,
+        isAdmin: isAdminUser(user),
         freeRendersRemaining: profile.free_renders_remaining,
         totalRenders: profile.total_renders,
         currentPeriodEnd: profile.current_period_end,

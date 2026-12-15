@@ -12,11 +12,12 @@
   <body>
     <main class="app-shell">
       <aside class="sidebar">
-        <div class="brand">
+        <div id="sidebarBrand" class="brand">
+          <img id="customBrandLogo" class="brand-logo-custom hidden" alt="Logo personalizado" />
           <img class="brand-logo-dark" src="/assets/Pangea.svg" alt="Pangea" />
           <img class="brand-logo-light" src="/assets/Pangea-light.svg" alt="Pangea" />
-          <span class="brand-divider"></span>
-          <span class="brand-product">VIDEO<br /><small>STUDIO</small></span>
+          <span id="brandDivider" class="brand-divider"></span>
+          <span id="brandProduct" class="brand-product">VIDEO<br /><small>STUDIO</small></span>
         </div>
 
         <nav aria-label="Navegación principal">
@@ -49,7 +50,7 @@
             ? <span>Ayuda y atajos</span>
           </button>
           <div id="sidebarVersion" class="sidebar-version" title="Versión instalada de Pangea Video Studio">
-            Pangea Studio · v0.2.1
+            Pangea Studio · v0.2.3
           </div>
         </div>
       </aside>
@@ -68,11 +69,12 @@
             />
             <h1 class="topbar-title-row">
               Editor de video
-              <span id="appVersionBadge" class="version-badge" title="Versión actual">v0.2.1</span>
+              <button id="appVersionBadge" class="version-badge" type="button" title="Ver novedades de esta versión">v0.2.3</button>
             </h1>
           </div>
 
           <div class="top-actions">
+            <div id="toast" class="toast" role="status" aria-live="polite"></div>
             <button id="accountStatusBtn" class="plan-pill-btn" type="button" title="Cuenta y estado de prueba / membresía Pro">
               Prueba: 3/3 renders
             </button>
@@ -94,9 +96,11 @@
               </button>
               <div id="moreMenu" class="dropdown-menu hidden" role="menu">
                 <button id="menuNewProject" type="button" role="menuitem">Nuevo proyecto</button>
+                <button id="menuCustomBrand" type="button" role="menuitem">Personalizar marca (Pro Anual)</button>
                 <button id="menuResetAdjust" type="button" role="menuitem">Restablecer ajustes</button>
                 <button id="menuResetCounter" type="button" role="menuitem">Reiniciar contador Pangeast1</button>
                 <button id="menuOpenResources" type="button" role="menuitem">Diagnóstico del equipo</button>
+                <button id="menuOpenChangelog" type="button" role="menuitem">Novedades v0.2.3</button>
                 <button id="menuOpenShortcuts" type="button" role="menuitem">Atajos de teclado</button>
               </div>
             </div>
@@ -731,6 +735,19 @@
         <p id="upgradeLead" class="modal-lead">
           Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.
         </p>
+
+        <div class="coupon-row">
+          <input
+            id="couponCodeInput"
+            class="coupon-input"
+            type="text"
+            maxlength="32"
+            placeholder="¿Tienes un código de descuento?"
+            aria-label="Código de descuento"
+          />
+          <span class="coupon-hint">Se aplicará en Polar al suscribirte</span>
+        </div>
+
         <div class="pricing-grid">
           <article class="pricing-card">
             <span class="pricing-tag">Flexible</span>
@@ -753,13 +770,67 @@
             <small>Equivale a <b>$3.33/mes</b> · Apoya un año de desarrollo</small>
             <ul>
               <li>✓ Todo lo del plan Pro Mensual</li>
-              <li>✓ Prioridad en nuevos filtros y lentes</li>
+              <li>✓ Marca propia + colores adaptativos en la UI</li>
               <li>✓ Acceso a actualizaciones Web + Mac + Windows</li>
               <li>✓ Garantía de reembolso de 7 días</li>
             </ul>
             <button id="buyAnnualBtn" class="primary-btn full-width" type="button">Suscribirme $39.99/año ↗</button>
           </article>
         </div>
+
+        <section class="pro-upcoming-card" aria-label="Próximamente en Pangea Pro">
+          <div class="pro-upcoming-head">
+            <span class="pro-upcoming-eyebrow">✦ PRÓXIMAMENTE EN PANGEA PRO</span>
+            <small>Incluido sin costo extra al unirte hoy</small>
+          </div>
+          <ul class="pro-upcoming-list">
+            <li>🎙 Subtítulos IA locales + exportación .SRT</li>
+            <li>🎞 Línea de tiempo multi-clip (cortar y mover)</li>
+            <li>🎯 Reencuadre automático con seguimiento de sujeto</li>
+          </ul>
+        </section>
+
+        <section id="proBrandSection" class="pro-brand-section">
+          <div class="pro-brand-info">
+            <span class="pro-brand-badge">★ EXCLUSIVO PRO ANUAL</span>
+            <h3>Personaliza el logo con tu propia marca</h3>
+            <p>
+              Sube tu logo (PNG, SVG o WebP) para reemplazar el logo y adaptar los colores de la interfaz automáticamente a tu marca.
+            </p>
+            <div id="brandPaletteRow" class="brand-palette-row hidden">
+              <span class="brand-palette-label">Colores detectados:</span>
+              <div id="brandPaletteSwatches" class="brand-palette-swatches"></div>
+            </div>
+          </div>
+          <div class="pro-brand-actions">
+            <img id="proBrandPreview" class="pro-brand-preview hidden" alt="Vista previa de marca" />
+            <button id="uploadBrandLogoBtn" class="outline-btn" type="button">Subir logo</button>
+            <button id="clearBrandLogoBtn" class="text-btn hidden" type="button">Restaurar Pangea</button>
+          </div>
+        </section>
+
+        <section id="adminCouponsSection" class="admin-coupons-section hidden">
+          <div class="admin-coupons-head">
+            <div>
+              <span class="pro-brand-badge">ADMIN · POLAR</span>
+              <h3>Generador de cupones de descuento</h3>
+            </div>
+            <button id="refreshCouponsBtn" class="mini-action-btn" type="button">↻ Actualizar</button>
+          </div>
+          <div class="admin-coupon-form">
+            <input id="adminCouponCode" type="text" maxlength="32" placeholder="CÓDIGO (ej. PANGEA30)" />
+            <input id="adminCouponPercent" type="number" min="1" max="100" value="25" title="% de descuento" />
+            <select id="adminCouponDuration" title="Duración">
+              <option value="once">1 pago</option>
+              <option value="forever">Para siempre</option>
+            </select>
+            <input id="adminCouponMax" type="number" min="1" placeholder="Usos máx (opc)" title="Usos máximos" />
+            <button id="createCouponBtn" class="primary-btn" type="button">Crear cupón</button>
+          </div>
+          <div id="adminCouponsList" class="admin-coupons-list">
+            <small class="muted-text">Cargando cupones…</small>
+          </div>
+        </section>
         <div id="accountFooterRow" class="account-footer-row hidden">
           <small id="accountEmailLabel"></small>
           <button id="signOutBtn" class="text-btn" type="button">Cerrar sesión</button>
@@ -787,11 +858,54 @@
       </div>
     </div>
 
+    <!-- Modal: Novedades de la versión -->
+    <div id="changelogModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelogTitle">
+      <div class="modal-card changelog-card">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">NOVEDADES · <span id="changelogVersionLabel">v0.2.3</span></p>
+            <h2 id="changelogTitle">Pangea Video Studio v0.2.3</h2>
+          </div>
+          <button id="closeChangelogModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <div class="changelog-thanks">
+          <strong id="changelogThanksTitle">Gracias a la comunidad</strong>
+          <p id="changelogThanksMsg"></p>
+        </div>
+        <ul id="changelogList" class="changelog-list"></ul>
+        <div class="changelog-actions">
+          <button id="changelogAckBtn" class="primary-btn" type="button">¡Entendido, a editar!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Verificación de archivos y dependencias al iniciar -->
+    <div id="startupDepsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="startupDepsTitle">
+      <div class="modal-card startup-deps-card">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">VERIFICACIÓN DEL SISTEMA</p>
+            <h2 id="startupDepsTitle">Componentes necesarios para trabajar</h2>
+          </div>
+          <button id="closeStartupDepsModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <p id="startupDepsLead" class="modal-lead">
+          Faltan algunos archivos o componentes necesarios para renderizar y exportar al 100%. ¿Autorizas instalarlos automáticamente?
+        </p>
+        <ul id="startupDepsList" class="startup-deps-list"></ul>
+        <div id="startupDepsStatus" class="startup-deps-status hidden"></div>
+        <div class="startup-deps-actions">
+          <button id="skipStartupDepsBtn" class="outline-btn" type="button">Continuar sin instalar</button>
+          <button id="authorizeInstallDepsBtn" class="primary-btn" type="button">Autorizar e instalar</button>
+        </div>
+      </div>
+    </div>
+
     <input id="fileInput" type="file" accept="video/*" hidden />
     <input id="batchFileInput" type="file" accept="video/*" multiple hidden />
     <input id="lutFileInput" type="file" accept=".cube" hidden />
     <input id="onnxFileInput" type="file" accept=".onnx" hidden />
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <input id="brandLogoInput" type="file" accept="image/png,image/svg+xml,image/webp" hidden />
     <a id="downloadLink" class="download-link" hidden>Descargar archivo exportado ↓</a>
     <script type="module" src="/src/main.js"></script>
   </body>

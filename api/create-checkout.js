@@ -18,6 +18,7 @@ export async function POST(request) {
 
     const body = await request.json().catch(() => ({}));
     interval = body?.interval === 'annual' ? 'annual' : 'monthly';
+    const rawCoupon = String(body?.discountCode || '').trim().toUpperCase();
 
     const polarToken = process.env.POLAR_ACCESS_TOKEN;
     const apiBase = (process.env.POLAR_API_BASE || 'https://api.polar.sh/v1').replace(/\/$/, '');
@@ -37,21 +38,50 @@ export async function POST(request) {
       process.env.APP_URL ||
       'https://pangeavideo.vercel.app';
 
+    let discountId = null;
+    if (rawCoupon) {
+      const searchRes = await fetch(
+        `${apiBase}/discounts/?query=${encodeURIComponent(rawCoupon)}&limit=10`,
+        { headers: { Authorization: `Bearer ${polarToken}` } }
+      ).catch(() => null);
+      if (searchRes?.ok) {
+        const searchData = await searchRes.json().catch(() => ({}));
+        const matched = (searchData?.items || []).find(
+          (d) => String(d.code || '').toUpperCase() === rawCoupon
+        );
+        if (matched?.id) {
+          discountId = matched.id;
+        }
+      }
+      if (!discountId) {
+        return Response.json(
+          { error: `El cupón "${rawCoupon}" no es válido o ya expiró` },
+          { status: 400, headers }
+        );
+      }
+    }
+
+    const checkoutPayload = {
+      products: [productId],
+      customer_email: user.email,
+      success_url: `${origin.replace(/\/$/, '')}/?checkout=success`,
+      allow_discount_codes: true,
+      metadata: {
+        supabase_user_id: user.id,
+        plan_interval: interval,
+      },
+    };
+    if (discountId) {
+      checkoutPayload.discount_id = discountId;
+    }
+
     const polarRes = await fetch(`${apiBase}/checkouts/`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${polarToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        products: [productId],
-        customer_email: user.email,
-        success_url: `${origin.replace(/\/$/, '')}/?checkout=success`,
-        metadata: {
-          supabase_user_id: user.id,
-          plan_interval: interval,
-        },
-      }),
+      body: JSON.stringify(checkoutPayload),
     });
 
     const polarData = await polarRes.json().catch(() => ({}));

@@ -31,8 +31,15 @@ function isDesktopTauri() {
   return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 }
 
+function isLocalDevHost() {
+  return (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  );
+}
+
 function resolveApiUrl(path) {
-  if (isDesktopTauri()) {
+  if (isDesktopTauri() || (isLocalDevHost() && CONFIGURED_API_BASE)) {
     return `${CONFIGURED_API_BASE || DEFAULT_CLOUD_API_BASE}${path}`;
   }
   return path;
@@ -81,6 +88,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     user: null,
     accessToken: null,
     isPro: false,
+    isAdmin: false,
     plan: 'free',
     subscriptionStatus: 'inactive',
     freeRendersRemaining: cloudEnabled ? TRIAL_RENDER_LIMIT : getLocalDemoRemaining(),
@@ -109,6 +117,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
       }
       const data = await res.json();
       state.isPro = Boolean(data.isPro);
+      state.isAdmin = Boolean(data.isAdmin);
       state.plan = data.plan || 'free';
       state.subscriptionStatus = data.subscriptionStatus || 'inactive';
       state.freeRendersRemaining = Number(data.freeRendersRemaining ?? 0);
@@ -165,6 +174,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
         await refreshEntitlement();
       } else {
         state.isPro = false;
+        state.isAdmin = false;
         state.plan = 'free';
         state.subscriptionStatus = 'inactive';
         state.freeRendersRemaining = TRIAL_RENDER_LIMIT;
@@ -233,6 +243,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     state.user = null;
     state.accessToken = null;
     state.isPro = false;
+    state.isAdmin = false;
     state.plan = 'free';
     state.subscriptionStatus = 'inactive';
     emit();
@@ -292,7 +303,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     return true;
   }
 
-  async function startPolarCheckout(interval = 'annual') {
+  async function startPolarCheckout(interval = 'annual', discountCode = '') {
     if (!cloudEnabled) {
       if (onToast) {
         onToast('Modo vista previa local: sube a Vercel con tus claves de Supabase y Polar para procesar pagos reales.');
@@ -311,7 +322,10 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
         Authorization: `Bearer ${state.accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ interval }),
+      body: JSON.stringify({
+        interval,
+        discountCode: String(discountCode || '').trim().toUpperCase(),
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.url) {
@@ -324,6 +338,43 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     } else {
       window.location.href = data.url;
     }
+  }
+
+  async function listAdminCoupons() {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveApiUrl('/api/discounts'), {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${state.accessToken}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudieron cargar los cupones');
+    return data.discounts || [];
+  }
+
+  async function createAdminCoupon({ code, percentOff, duration = 'once', maxRedemptions = null }) {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveApiUrl('/api/discounts'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ code, percentOff, duration, maxRedemptions }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudo crear el cupón');
+    return data.discount;
+  }
+
+  async function deleteAdminCoupon(id) {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveApiUrl(`/api/discounts?id=${encodeURIComponent(id)}`), {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${state.accessToken}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudo eliminar el cupón');
+    return true;
   }
 
   function resetLocalDemoTrial() {
@@ -342,6 +393,9 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     signOut,
     requestRenderPermission,
     startPolarCheckout,
+    listAdminCoupons,
+    createAdminCoupon,
+    deleteAdminCoupon,
     resetLocalDemoTrial,
   };
 }

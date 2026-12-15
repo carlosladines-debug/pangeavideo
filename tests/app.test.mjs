@@ -39,8 +39,18 @@ import {
   writeNchwTileToRgba,
 } from '../src/neural-upscaler.js';
 import { GALLERY_TTL_MS, isGalleryExpired } from '../src/gallery.js';
-import { verifyPolarWebhookSignature } from '../api/_lib/supabase-admin.js';
+import { isAdminUser, verifyPolarWebhookSignature } from '../api/_lib/supabase-admin.js';
 import { createHmac } from 'node:crypto';
+import {
+  buildBrandThemeVars,
+  extractDominantColorsFromRgba,
+} from '../src/brand.js';
+import {
+  RELEASE_CHANGELOG,
+  markChangelogSeen,
+  shouldShowChangelog,
+} from '../src/changelog.js';
+import { snapVideoFps } from '../src/startup-check.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -363,4 +373,41 @@ test('verifyPolarWebhookSignature accepts valid HMAC-SHA256 signatures and rejec
     }),
     false
   );
+});
+
+test('brand.js extracts dominant palette and builds theme variables', () => {
+  const rgba = new Uint8ClampedArray([
+    30, 144, 255, 255,
+    30, 144, 255, 255,
+    255, 90, 50, 255,
+    0, 0, 0, 0, // transparent ignored
+  ]);
+  const palette = extractDominantColorsFromRgba(rgba);
+  assert.ok(Array.isArray(palette) && palette.length >= 1);
+
+  const vars = buildBrandThemeVars(palette[0], 'original');
+  assert.ok(vars['--brand']);
+  assert.ok(vars['--brand-hover']);
+});
+
+test('changelog.js tracks seen version in storage', () => {
+  const storage = createMemoryStorage();
+  assert.equal(RELEASE_CHANGELOG.version, '0.2.3');
+  assert.equal(shouldShowChangelog(storage, '0.2.3'), true);
+  markChangelogSeen(storage, '0.2.3');
+  assert.equal(shouldShowChangelog(storage, '0.2.3'), false);
+});
+
+test('snapVideoFps snaps raw frame rates to standard cinema/broadcast values', () => {
+  assert.equal(snapVideoFps(23.976), 23.976);
+  assert.equal(snapVideoFps(29.97), 29.97);
+  assert.equal(snapVideoFps(59.94), 59.94);
+  assert.equal(snapVideoFps(25.1), 25);
+});
+
+test('isAdminUser recognizes configured admin email case-insensitively', () => {
+  assert.equal(isAdminUser({ email: 'carlos.ladines@gmail.com' }), true);
+  assert.equal(isAdminUser({ email: 'Carlos.Ladines@gmail.com' }), true);
+  assert.equal(isAdminUser({ email: 'user@example.com' }), false);
+  assert.equal(isAdminUser(null), false);
 });

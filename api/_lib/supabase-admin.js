@@ -21,7 +21,7 @@ export function buildCorsHeaders(request, extra = {}) {
   };
   if (allowed) {
     headers['Access-Control-Allow-Origin'] = origin;
-    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
     headers['Vary'] = 'Origin';
   }
@@ -30,6 +30,17 @@ export function buildCorsHeaders(request, extra = {}) {
 
 export function handleCorsPreflight(request) {
   return new Response(null, { status: 204, headers: buildCorsHeaders(request) });
+}
+
+export function isAdminUser(user) {
+  const email = (user?.email || '').trim().toLowerCase();
+  if (!email) return false;
+  const raw = process.env.ADMIN_EMAILS || 'carlos.ladines@gmail.com';
+  const admins = raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return admins.includes(email);
 }
 
 export function getSupabaseAdmin() {

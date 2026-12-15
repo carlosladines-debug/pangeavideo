@@ -59,6 +59,11 @@ pub fn resolve_ffmpeg_path() -> Option<PathBuf> {
         candidates.push(PathBuf::from("ffmpeg.exe"));
         candidates.push(PathBuf::from(r"C:\ffmpeg\bin\ffmpeg.exe"));
         candidates.push(PathBuf::from(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"));
+        if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
+            let base = PathBuf::from(local_app);
+            candidates.push(base.join(r"Microsoft\WinGet\Links\ffmpeg.exe"));
+            candidates.push(base.join(r"PangeaVideoStudio\bin\ffmpeg.exe"));
+        }
     } else {
         candidates.push(PathBuf::from("ffmpeg"));
         candidates.push(PathBuf::from("/opt/homebrew/bin/ffmpeg"));
@@ -254,6 +259,111 @@ pub fn build_ffmpeg_args(
     Ok(args)
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartupDependencyReport {
+    pub ffmpeg_available: bool,
+    pub ffmpeg_path: Option<String>,
+    pub ffmpeg_version: Option<String>,
+    pub platform: String,
+    pub can_auto_install: bool,
+    pub install_method: String,
+    pub install_command_label: String,
+}
+
+fn resolve_package_manager() -> Option<(String, PathBuf)> {
+    if cfg!(target_os = "macos") {
+        for p in ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"] {
+            let path = PathBuf::from(p);
+            if path.is_file() {
+                return Some(("Homebrew".to_string(), path));
+            }
+        }
+    } else if cfg!(windows) {
+        if let Ok(out) = Command::new("winget").arg("--version").output() {
+            if out.status.success() {
+                return Some(("winget".to_string(), PathBuf::from("winget")));
+            }
+        }
+    }
+    None
+}
+
+#[tauri::command]
+fn check_startup_dependencies() -> StartupDependencyReport {
+    let ffmpeg = resolve_ffmpeg_path();
+    let ffmpeg_version = ffmpeg.as_deref().and_then(read_ffmpeg_version);
+    let pkg = resolve_package_manager();
+    let install_command_label = if cfg!(target_os = "macos") {
+        "brew install ffmpeg".to_string()
+    } else if cfg!(windows) {
+        "winget install --id Gyan.FFmpeg -e".to_string()
+    } else {
+        "Instalar ffmpeg desde el gestor de paquetes".to_string()
+    };
+
+    StartupDependencyReport {
+        ffmpeg_available: ffmpeg.is_some(),
+        ffmpeg_path: ffmpeg.map(|p| p.to_string_lossy().into_owned()),
+        ffmpeg_version,
+        platform: std::env::consts::OS.to_string(),
+        can_auto_install: pkg.is_some(),
+        install_method: pkg.map(|(name, _)| name).unwrap_or_else(|| "manual".to_string()),
+        install_command_label,
+    }
+}
+
+#[tauri::command]
+async fn install_ffmpeg_dependency() -> Result<StartupDependencyReport, String> {
+    if resolve_ffmpeg_path().is_some() {
+        return Ok(check_startup_dependencies());
+    }
+
+    let Some((method, bin)) = resolve_package_manager() else {
+        return Err(if cfg!(target_os = "macos") {
+            "No se encontró Homebrew en tu Mac. Instala Homebrew desde brew.sh y luego ejecuta: brew install ffmpeg".to_string()
+        } else {
+            "No se encontró winget en Windows. Descarga FFmpeg desde gyan.dev/ffmpeg/builds y agrégalo al PATH.".to_string()
+        });
+    };
+
+    let output = tauri::async_runtime::spawn_blocking(move || {
+        if cfg!(target_os = "macos") {
+            Command::new(&bin).args(["install", "ffmpeg"]).output()
+        } else {
+            Command::new(&bin)
+                .args([
+                    "install",
+                    "--id",
+                    "Gyan.FFmpeg",
+                    "-e",
+                    "--accept-package-agreements",
+                    "--accept-source-agreements",
+                ])
+                .output()
+        }
+    })
+    .await
+    .map_err(|e| format!("No se pudo iniciar la instalación: {e}"))?
+    .map_err(|e| format!("Error ejecutando {method}: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let detail = if !stderr.trim().is_empty() { stderr } else { stdout };
+        return Err(format!(
+            "La instalación con {method} no se completó: {}",
+            detail.lines().rev().take(3).collect::<Vec<_>>().join(" | ")
+        ));
+    }
+
+    let report = check_startup_dependencies();
+    if !report.ffmpeg_available {
+        return Err("FFmpeg terminó de instalarse, pero reinicia la app para actualizar las rutas del sistema.".to_string());
+    }
+    Ok(report)
+}
+
 #[tauri::command]
 fn ffmpeg_available() -> bool {
     resolve_ffmpeg_path().is_some()
@@ -374,6 +484,8 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             ffmpeg_available,
+            check_startup_dependencies,
+            install_ffmpeg_dependency,
             get_system_capabilities,
             begin_export_session,
             append_export_chunk,

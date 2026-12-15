@@ -52,6 +52,19 @@ import {
   touchGalleryHeartbeat,
 } from './gallery.js';
 import { TRIAL_RENDER_LIMIT, createBillingManager } from './billing.js';
+import {
+  applyBrandThemeVars,
+  clearCustomBrand,
+  loadCustomBrand,
+  processBrandLogoFile,
+  saveCustomBrand,
+} from './brand.js';
+import {
+  authorizeAndInstallFfmpeg,
+  checkAppStartupDependencies,
+  detectVideoFps,
+} from './startup-check.js';
+import { RELEASE_CHANGELOG, markChangelogSeen, shouldShowChangelog } from './changelog.js';
 
 const THEME_KEY = 'pangea_ui_theme_v1';
 const $ = (id) => document.getElementById(id);
@@ -81,6 +94,12 @@ let neuralPreviewCanvas = null;
 let neuralRawLayer = null;
 let neuralOrigLayer = null;
 let neuralPreviewBusy = false;
+let detectedVideoFps = null;
+let stopFpsDetector = null;
+let customBrand = loadCustomBrand();
+let cachedUiState = null;
+let pendingRenderRaf = null;
+let lastTimeUiUpdateMs = 0;
 
 // Trim In / Out state (seconds)
 let trimStart = 0;
@@ -120,6 +139,9 @@ function applyTheme(theme) {
   } catch {
     // Ignore storage errors
   }
+  if (typeof syncCustomBrandUi === 'function') {
+    syncCustomBrandUi();
+  }
 }
 
 document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
@@ -130,7 +152,11 @@ document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
 
 applyTheme(localStorage.getItem(THEME_KEY) || 'original');
 
-function readUiState() {
+function invalidateUiStateCache() {
+  cachedUiState = null;
+}
+
+function readUiStateFromDom() {
   const settings = {
     enhance: $('enhance').checked,
     filter: document.querySelector('[data-filter].active')?.dataset.filter || 'none',
@@ -149,6 +175,17 @@ function readUiState() {
   return settings;
 }
 
+function getUiState() {
+  if (!cachedUiState) {
+    cachedUiState = readUiStateFromDom();
+  }
+  return cachedUiState;
+}
+
+function readUiState() {
+  return { ...getUiState() };
+}
+
 function updateLensDescription(lensKey) {
   const info = LENS_PRESETS[lensKey] || LENS_PRESETS.none;
   $('lensDesc').textContent = info.desc || '';
@@ -159,6 +196,14 @@ function updateEffectDescription(effectKey) {
   $('effectDesc').textContent = info.desc || '';
 }
 
+function updateResolutionLabel(dims) {
+  const width = dims?.width || canvas.width || video.videoWidth;
+  const height = dims?.height || canvas.height || video.videoHeight;
+  if (!width || !height) return;
+  const fpsSuffix = detectedVideoFps ? ` · ${detectedVideoFps} fps` : '';
+  $('resolutionLabel').textContent = `${width} × ${height}${fpsSuffix}`;
+}
+
 function syncCanvasResolutionToAspect() {
   if (!video.videoWidth || !video.videoHeight) return;
   const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
@@ -167,7 +212,7 @@ function syncCanvasResolutionToAspect() {
     canvas.width = dims.width;
     canvas.height = dims.height;
   }
-  $('resolutionLabel').textContent = `${dims.width} × ${dims.height}`;
+  updateResolutionLabel(dims);
   positionOverlays();
 }
 
@@ -233,6 +278,7 @@ function applyStateToUi(settings) {
 
   updateReframeExtrasVisibility();
   syncCanvasResolutionToAspect();
+  invalidateUiStateCache();
 }
 
 function scheduleProjectSave() {
@@ -326,9 +372,14 @@ function startPlaybackLoop() {
 }
 
 function requestRender() {
+  invalidateUiStateCache();
   if (!video.videoWidth || video.readyState < 2) return;
   if (!video.paused && !video.ended) return;
-  requestAnimationFrame(() => renderCurrentFrame());
+  if (pendingRenderRaf !== null) return;
+  pendingRenderRaf = requestAnimationFrame(() => {
+    pendingRenderRaf = null;
+    renderCurrentFrame();
+  });
 }
 
 // Computes exact visible pixel rectangle of the canvas inside #dropzone (for Compare handle & Safe Zones)
@@ -401,7 +452,8 @@ function captureRepresentativeFrameForThumbnails(videoUrl, duration) {
     renderFilterThumbnails(previewSource);
   }
 
-  if ((!captured || isCanvasFrameMostlyBlack(captured)) && videoUrl && duration > 0.25) {
+  const isLargeFile = Boolean(currentFile && currentFile.size > 180 * 1024 * 1024);
+  if (!isLargeFile && (!captured || isCanvasFrameMostlyBlack(captured)) && videoUrl && duration > 0.25) {
     const probeVideo = document.createElement('video');
     probeVideo.muted = true;
     probeVideo.playsInline = true;
@@ -635,6 +687,11 @@ function loadFile(selected) {
 
   stopPlaybackLoop();
   clearNeuralPreview();
+  detectedVideoFps = null;
+  if (stopFpsDetector) {
+    stopFpsDetector();
+    stopFpsDetector = null;
+  }
   if (currentVideoUrl) {
     URL.revokeObjectURL(currentVideoUrl);
     currentVideoUrl = null;
@@ -672,6 +729,11 @@ function loadFile(selected) {
     updateTrimUi();
     updateCompareUi();
     updateExportPreviewInfo();
+
+    stopFpsDetector = detectVideoFps(video, (fps) => {
+      detectedVideoFps = fps;
+      updateResolutionLabel();
+    });
 
     requestAnimationFrame(() => {
       positionOverlays();
@@ -755,6 +817,9 @@ video.addEventListener('seeked', () => {
 });
 
 video.addEventListener('timeupdate', () => {
+  const now = performance.now();
+  if (!video.paused && now - lastTimeUiUpdateMs < 80) return;
+  lastTimeUiUpdateMs = now;
   $('timeline').value = video.duration ? String((video.currentTime / video.duration) * 100) : '0';
   $('timeLabel').textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
 });
@@ -1387,6 +1452,115 @@ function closeAuthModal() {
   $('authModal').classList.add('hidden');
 }
 
+function isAnnualProBrandEligible(st = billing.getState()) {
+  return Boolean(st?.isPro && st?.plan === 'pro_annual');
+}
+
+function syncCustomBrandUi(st = billing.getState()) {
+  const hasAnnualBrand = isAnnualProBrandEligible(st);
+  const themeName = document.documentElement.dataset.theme || 'original';
+  applyBrandThemeVars(document.documentElement, customBrand, themeName, hasAnnualBrand);
+
+  const hasCustomLogo = Boolean(hasAnnualBrand && customBrand?.dataUrl);
+  $('sidebarBrand')?.classList.toggle('has-custom-brand', hasCustomLogo);
+  $('brandDivider')?.classList.toggle('hidden', hasCustomLogo);
+  $('brandProduct')?.classList.toggle('hidden', hasCustomLogo);
+
+  const customLogoEl = $('customBrandLogo');
+  if (customLogoEl) {
+    if (hasCustomLogo) {
+      customLogoEl.src = customBrand.dataUrl;
+      customLogoEl.classList.remove('hidden');
+    } else {
+      customLogoEl.removeAttribute('src');
+      customLogoEl.classList.add('hidden');
+    }
+  }
+
+  const previewEl = $('proBrandPreview');
+  if (previewEl) {
+    if (customBrand?.dataUrl) {
+      previewEl.src = customBrand.dataUrl;
+      previewEl.classList.remove('hidden');
+    } else {
+      previewEl.removeAttribute('src');
+      previewEl.classList.add('hidden');
+    }
+  }
+
+  $('clearBrandLogoBtn')?.classList.toggle('hidden', !customBrand?.dataUrl);
+  const uploadBtn = $('uploadBrandLogoBtn');
+  if (uploadBtn) {
+    uploadBtn.textContent = hasAnnualBrand
+      ? customBrand?.dataUrl
+        ? 'Cambiar logo'
+        : 'Subir logo'
+      : 'Solo Pro Anual';
+  }
+
+  const paletteRow = $('brandPaletteRow');
+  const swatches = $('brandPaletteSwatches');
+  if (paletteRow && swatches) {
+    const palette = Array.isArray(customBrand?.palette) ? customBrand.palette : [];
+    if (palette.length) {
+      swatches.innerHTML = palette
+        .map((hex) => `<span class="brand-swatch" style="background:${hex}" title="${hex}"></span>`)
+        .join('');
+      paletteRow.classList.remove('hidden');
+    } else {
+      swatches.innerHTML = '';
+      paletteRow.classList.add('hidden');
+    }
+  }
+}
+
+async function loadAndRenderAdminCoupons() {
+  const listEl = $('adminCouponsList');
+  if (!listEl) return;
+  listEl.innerHTML = '<small class="muted-text">Cargando cupones…</small>';
+  try {
+    const data = await billing.listAdminCoupons();
+    const discounts = Array.isArray(data?.discounts) ? data.discounts : [];
+    if (!discounts.length) {
+      listEl.innerHTML = '<small class="muted-text">No hay cupones creados todavía.</small>';
+      return;
+    }
+    listEl.innerHTML = '';
+    discounts.forEach((d) => {
+      const item = document.createElement('div');
+      item.className = 'admin-coupon-item';
+      const pct = d.basis_points ? `${Math.round(d.basis_points / 100)}%` : 'Cupón';
+      const uses = d.max_redemptions ? `${d.redemptions_count || 0}/${d.max_redemptions}` : `${d.redemptions_count || 0} usos`;
+      item.innerHTML = `
+        <span><span class="admin-coupon-code">${d.code}</span> · ${pct} · ${uses}</span>
+        <button class="text-btn" type="button" data-delete-coupon="${d.id}">Eliminar</button>
+      `;
+      item.querySelector('[data-delete-coupon]')?.addEventListener('click', async () => {
+        try {
+          await billing.deleteAdminCoupon(d.id);
+          toast(`Cupón ${d.code} eliminado`);
+          await loadAndRenderAdminCoupons();
+        } catch (err) {
+          toast(err?.message || 'No se pudo eliminar el cupón');
+        }
+      });
+      listEl.appendChild(item);
+    });
+  } catch (err) {
+    listEl.innerHTML = `<small class="muted-text">${err?.message || 'Error al cargar cupones'}</small>`;
+  }
+}
+
+function syncAdminCouponsUi(st = billing.getState()) {
+  const section = $('adminCouponsSection');
+  if (!section) return;
+  const show = Boolean(st?.isAdmin);
+  section.classList.toggle('hidden', !show);
+  if (show && !$('upgradeModal')?.classList.contains('hidden')) {
+    loadAndRenderAdminCoupons();
+  }
+}
+
 function openUpgradeModal() {
   const st = billing.getState();
   $('upgradeLead').textContent =
@@ -1395,8 +1569,10 @@ function openUpgradeModal() {
       : 'Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.';
   $('accountFooterRow').classList.toggle('hidden', !st.user);
   if (st.user) {
-    $('accountEmailLabel').textContent = `Conectado como ${st.user.email} · ${st.isPro ? 'Plan PRO activo' : `${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders de prueba`}`;
+    $('accountEmailLabel').textContent = `Conectado como ${st.user.email} · ${st.isPro ? (st.plan === 'pro_annual' ? 'Plan PRO Anual' : 'Plan PRO activo') : `${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders de prueba`}`;
   }
+  syncCustomBrandUi(st);
+  syncAdminCouponsUi(st);
   $('upgradeModal').classList.remove('hidden');
 }
 
@@ -1408,7 +1584,7 @@ const billing = createBillingManager({
   onChange(st) {
     const pill = $('accountStatusBtn');
     if (st.isPro) {
-      pill.textContent = '★ PRO';
+      pill.textContent = st.plan === 'pro_annual' ? '★ PRO ANUAL' : '★ PRO';
       pill.classList.add('pro');
     } else if (st.cloudEnabled && !st.user) {
       pill.textContent = `Cuenta · ${TRIAL_RENDER_LIMIT} gratis`;
@@ -1418,6 +1594,8 @@ const billing = createBillingManager({
       pill.textContent = `${label}: ${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders`;
       pill.classList.remove('pro');
     }
+    syncCustomBrandUi(st);
+    syncAdminCouponsUi(st);
   },
   onRequireAuth: openAuthModal,
   onRequireUpgrade: openUpgradeModal,
@@ -1505,8 +1683,9 @@ async function handleBuyPlan(interval, buttonEl) {
   const originalText = buttonEl.textContent;
   buttonEl.disabled = true;
   buttonEl.textContent = 'Abriendo Polar…';
+  const discountCode = $('couponCodeInput')?.value?.trim() || '';
   try {
-    await billing.startPolarCheckout(interval);
+    await billing.startPolarCheckout(interval, discountCode);
   } catch (err) {
     toast(err?.message || 'No se pudo abrir el checkout');
   } finally {
@@ -1517,6 +1696,63 @@ async function handleBuyPlan(interval, buttonEl) {
 
 $('buyMonthlyBtn').addEventListener('click', () => handleBuyPlan('monthly', $('buyMonthlyBtn')));
 $('buyAnnualBtn').addEventListener('click', () => handleBuyPlan('annual', $('buyAnnualBtn')));
+
+$('uploadBrandLogoBtn')?.addEventListener('click', () => {
+  const st = billing.getState();
+  if (!isAnnualProBrandEligible(st)) {
+    toast('Personalizar marca es exclusivo de la membresía Pro Anual');
+    openUpgradeModal();
+    return;
+  }
+  $('brandLogoInput')?.click();
+});
+
+$('brandLogoInput')?.addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    const brand = await processBrandLogoFile(file);
+    customBrand = saveCustomBrand(brand);
+    syncCustomBrandUi();
+    toast('Logo y colores de marca aplicados');
+  } catch (err) {
+    toast(err?.message || 'No se pudo procesar el logo');
+  }
+});
+
+$('clearBrandLogoBtn')?.addEventListener('click', () => {
+  clearCustomBrand();
+  customBrand = null;
+  syncCustomBrandUi();
+  toast('Logo y colores de Pangea restaurados');
+});
+
+$('refreshCouponsBtn')?.addEventListener('click', () => loadAndRenderAdminCoupons());
+$('createCouponBtn')?.addEventListener('click', async () => {
+  const code = $('adminCouponCode')?.value?.trim().toUpperCase();
+  const percentOff = Number($('adminCouponPercent')?.value || 0);
+  const duration = $('adminCouponDuration')?.value || 'once';
+  const maxRaw = $('adminCouponMax')?.value;
+  const maxRedemptions = maxRaw ? Number(maxRaw) : null;
+  if (!code || !percentOff) {
+    toast('Ingresa un código y porcentaje válidos');
+    return;
+  }
+  const btn = $('createCouponBtn');
+  btn.disabled = true;
+  try {
+    await billing.createAdminCoupon({ code, percentOff, duration, maxRedemptions });
+    if ($('adminCouponCode')) $('adminCouponCode').value = '';
+    if ($('adminCouponMax')) $('adminCouponMax').value = '';
+    toast(`Cupón ${code} (${percentOff}%) creado en Polar`);
+    await loadAndRenderAdminCoupons();
+  } catch (err) {
+    toast(err?.message || 'No se pudo crear el cupón');
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 $('exportBtn').addEventListener('click', async () => {
   if (!currentFile) {
@@ -2064,9 +2300,120 @@ $('menuOpenResources').addEventListener('click', () => {
   closeMoreMenu();
   switchView('resources');
 });
+$('menuCustomBrand')?.addEventListener('click', () => {
+  closeMoreMenu();
+  openUpgradeModal();
+});
+$('menuOpenChangelog')?.addEventListener('click', () => {
+  closeMoreMenu();
+  openChangelogModal();
+});
 $('menuOpenShortcuts').addEventListener('click', () => {
   closeMoreMenu();
   toggleHelpModal(true);
+});
+
+$('appVersionBadge')?.addEventListener('click', () => openChangelogModal());
+
+function openChangelogModal() {
+  $('changelogVersionLabel').textContent = `v${RELEASE_CHANGELOG.version}`;
+  $('changelogTitle').textContent = RELEASE_CHANGELOG.title;
+  $('changelogThanksTitle').textContent = RELEASE_CHANGELOG.thanksTitle;
+  $('changelogThanksMsg').textContent = RELEASE_CHANGELOG.thanksMessage;
+  const list = $('changelogList');
+  list.innerHTML = '';
+  RELEASE_CHANGELOG.items.forEach((item) => {
+    const li = document.createElement('li');
+    li.className = 'changelog-item';
+    li.innerHTML = `
+      <div class="changelog-item-head">
+        <span class="changelog-badge">${item.badge}</span>
+        <strong>${item.title}</strong>
+      </div>
+      <p>${item.description}</p>
+    `;
+    list.appendChild(li);
+  });
+  $('changelogModal').classList.remove('hidden');
+}
+
+function closeChangelogModal() {
+  $('changelogModal').classList.add('hidden');
+  markChangelogSeen(localStorage, RELEASE_CHANGELOG.version);
+}
+
+$('closeChangelogModal')?.addEventListener('click', closeChangelogModal);
+$('changelogAckBtn')?.addEventListener('click', closeChangelogModal);
+$('changelogModal')?.addEventListener('click', (e) => {
+  if (e.target === $('changelogModal')) closeChangelogModal();
+});
+
+function renderStartupDepsReport(report) {
+  const list = $('startupDepsList');
+  if (!list) return;
+  list.innerHTML = '';
+  (report?.items || []).forEach((item) => {
+    const li = document.createElement('li');
+    li.className = 'startup-dep-item';
+    li.innerHTML = `
+      <div>
+        <strong>${item.label}</strong>
+        <small>${item.detail || ''}</small>
+      </div>
+      <span class="startup-dep-state ${item.ok ? 'ok' : 'missing'}">${item.ok ? '✓ Listo' : '⚠ Falta'}</span>
+    `;
+    list.appendChild(li);
+  });
+}
+
+async function runStartupDependenciesCheck() {
+  try {
+    const report = await checkAppStartupDependencies();
+    if (!report.allReady && report.needsFfmpegInstall) {
+      renderStartupDepsReport(report);
+      $('authorizeInstallDepsBtn')?.classList.remove('hidden');
+      $('startupDepsStatus')?.classList.add('hidden');
+      $('startupDepsModal')?.classList.remove('hidden');
+    }
+  } catch {
+    // Non-blocking startup check
+  }
+}
+
+$('closeStartupDepsModal')?.addEventListener('click', () => {
+  $('startupDepsModal').classList.add('hidden');
+});
+$('skipStartupDepsBtn')?.addEventListener('click', () => {
+  $('startupDepsModal').classList.add('hidden');
+});
+$('authorizeInstallDepsBtn')?.addEventListener('click', async () => {
+  const btn = $('authorizeInstallDepsBtn');
+  const statusEl = $('startupDepsStatus');
+  btn.disabled = true;
+  btn.textContent = 'Instalando…';
+  if (statusEl) {
+    statusEl.textContent = 'Instalando FFmpeg localmente… esto puede tardar unos momentos.';
+    statusEl.classList.remove('hidden');
+  }
+  try {
+    const report = await authorizeAndInstallFfmpeg();
+    renderStartupDepsReport(report);
+    if (report.allReady) {
+      if (statusEl) statusEl.textContent = '✓ Todos los componentes están listos.';
+      toast('FFmpeg instalado correctamente');
+      setTimeout(() => $('startupDepsModal').classList.add('hidden'), 1100);
+    } else if (statusEl) {
+      statusEl.textContent = 'No se pudo completar la instalación automática. Puedes instalar FFmpeg manualmente en Recursos y diagnóstico.';
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = err?.message || 'Error instalando dependencias';
+      statusEl.classList.remove('hidden');
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Autorizar e instalar';
+  }
 });
 
 // Help modal & keyboard shortcuts
@@ -2091,6 +2438,8 @@ document.addEventListener('keydown', (event) => {
     closeLightbox();
     closeAuthModal();
     closeUpgradeModal();
+    closeChangelogModal();
+    $('startupDepsModal')?.classList.add('hidden');
     closeMoreMenu();
     return;
   }
@@ -2139,14 +2488,19 @@ window.addEventListener('beforeunload', () => {
 });
 
 // Hydrate initial state & initialize auto-expiring temporary gallery + billing/auth
-const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.2.1';
+const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.2.3';
 if ($('appVersionBadge')) $('appVersionBadge').textContent = `v${appVersion}`;
 if ($('sidebarVersion')) $('sidebarVersion').textContent = `Pangea Studio · v${appVersion}`;
 loadProjectIntoEditor(currentProject);
 renderCustomPresets();
 updateExportPreviewInfo();
 updateAudioIcons();
+syncCustomBrandUi();
 billing.init();
+if (shouldShowChangelog(localStorage, RELEASE_CHANGELOG.version)) {
+  openChangelogModal();
+}
+runStartupDependenciesCheck();
 initTemporaryGallery().then(({ expired }) => {
   updateGalleryBadge();
   if (expired) {
