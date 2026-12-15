@@ -39,7 +39,13 @@ import {
   writeNchwTileToRgba,
 } from '../src/neural-upscaler.js';
 import { GALLERY_TTL_MS, isGalleryExpired } from '../src/gallery.js';
-import { isAdminUser, verifyPolarWebhookSignature } from '../api/_lib/supabase-admin.js';
+import {
+  evaluateDeviceAccess,
+  getMaxConcurrentDevices,
+  isAdminUser,
+  removeDeviceFromList,
+  verifyPolarWebhookSignature,
+} from '../api/_lib/supabase-admin.js';
 import { createHmac } from 'node:crypto';
 import {
   buildBrandThemeVars,
@@ -415,4 +421,38 @@ test('isAdminUser recognizes configured admin email case-insensitively', () => {
   assert.equal(isAdminUser({ email: 'Carlos.Ladines@gmail.com' }), true);
   assert.equal(isAdminUser({ email: 'user@example.com' }), false);
   assert.equal(isAdminUser(null), false);
+});
+
+test('concurrent device limits: 1 device for Free/Monthly, 2 devices for Pro Annual', () => {
+  assert.equal(getMaxConcurrentDevices('free', false), 1);
+  assert.equal(getMaxConcurrentDevices('pro_monthly', true), 1);
+  assert.equal(getMaxConcurrentDevices('pro_annual', true), 2);
+  assert.equal(getMaxConcurrentDevices('pro_annual', false), 1);
+
+  // Monthly/Free: registering devB displaces devA
+  const r1 = evaluateDeviceAccess({ activeDevices: [], deviceId: 'devA', maxDevices: 1, register: true });
+  assert.equal(r1.allowed, true);
+  assert.equal(r1.devices.length, 1);
+
+  const r2 = evaluateDeviceAccess({ activeDevices: r1.devices, deviceId: 'devB', maxDevices: 1, register: true });
+  assert.equal(r2.allowed, true);
+  assert.deepEqual(r2.devices.map((d) => d.id), ['devB']);
+
+  const checkA = evaluateDeviceAccess({ activeDevices: r2.devices, deviceId: 'devA', maxDevices: 1, register: false });
+  assert.equal(checkA.allowed, false);
+  assert.equal(checkA.code, 'DEVICE_LIMIT_EXCEEDED');
+
+  // Pro Annual: devA + devB both stay active simultaneously; devC displaces oldest (devA)
+  const a1 = evaluateDeviceAccess({ activeDevices: [], deviceId: 'devA', maxDevices: 2, register: true });
+  const a2 = evaluateDeviceAccess({ activeDevices: a1.devices, deviceId: 'devB', maxDevices: 2, register: true });
+  assert.deepEqual(a2.devices.map((d) => d.id), ['devA', 'devB']);
+  assert.equal(evaluateDeviceAccess({ activeDevices: a2.devices, deviceId: 'devA', maxDevices: 2, register: false }).allowed, true);
+  assert.equal(evaluateDeviceAccess({ activeDevices: a2.devices, deviceId: 'devB', maxDevices: 2, register: false }).allowed, true);
+
+  const a3 = evaluateDeviceAccess({ activeDevices: a2.devices, deviceId: 'devC', maxDevices: 2, register: true });
+  assert.deepEqual(a3.devices.map((d) => d.id), ['devB', 'devC']);
+  assert.equal(evaluateDeviceAccess({ activeDevices: a3.devices, deviceId: 'devA', maxDevices: 2, register: false }).allowed, false);
+
+  // Explicit sign-out frees device slot
+  assert.deepEqual(removeDeviceFromList(a3.devices, 'devB').map((d) => d.id), ['devC']);
 });

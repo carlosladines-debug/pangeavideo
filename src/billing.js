@@ -21,6 +21,23 @@ export const PRICING_PLANS = {
 };
 
 const LOCAL_DEMO_CREDITS_KEY = 'pangea_local_demo_renders_v1';
+const DEVICE_ID_KEY = 'pangea_device_id_v1';
+
+function getOrCreateDeviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'dev_ephemeral';
+  }
+}
 
 const SUPABASE_URL = import.meta.env?.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || '';
@@ -99,7 +116,31 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     if (onChange) onChange({ ...state });
   }
 
-  async function refreshEntitlement() {
+  async function handleDeviceLimitExceeded(message) {
+    try {
+      if (supabase) {
+        await supabase.auth.signOut({ scope: 'local' });
+      }
+    } catch {
+      // ignore local signout errors
+    }
+    state.user = null;
+    state.accessToken = null;
+    state.isPro = false;
+    state.isAdmin = false;
+    state.plan = 'free';
+    state.subscriptionStatus = 'inactive';
+    state.loading = false;
+    emit();
+    if (onToast) {
+      onToast(
+        message ||
+          'Se inició sesión en otro dispositivo. Tu plan permite 1 dispositivo activo (2 en Pro Anual).'
+      );
+    }
+  }
+
+  async function refreshEntitlement({ registerDevice = false } = {}) {
     if (!cloudEnabled || !state.accessToken) {
       state.loading = false;
       emit();
@@ -107,10 +148,19 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     }
 
     try {
-      const res = await fetch(resolveApiUrl('/api/entitlement'), {
+      const path = registerDevice ? '/api/entitlement?register=1' : '/api/entitlement';
+      const res = await fetch(resolveApiUrl(path), {
         cache: 'no-store',
-        headers: { Authorization: `Bearer ${state.accessToken}` },
+        headers: {
+          Authorization: `Bearer ${state.accessToken}`,
+          'X-Pangea-Device-Id': getOrCreateDeviceId(),
+        },
       });
+      if (res.status === 409) {
+        const errBody = await res.json().catch(() => ({}));
+        await handleDeviceLimitExceeded(errBody.error);
+        return state;
+      }
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.error || 'No se pudo consultar el estado de tu cuenta');
@@ -167,11 +217,11 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
       emit();
     }
 
-    supabase.auth.onAuthStateChange(async (_event, session) => {
+    supabase.auth.onAuthStateChange(async (event, session) => {
       state.user = session?.user || null;
       state.accessToken = session?.access_token || null;
       if (state.accessToken) {
-        await refreshEntitlement();
+        await refreshEntitlement({ registerDevice: event === 'SIGNED_IN' });
       } else {
         state.isPro = false;
         state.isAdmin = false;
@@ -182,9 +232,9 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
       }
     });
 
-    // Auto-refresh entitlement when user returns to app window (e.g. after completing Polar payment)
+    // Auto-refresh entitlement & enforce device slot when user returns to app window
     window.addEventListener('focus', () => {
-      if (state.accessToken && !state.isPro) {
+      if (state.accessToken) {
         refreshEntitlement();
       }
     });
@@ -237,6 +287,19 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
   }
 
   async function signOut() {
+    if (cloudEnabled && state.accessToken) {
+      try {
+        await fetch(resolveApiUrl('/api/entitlement'), {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${state.accessToken}`,
+            'X-Pangea-Device-Id': getOrCreateDeviceId(),
+          },
+        });
+      } catch {
+        // ignore release error
+      }
+    }
     if (supabase) {
       await supabase.auth.signOut();
     }
@@ -275,9 +338,17 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
 
     const res = await fetch(resolveApiUrl('/api/consume-render'), {
       method: 'POST',
-      headers: { Authorization: `Bearer ${state.accessToken}` },
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        'X-Pangea-Device-Id': getOrCreateDeviceId(),
+      },
     });
     const data = await res.json().catch(() => ({}));
+
+    if (res.status === 409) {
+      await handleDeviceLimitExceeded(data.error);
+      return false;
+    }
 
     if (res.status === 401) {
       if (onRequireAuth) onRequireAuth('Tu sesión expiró; vuelve a iniciar sesión para exportar.');

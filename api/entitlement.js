@@ -1,5 +1,14 @@
 import { metric } from '@vercel/functions';
-import { authenticateRequest, buildCorsHeaders, handleCorsPreflight, isAdminUser } from './_lib/supabase-admin.js';
+import {
+  authenticateRequest,
+  buildCorsHeaders,
+  evaluateDeviceAccess,
+  extractDeviceId,
+  getMaxConcurrentDevices,
+  handleCorsPreflight,
+  isAdminUser,
+  removeDeviceFromList,
+} from './_lib/supabase-admin.js';
 
 export async function OPTIONS(request) {
   return handleCorsPreflight(request);
@@ -16,7 +25,7 @@ export async function GET(request) {
 
     let { data: profile, error: dbErr } = await admin
       .from('profiles')
-      .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end')
+      .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end, active_devices')
       .eq('id', user.id)
       .maybeSingle();
 
@@ -32,14 +41,48 @@ export async function GET(request) {
           plan: 'free',
           subscription_status: 'inactive',
           free_renders_remaining: 3,
+          active_devices: [],
         })
-        .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end')
+        .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end, active_devices')
         .single();
       if (insertErr) throw insertErr;
       profile = created;
     }
 
     const isPro = profile.subscription_status === 'active';
+    const maxDevices = getMaxConcurrentDevices(profile.plan, isPro);
+    const url = new URL(request.url);
+    const register = url.searchParams.get('register') === '1';
+    const deviceId = extractDeviceId(request);
+    const deviceCheck = evaluateDeviceAccess({
+      activeDevices: profile.active_devices,
+      deviceId,
+      maxDevices,
+      register,
+    });
+
+    if (!deviceCheck.allowed) {
+      metric('entitlement.checked', 1, { outcome: 'device_limit', plan: profile.plan });
+      return Response.json(
+        {
+          error:
+            maxDevices === 2
+              ? 'Tu plan Pro Anual permite hasta 2 dispositivos en simultáneo y otro equipo ocupó el lugar.'
+              : 'Se inició sesión en otro dispositivo. Tu plan permite 1 dispositivo activo a la vez.',
+          code: 'DEVICE_LIMIT_EXCEEDED',
+          maxDevices,
+        },
+        { status: 409, headers }
+      );
+    }
+
+    if (deviceCheck.changed) {
+      await admin
+        .from('profiles')
+        .update({ active_devices: deviceCheck.devices, updated_at: new Date().toISOString() })
+        .eq('id', user.id);
+    }
+
     metric('entitlement.checked', 1, { outcome: 'success', plan: profile.plan });
 
     return Response.json(
@@ -49,6 +92,8 @@ export async function GET(request) {
         subscriptionStatus: profile.subscription_status,
         isPro,
         isAdmin: isAdminUser(user),
+        maxDevices,
+        activeDeviceCount: deviceCheck.devices.length,
         freeRendersRemaining: profile.free_renders_remaining,
         totalRenders: profile.total_renders,
         currentPeriodEnd: profile.current_period_end,
@@ -64,5 +109,33 @@ export async function GET(request) {
     );
   } finally {
     metric('entitlement.latency_ms', Math.round(performance.now() - startedAt));
+  }
+}
+
+export async function DELETE(request) {
+  const headers = buildCorsHeaders(request);
+  try {
+    const { user, admin, error } = await authenticateRequest(request);
+    if (error || !user) {
+      return Response.json({ error: error || 'No autorizado' }, { status: 401, headers });
+    }
+    const deviceId = extractDeviceId(request);
+    if (deviceId) {
+      const { data: profile } = await admin
+        .from('profiles')
+        .select('active_devices')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (profile) {
+        const nextDevices = removeDeviceFromList(profile.active_devices, deviceId);
+        await admin
+          .from('profiles')
+          .update({ active_devices: nextDevices, updated_at: new Date().toISOString() })
+          .eq('id', user.id);
+      }
+    }
+    return Response.json({ ok: true }, { headers });
+  } catch (err) {
+    return Response.json({ error: err?.message || 'Error al liberar dispositivo' }, { status: 500, headers });
   }
 }

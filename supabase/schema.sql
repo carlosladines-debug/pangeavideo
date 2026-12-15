@@ -11,6 +11,7 @@ create table if not exists public.profiles (
   polar_customer_id text,
   polar_subscription_id text,
   current_period_end timestamptz,
+  active_devices jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

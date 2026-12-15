@@ -22,7 +22,7 @@ export function buildCorsHeaders(request, extra = {}) {
   if (allowed) {
     headers['Access-Control-Allow-Origin'] = origin;
     headers['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, OPTIONS';
-    headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+    headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, X-Pangea-Device-Id';
     headers['Vary'] = 'Origin';
   }
   return headers;
@@ -41,6 +41,72 @@ export function isAdminUser(user) {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   return admins.includes(email);
+}
+
+export function getMaxConcurrentDevices(plan, isPro) {
+  return isPro && plan === 'pro_annual' ? 2 : 1;
+}
+
+export function extractDeviceId(request) {
+  const raw = request?.headers?.get?.('x-pangea-device-id') || '';
+  return String(raw).trim().slice(0, 128);
+}
+
+export function evaluateDeviceAccess({
+  activeDevices,
+  deviceId,
+  maxDevices = 1,
+  register = false,
+  nowIso = new Date().toISOString(),
+}) {
+  const cleanId = String(deviceId || '').trim().slice(0, 128);
+  const limit = Math.max(1, Number(maxDevices) || 1);
+  const list = Array.isArray(activeDevices)
+    ? activeDevices
+        .filter((d) => d && typeof d.id === 'string' && d.id.trim())
+        .map((d) => ({ id: d.id.trim(), seenAt: d.seenAt || nowIso }))
+    : [];
+
+  if (!cleanId) {
+    return { allowed: true, devices: list.slice(-limit), maxDevices: limit, changed: false };
+  }
+
+  if (register) {
+    const filtered = list.filter((d) => d.id !== cleanId);
+    filtered.push({ id: cleanId, seenAt: nowIso });
+    const next = filtered.slice(-limit);
+    return { allowed: true, devices: next, maxDevices: limit, changed: true };
+  }
+
+  const window = list.slice(-limit);
+  if (window.length === 0) {
+    return {
+      allowed: true,
+      devices: [{ id: cleanId, seenAt: nowIso }],
+      maxDevices: limit,
+      changed: true,
+    };
+  }
+
+  const existingIdx = window.findIndex((d) => d.id === cleanId);
+  if (existingIdx >= 0) {
+    const next = window.map((d, i) => (i === existingIdx ? { ...d, seenAt: nowIso } : d));
+    return { allowed: true, devices: next, maxDevices: limit, changed: false };
+  }
+
+  return {
+    allowed: false,
+    code: 'DEVICE_LIMIT_EXCEEDED',
+    devices: window,
+    maxDevices: limit,
+    changed: false,
+  };
+}
+
+export function removeDeviceFromList(activeDevices, deviceId) {
+  const cleanId = String(deviceId || '').trim();
+  if (!Array.isArray(activeDevices) || !cleanId) return [];
+  return activeDevices.filter((d) => d && d.id !== cleanId);
 }
 
 export function getSupabaseAdmin() {
