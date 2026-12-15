@@ -648,8 +648,8 @@ body {
 
 .admin-coupon-form {
   display: grid;
-  grid-template-columns: 1.4fr 0.7fr 0.9fr 0.8fr auto;
-  gap: 6px;
+  grid-template-columns: 1.2fr 0.55fr 0.85fr 0.75fr 0.95fr auto;
+  gap: 5px;
   margin-bottom: 6px;
 }
 

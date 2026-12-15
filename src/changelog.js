@@ -1,5 +1,5 @@
 /**
- * Novedades de la versión actual mostradas al abrir la aplicación.
+ * Novedades de la versión actual mostradas al abrir la aplicación (una vez al día).
  */
 
 export const RELEASE_CHANGELOG = {
@@ -37,21 +37,34 @@ export const RELEASE_CHANGELOG = {
   ],
 };
 
-const CHANGELOG_SEEN_KEY = 'pangea_changelog_seen_version';
+const CHANGELOG_SEEN_KEY = 'pangea_changelog_seen_v2';
 
-export function shouldShowChangelog(storage, version = RELEASE_CHANGELOG.version) {
+export function getLocalDateKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function shouldShowChangelog(storage, version = RELEASE_CHANGELOG.version, now = new Date()) {
   if (!storage || typeof storage.getItem !== 'function') return false;
   try {
-    return storage.getItem(CHANGELOG_SEEN_KEY) !== String(version);
+    const raw = storage.getItem(CHANGELOG_SEEN_KEY);
+    if (!raw) return true;
+    const parsed = JSON.parse(raw);
+    return parsed?.date !== getLocalDateKey(now) || parsed?.version !== String(version);
   } catch {
-    return false;
+    return true;
   }
 }
 
-export function markChangelogSeen(storage, version = RELEASE_CHANGELOG.version) {
+export function markChangelogSeen(storage, version = RELEASE_CHANGELOG.version, now = new Date()) {
   if (!storage || typeof storage.setItem !== 'function') return;
   try {
-    storage.setItem(CHANGELOG_SEEN_KEY, String(version));
+    storage.setItem(
+      CHANGELOG_SEEN_KEY,
+      JSON.stringify({ version: String(version), date: getLocalDateKey(now) })
+    );
   } catch {
     // ignore storage errors
   }

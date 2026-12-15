@@ -56,6 +56,8 @@ export async function GET(request) {
       percentOff: d.type === 'percentage' ? Math.round((Number(d.basis_points) || 0) / 100) : null,
       amountOff: d.type === 'fixed' ? (Number(d.amount) || 0) / 100 : null,
       duration: d.duration,
+      durationInMonths: d.duration_in_months || null,
+      endsAt: d.ends_at || null,
       redemptionsCount: d.redemptions_count || 0,
       maxRedemptions: d.max_redemptions || null,
       createdAt: d.created_at,
@@ -90,8 +92,16 @@ export async function POST(request) {
       .toUpperCase()
       .replace(/[^A-Z0-9_-]/g, '');
     const percentOff = Math.round(Number(body?.percentOff) || 0);
-    const duration = ['once', 'forever'].includes(body?.duration) ? body.duration : 'once';
-    const maxRedemptions = body?.maxRedemptions ? Math.max(1, Math.min(10000, Math.round(Number(body.maxRedemptions)))) : null;
+    const duration = ['once', 'repeating', 'forever'].includes(body?.duration) ? body.duration : 'once';
+    const durationInMonths =
+      duration === 'repeating' && body?.durationInMonths
+        ? Math.max(1, Math.min(36, Math.round(Number(body.durationInMonths))))
+        : null;
+    const maxRedemptions = body?.maxRedemptions
+      ? Math.max(1, Math.min(10000, Math.round(Number(body.maxRedemptions))))
+      : null;
+    const endsAtRaw = body?.endsAt ? new Date(String(body.endsAt)) : null;
+    const endsAt = endsAtRaw && !Number.isNaN(endsAtRaw.getTime()) ? endsAtRaw.toISOString() : null;
 
     if (!rawCode || rawCode.length < 3 || rawCode.length > 24) {
       return Response.json(
@@ -118,8 +128,14 @@ export async function POST(request) {
       basis_points: percentOff * 100,
       duration,
     };
+    if (durationInMonths) {
+      payload.duration_in_months = durationInMonths;
+    }
     if (maxRedemptions) {
       payload.max_redemptions = maxRedemptions;
+    }
+    if (endsAt) {
+      payload.ends_at = endsAt;
     }
 
     const res = await fetch(`${apiBase}/discounts/`, {

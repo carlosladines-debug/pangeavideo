@@ -351,7 +351,14 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     return data.discounts || [];
   }
 
-  async function createAdminCoupon({ code, percentOff, duration = 'once', maxRedemptions = null }) {
+  async function createAdminCoupon({
+    code,
+    percentOff,
+    duration = 'once',
+    durationInMonths = null,
+    maxRedemptions = null,
+    endsAt = null,
+  }) {
     if (!state.accessToken) throw new Error('Inicia sesión primero');
     const res = await fetch(resolveApiUrl('/api/discounts'), {
       method: 'POST',
@@ -359,7 +366,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
         Authorization: `Bearer ${state.accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ code, percentOff, duration, maxRedemptions }),
+      body: JSON.stringify({ code, percentOff, duration, durationInMonths, maxRedemptions, endsAt }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'No se pudo crear el cupón');

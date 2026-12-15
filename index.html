@@ -818,14 +818,17 @@
             <button id="refreshCouponsBtn" class="mini-action-btn" type="button">↻ Actualizar</button>
           </div>
           <div class="admin-coupon-form">
-            <input id="adminCouponCode" type="text" maxlength="32" placeholder="CÓDIGO (ej. PANGEA30)" />
-            <input id="adminCouponPercent" type="number" min="1" max="100" value="25" title="% de descuento" />
-            <select id="adminCouponDuration" title="Duración">
-              <option value="once">1 pago</option>
+            <input id="adminCouponCode" type="text" maxlength="24" placeholder="CÓDIGO (ej. PANGEA30)" title="Código del cupón (3-24 letras/números)" />
+            <input id="adminCouponPercent" type="number" min="5" max="100" value="25" placeholder="%" title="Porcentaje de descuento (5% a 100%)" />
+            <select id="adminCouponDuration" title="Duración del descuento en Polar">
+              <option value="once">1er cobro</option>
+              <option value="repeating_3">3 meses</option>
+              <option value="repeating_6">6 meses</option>
               <option value="forever">Para siempre</option>
             </select>
-            <input id="adminCouponMax" type="number" min="1" placeholder="Usos máx (opc)" title="Usos máximos" />
-            <button id="createCouponBtn" class="primary-btn" type="button">Crear cupón</button>
+            <input id="adminCouponMax" type="number" min="1" max="10000" placeholder="Usos máx." title="Cantidad máxima de personas que pueden usarlo (vacío = ilimitado)" />
+            <input id="adminCouponEndsAt" type="date" title="Fecha límite de validez (opcional)" />
+            <button id="createCouponBtn" class="primary-btn" type="button">Crear</button>
           </div>
           <div id="adminCouponsList" class="admin-coupons-list">
             <small class="muted-text">Cargando cupones…</small>

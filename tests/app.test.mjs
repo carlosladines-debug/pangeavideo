@@ -390,12 +390,17 @@ test('brand.js extracts dominant palette and builds theme variables', () => {
   assert.ok(vars['--brand-hover']);
 });
 
-test('changelog.js tracks seen version in storage', () => {
+test('changelog.js tracks seen version and day in storage (once per day)', () => {
   const storage = createMemoryStorage();
+  const day1 = new Date(2026, 11, 15, 10, 0, 0);
+  const day1Later = new Date(2026, 11, 15, 22, 30, 0);
+  const day2 = new Date(2026, 11, 16, 9, 0, 0);
+
   assert.equal(RELEASE_CHANGELOG.version, '0.2.3');
-  assert.equal(shouldShowChangelog(storage, '0.2.3'), true);
-  markChangelogSeen(storage, '0.2.3');
-  assert.equal(shouldShowChangelog(storage, '0.2.3'), false);
+  assert.equal(shouldShowChangelog(storage, '0.2.3', day1), true);
+  markChangelogSeen(storage, '0.2.3', day1);
+  assert.equal(shouldShowChangelog(storage, '0.2.3', day1Later), false);
+  assert.equal(shouldShowChangelog(storage, '0.2.3', day2), true);
 });
 
 test('snapVideoFps snaps raw frame rates to standard cinema/broadcast values', () => {

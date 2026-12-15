@@ -1521,7 +1521,7 @@ async function loadAndRenderAdminCoupons() {
   listEl.innerHTML = '<small class="muted-text">Cargando cupones…</small>';
   try {
     const data = await billing.listAdminCoupons();
-    const discounts = Array.isArray(data?.discounts) ? data.discounts : [];
+    const discounts = Array.isArray(data) ? data : Array.isArray(data?.discounts) ? data.discounts : [];
     if (!discounts.length) {
       listEl.innerHTML = '<small class="muted-text">No hay cupones creados todavía.</small>';
       return;
@@ -1530,10 +1530,19 @@ async function loadAndRenderAdminCoupons() {
     discounts.forEach((d) => {
       const item = document.createElement('div');
       item.className = 'admin-coupon-item';
-      const pct = d.basis_points ? `${Math.round(d.basis_points / 100)}%` : 'Cupón';
-      const uses = d.max_redemptions ? `${d.redemptions_count || 0}/${d.max_redemptions}` : `${d.redemptions_count || 0} usos`;
+      const pct = d.percentOff != null ? `${d.percentOff}%` : d.basis_points ? `${Math.round(d.basis_points / 100)}%` : 'Cupón';
+      const count = d.redemptionsCount ?? d.redemptions_count ?? 0;
+      const max = d.maxRedemptions ?? d.max_redemptions ?? null;
+      const uses = max ? `${count}/${max} usos` : `${count} usos`;
+      const durLabel =
+        d.duration === 'forever'
+          ? 'Siempre'
+          : d.duration === 'repeating' && d.durationInMonths
+            ? `${d.durationInMonths}m`
+            : '1er cobro';
+      const expLabel = d.endsAt ? ` · hasta ${String(d.endsAt).slice(0, 10)}` : '';
       item.innerHTML = `
-        <span><span class="admin-coupon-code">${d.code}</span> · ${pct} · ${uses}</span>
+        <span><span class="admin-coupon-code">${d.code}</span> · ${pct} · ${durLabel} · ${uses}${expLabel}</span>
         <button class="text-btn" type="button" data-delete-coupon="${d.id}">Eliminar</button>
       `;
       item.querySelector('[data-delete-coupon]')?.addEventListener('click', async () => {
@@ -1734,9 +1743,17 @@ $('refreshCouponsBtn')?.addEventListener('click', () => loadAndRenderAdminCoupon
 $('createCouponBtn')?.addEventListener('click', async () => {
   const code = $('adminCouponCode')?.value?.trim().toUpperCase();
   const percentOff = Number($('adminCouponPercent')?.value || 0);
-  const duration = $('adminCouponDuration')?.value || 'once';
+  const rawDur = $('adminCouponDuration')?.value || 'once';
+  let duration = rawDur;
+  let durationInMonths = null;
+  if (rawDur.startsWith('repeating_')) {
+    duration = 'repeating';
+    durationInMonths = Number(rawDur.split('_')[1]) || 3;
+  }
   const maxRaw = $('adminCouponMax')?.value;
   const maxRedemptions = maxRaw ? Number(maxRaw) : null;
+  const endsRaw = $('adminCouponEndsAt')?.value;
+  const endsAt = endsRaw ? `${endsRaw}T23:59:59Z` : null;
   if (!code || !percentOff) {
     toast('Ingresa un código y porcentaje válidos');
     return;
@@ -1744,9 +1761,10 @@ $('createCouponBtn')?.addEventListener('click', async () => {
   const btn = $('createCouponBtn');
   btn.disabled = true;
   try {
-    await billing.createAdminCoupon({ code, percentOff, duration, maxRedemptions });
+    await billing.createAdminCoupon({ code, percentOff, duration, durationInMonths, maxRedemptions, endsAt });
     if ($('adminCouponCode')) $('adminCouponCode').value = '';
     if ($('adminCouponMax')) $('adminCouponMax').value = '';
+    if ($('adminCouponEndsAt')) $('adminCouponEndsAt').value = '';
     toast(`Cupón ${code} (${percentOff}%) creado en Polar`);
     await loadAndRenderAdminCoupons();
   } catch (err) {
