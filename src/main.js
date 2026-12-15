@@ -417,6 +417,15 @@ function clearNeuralPreview() {
 let lastPlayedVideoTime = -1;
 let forceNextTextureUpload = true;
 
+let pendingTimelineRenderRaf = null;
+function scheduleTimelineRender() {
+  if (pendingTimelineRenderRaf !== null) return;
+  pendingTimelineRenderRaf = requestAnimationFrame(() => {
+    pendingTimelineRenderRaf = null;
+    renderMultiTrackTimeline();
+  });
+}
+
 function getSelectedClip() {
   if (!timelineClips.length) return null;
   return timelineClips.find((c) => c.id === selectedClipId) || timelineClips[0];
@@ -1268,7 +1277,7 @@ function renderMultiTrackTimeline() {
             }
             timelineClips = [...others, ...updatedTrackClips];
           }
-          renderMultiTrackTimeline();
+          scheduleTimelineRender();
         };
 
         const onUp = () => {
@@ -3680,6 +3689,17 @@ window.addEventListener('beforeunload', () => {
   touchGalleryHeartbeat();
   stopPlaybackLoop();
   if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+  for (const el of videoPool.values()) {
+    el.pause();
+    el.removeAttribute('src');
+    el.load();
+  }
+  videoPool.clear();
+  for (const el of audioPlayers.values()) {
+    el.pause();
+    el.removeAttribute('src');
+  }
+  audioPlayers.clear();
   revokeGalleryUrls();
   batchQueue.forEach((item) => item.downloadUrl && URL.revokeObjectURL(item.downloadUrl));
   exporter.dispose();
