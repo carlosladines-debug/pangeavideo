@@ -197,9 +197,26 @@ function updateEffectDescription(effectKey) {
   $('effectDesc').textContent = info.desc || '';
 }
 
+const MAX_PREVIEW_LONG_EDGE = 1440;
+
+function capPreviewDimensions(width, height, maxLongEdge = MAX_PREVIEW_LONG_EDGE) {
+  const longEdge = Math.max(width, height);
+  if (longEdge <= maxLongEdge) return { width, height };
+  const scale = maxLongEdge / longEdge;
+  const w = Math.max(2, Math.round((width * scale) / 2) * 2);
+  const h = Math.max(2, Math.round((height * scale) / 2) * 2);
+  return { width: w, height: h };
+}
+
 function updateResolutionLabel(dims) {
-  const width = dims?.width || canvas.width || video.videoWidth;
-  const height = dims?.height || canvas.height || video.videoHeight;
+  let width = dims?.width;
+  let height = dims?.height;
+  if ((!width || !height) && video.videoWidth && video.videoHeight) {
+    const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
+    const trueDims = computeTargetDimensions(video.videoWidth, video.videoHeight, 'source', aspectKey);
+    width = trueDims.width;
+    height = trueDims.height;
+  }
   if (!width || !height) return;
   const fpsSuffix = detectedVideoFps ? ` · ${detectedVideoFps} fps` : '';
   $('resolutionLabel').textContent = `${width} × ${height}${fpsSuffix}`;
@@ -209,9 +226,10 @@ function syncCanvasResolutionToAspect() {
   if (!video.videoWidth || !video.videoHeight) return;
   const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
   const dims = computeTargetDimensions(video.videoWidth, video.videoHeight, 'source', aspectKey);
-  if (canvas.width !== dims.width || canvas.height !== dims.height) {
-    canvas.width = dims.width;
-    canvas.height = dims.height;
+  const previewDims = capPreviewDimensions(dims.width, dims.height);
+  if (canvas.width !== previewDims.width || canvas.height !== previewDims.height) {
+    canvas.width = previewDims.width;
+    canvas.height = previewDims.height;
   }
   updateResolutionLabel(dims);
   positionOverlays();
@@ -330,18 +348,28 @@ function clearNeuralPreview() {
   syncCanvasResolutionToAspect();
 }
 
+let lastPlayedVideoTime = -1;
+let forceNextTextureUpload = true;
+
 function renderCurrentFrame(forceExportMode = false) {
   if (!video.videoWidth || video.readyState < 2) return;
   const splitPos = !forceExportMode && compareEnabled ? compareSplit : -1;
+  const forceUpload = forceNextTextureUpload;
+  forceNextTextureUpload = false;
   if (!forceExportMode && neuralPreviewCanvas) {
     renderer.render(neuralPreviewCanvas, readUiState(), video.currentTime || 0, {
       splitPos,
       compareSource: video,
       skipAiEnhance: true, // Prevent double bilateral smoothing/sharpening on top of Real-ESRGAN
+      reuseSourceTexture: !forceUpload,
     });
     return;
   }
-  renderer.render(video, readUiState(), video.currentTime || 0, { splitPos });
+  renderer.render(video, readUiState(), video.currentTime || 0, {
+    splitPos,
+    reuseSourceTexture: !forceUpload,
+    forceUpload,
+  });
 }
 
 function stopPlaybackLoop() {
@@ -349,6 +377,7 @@ function stopPlaybackLoop() {
     cancelAnimationFrame(rafId);
     rafId = null;
   }
+  lastPlayedVideoTime = -1;
 }
 
 function startPlaybackLoop() {
@@ -356,6 +385,7 @@ function startPlaybackLoop() {
   const tick = () => {
     if (activeView !== 'editor' || video.paused || video.ended) {
       rafId = null;
+      lastPlayedVideoTime = -1;
       return;
     }
     // Enforce Trim Out during playback preview (unless exporting handles it)
@@ -363,10 +393,15 @@ function startPlaybackLoop() {
       video.pause();
       video.currentTime = trimStart;
       rafId = null;
+      lastPlayedVideoTime = -1;
+      forceNextTextureUpload = true;
       requestRender();
       return;
     }
-    renderCurrentFrame();
+    if (video.currentTime !== lastPlayedVideoTime) {
+      lastPlayedVideoTime = video.currentTime;
+      renderCurrentFrame();
+    }
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
@@ -688,6 +723,7 @@ function loadFile(selected) {
 
   stopPlaybackLoop();
   clearNeuralPreview();
+  forceNextTextureUpload = true;
   detectedVideoFps = null;
   if (stopFpsDetector) {
     stopFpsDetector();
@@ -810,6 +846,7 @@ video.addEventListener('ended', () => {
 });
 
 video.addEventListener('seeked', () => {
+  forceNextTextureUpload = true;
   clearNeuralPreview();
   requestRender();
   if (!previewSource || isCanvasFrameMostlyBlack(previewSource)) {

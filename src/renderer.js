@@ -893,6 +893,10 @@ function createWebGL2Engine(canvas) {
     );
 
     const uniforms = {};
+    let lastTexSource = null;
+    let lastTexTime = -1;
+    let lastTexWidth = 0;
+    let lastTexHeight = 0;
     const uniformNames = [
       'u_tex',
       'u_origTex',
@@ -978,7 +982,21 @@ function createWebGL2Engine(canvas) {
 
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        const srcTime = typeof source.currentTime === 'number' ? source.currentTime : -1;
+        const canReuseTex =
+          options.reuseSourceTexture === true &&
+          !options.forceUpload &&
+          source === lastTexSource &&
+          srcW === lastTexWidth &&
+          srcH === lastTexHeight &&
+          srcTime === lastTexTime;
+        if (!canReuseTex) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          lastTexSource = source;
+          lastTexWidth = srcW;
+          lastTexHeight = srcH;
+          lastTexTime = srcTime;
+        }
 
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_3D, lutTexture);
