@@ -154,6 +154,7 @@ let subjectTrackAbort = null;
 const undoStack = [];
 const redoStack = [];
 let masterPlaying = false;
+let suppressMainVideoEvents = false;
 let lastMasterPlayTickMs = 0;
 let activePlaybackClipId = null;
 const videoPool = new Map();
@@ -457,7 +458,12 @@ function getVideoElementForClip(clip) {
 }
 
 function pauseAllPoolVideos(exceptEl = null) {
-  if (video !== exceptEl && !video.paused) video.pause();
+  suppressMainVideoEvents = true;
+  try {
+    if (video !== exceptEl && !video.paused) video.pause();
+  } finally {
+    suppressMainVideoEvents = false;
+  }
   for (const el of videoPool.values()) {
     if (el !== exceptEl && !el.paused) el.pause();
   }
@@ -1089,6 +1095,9 @@ async function addMediaFiles(fileList) {
     try {
       const asset = await probeMediaAsset(f);
       mediaAssets.push(asset);
+      if (asset.kind === 'video') {
+        getVideoElementForClip({ url: asset.url });
+      }
       if (timelineClips.length > 0 || asset.kind === 'audio') {
         addAssetToTimeline(asset);
       }
@@ -1221,6 +1230,7 @@ function renderMultiTrackTimeline() {
       `;
 
       el.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
         ev.stopPropagation();
         selectTimelineClip(clip.id, { skipRender: true });
         if (track.locked) {
@@ -1946,12 +1956,14 @@ $('fullscreenBtn').addEventListener('click', () => {
 });
 
 video.addEventListener('play', () => {
+  if (suppressMainVideoEvents || masterPlaying) return;
   clearNeuralPreview();
-  $('playBtn').textContent = 'Ⅱ';
+  $('playBtn').textContent = '❚❚';
   startPlaybackLoop();
 });
 
 video.addEventListener('pause', () => {
+  if (suppressMainVideoEvents || masterPlaying) return;
   $('playBtn').textContent = '▶';
   stopPlaybackLoop();
   syncAudioTracksAtTime(timelinePlayheadSec, false);
@@ -1959,6 +1971,7 @@ video.addEventListener('pause', () => {
 });
 
 video.addEventListener('ended', () => {
+  if (suppressMainVideoEvents || masterPlaying) return;
   $('playBtn').textContent = '▶';
   stopPlaybackLoop();
   syncAudioTracksAtTime(timelinePlayheadSec, false);
