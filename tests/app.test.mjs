@@ -62,10 +62,12 @@ import { snapVideoFps } from '../src/startup-check.js';
 import {
   addTimelineTrack,
   createDefaultTracks,
+  createLinkedVideoAudioPair,
   createTimelineClip,
   moveClipToTrack,
   resolveActiveAudioClips,
   resolveMultiTrackPosition,
+  syncLinkedAudioClip,
   toggleTrackFlag,
 } from '../src/timeline.js';
 
@@ -513,4 +515,25 @@ test('.pangea project file serializes and parses full project state cleanly', ()
   assert.equal(parsed.clips.length, 1);
   assert.equal(parsed.mediaAssets[0].name, 'clip1.mp4');
   assert.throws(() => parsePangeaProject('not json'), /válido/);
+});
+
+test('linked video+audio pairs match V1->A1 and V2->A2 automatically', () => {
+  let tracks = createDefaultTracks();
+  const p1 = createLinkedVideoAudioPair({ name: 'ClipA', duration: 10, trackId: 'V1' }, tracks);
+  tracks = p1.tracks;
+  assert.equal(p1.videoClip.trackId, 'V1');
+  assert.equal(p1.audioClip.trackId, 'A1');
+  assert.equal(p1.videoClip.linkedClipId, p1.audioClip.id);
+
+  // Moving video clip to V2 auto-creates A2 and moves its linked audio clip to A2
+  const addedV2 = addTimelineTrack(tracks, 'video');
+  tracks = addedV2.tracks;
+  let clips = [p1.videoClip, p1.audioClip];
+  clips = moveClipToTrack(clips, tracks, p1.videoClip.id, 'V2', 3);
+  const synced = syncLinkedAudioClip(clips, tracks, p1.videoClip.id);
+  tracks = synced.tracks;
+  clips = synced.clips;
+  assert.equal(tracks.some((t) => t.id === 'A2'), true);
+  assert.equal(clips.find((c) => c.id === p1.audioClip.id).trackId, 'A2');
+  assert.equal(clips.find((c) => c.id === p1.audioClip.id).startSec, 3);
 });

@@ -33,6 +33,8 @@ export function createTimelineClip({
   volume = 100,
   muted = false,
   subjectTrack = null,
+  linkedClipId = null,
+  isLinkedAudio = false,
 }) {
   const safeDur = Math.max(0.1, Number(duration) || 0.1);
   const safeIn = Math.max(0, Math.min(safeDur - 0.1, Number(inSec) || 0));
@@ -57,6 +59,8 @@ export function createTimelineClip({
     volume: Number.isFinite(Number(volume)) ? Math.max(0, Math.min(200, Number(volume))) : 100,
     muted: Boolean(muted),
     subjectTrack: subjectTrack || null,
+    linkedClipId: linkedClipId || null,
+    isLinkedAudio: Boolean(isLinkedAudio),
   };
 }
 
@@ -263,6 +267,7 @@ export function splitClipAtTimelineTime(clips, timelineSec, minSegmentSec = 0.15
     volume: clip.volume,
     muted: clip.muted,
     subjectTrack: clip.subjectTrack,
+    isLinkedAudio: clip.isLinkedAudio,
   });
 
   const next = [...clips];
@@ -365,6 +370,7 @@ export function duplicateTimelineClip(clips, clipId) {
     volume: orig.volume,
     muted: orig.muted,
     subjectTrack: orig.subjectTrack,
+    isLinkedAudio: orig.isLinkedAudio,
   });
   const next = [...clips];
   next.splice(idx + 1, 0, copy);
@@ -498,4 +504,71 @@ export function resolveActiveAudioClips(tracks, clips, timelineSec = 0) {
     }
   }
   return active;
+}
+
+export function getMatchingAudioTrackId(videoTrackId = 'V1') {
+  const m = String(videoTrackId || 'V1').match(/^V(\d+)$/i);
+  return m ? `A${m[1]}` : 'A1';
+}
+
+export function ensureAudioTrackForVideoTrack(tracks, videoTrackId = 'V1') {
+  const audioId = getMatchingAudioTrackId(videoTrackId);
+  const exists = (tracks || []).some((t) => t.id === audioId);
+  if (exists) return { tracks: tracks || [], audioTrackId: audioId };
+  const num = audioId.slice(1) || '1';
+  const newTrack = createTimelineTrack({
+    id: audioId,
+    kind: 'audio',
+    name: `Audio ${num}`,
+  });
+  return { tracks: [...(tracks || []), newTrack], audioTrackId: audioId };
+}
+
+export function createLinkedVideoAudioPair(videoClipOptions, tracks = []) {
+  const vTrackId = videoClipOptions.trackId || 'V1';
+  const ensured = ensureAudioTrackForVideoTrack(tracks, vTrackId);
+  const videoClip = createTimelineClip({
+    ...videoClipOptions,
+    trackId: vTrackId,
+    mediaKind: 'video',
+    isLinkedAudio: false,
+  });
+  const audioClip = createTimelineClip({
+    file: videoClip.file,
+    url: videoClip.url,
+    name: `🔊 ${videoClip.name}`,
+    duration: videoClip.duration,
+    inSec: videoClip.inSec,
+    outSec: videoClip.outSec,
+    startSec: videoClip.startSec,
+    color: videoClip.color,
+    trackId: ensured.audioTrackId,
+    mediaId: videoClip.mediaId,
+    mediaKind: 'audio',
+    volume: videoClip.volume,
+    muted: videoClip.muted,
+    linkedClipId: videoClip.id,
+    isLinkedAudio: true,
+  });
+  videoClip.linkedClipId = audioClip.id;
+  return { tracks: ensured.tracks, videoClip, audioClip };
+}
+
+export function syncLinkedAudioClip(clips, tracks, videoClipId) {
+  const vClip = (clips || []).find((c) => c.id === videoClipId);
+  if (!vClip || !vClip.linkedClipId) return { clips, tracks };
+  const ensured = ensureAudioTrackForVideoTrack(tracks, vClip.trackId || 'V1');
+  const nextClips = clips.map((c) =>
+    c.id === vClip.linkedClipId
+      ? {
+          ...c,
+          trackId: ensured.audioTrackId,
+          startSec: vClip.startSec,
+          inSec: vClip.inSec,
+          outSec: vClip.outSec,
+          duration: vClip.duration,
+        }
+      : c
+  );
+  return { clips: nextClips, tracks: ensured.tracks };
 }

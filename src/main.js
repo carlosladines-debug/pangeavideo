@@ -71,10 +71,13 @@ import { RELEASE_CHANGELOG, markChangelogSeen, shouldShowChangelog } from './cha
 import {
   addTimelineTrack,
   createDefaultTracks,
+  createLinkedVideoAudioPair,
   createTimelineClip,
   deleteTimelineClip,
   duplicateTimelineClip,
+  ensureAudioTrackForVideoTrack,
   getClipSpan,
+  getMatchingAudioTrackId,
   getTimelineDuration,
   getTrackClips,
   isTrackLocked,
@@ -84,6 +87,7 @@ import {
   resolveActiveAudioClips,
   resolveMultiTrackPosition,
   splitClipAtTimelineTime,
+  syncLinkedAudioClip,
   toggleTrackFlag,
   trimTimelineClip,
 } from './timeline.js';
@@ -556,10 +560,23 @@ function startPlaybackLoop() {
     if (vPos && !vPos.isGap && vPos.clip) {
       const srcEl = getVideoElementForClip(vPos.clip);
       pauseAllPoolVideos(srcEl);
-      const clipVol = (vPos.clip.volume ?? 100) / 100;
+      const linkedAudio = vPos.clip.linkedClipId
+        ? timelineClips.find((c) => c.id === vPos.clip.linkedClipId)
+        : null;
+      const matchingAudioTrack = timelineTracks.find(
+        (t) => t.id === (linkedAudio?.trackId || getMatchingAudioTrackId(vPos.track?.id || 'V1'))
+      );
+      const clipVol = ((linkedAudio ? linkedAudio.volume : vPos.clip.volume) ?? 100) / 100;
       const masterVol = (Number($('volumeSlider')?.value ?? 100) || 0) / 100;
       srcEl.volume = Math.min(1, Math.max(0, clipVol * masterVol));
-      srcEl.muted = Boolean(vPos.track?.muted || vPos.clip.muted || video.muted || masterVol === 0);
+      srcEl.muted = Boolean(
+        vPos.track?.muted ||
+          matchingAudioTrack?.muted ||
+          vPos.clip.muted ||
+          linkedAudio?.muted ||
+          video.muted ||
+          masterVol === 0
+      );
 
       if (Math.abs((srcEl.currentTime || 0) - vPos.sourceTime) > 0.22) {
         try {
@@ -947,7 +964,7 @@ function syncAudioTracksAtTime(timelineSec, isPlaying) {
 
   const masterVol = (Number($('volumeSlider')?.value ?? 100) || 0) / 100;
   for (const { track, clip, sourceTime } of activeAudio) {
-    if (clip.mediaKind !== 'audio' || !clip.url) continue;
+    if (clip.mediaKind !== 'audio' || clip.isLinkedAudio || !clip.url) continue;
     let el = audioPlayers.get(clip.id);
     if (!el || el.src !== clip.url) {
       el = document.createElement('audio');
@@ -1078,20 +1095,39 @@ function addAssetToTimeline(asset) {
   }
   const trackClips = getTrackClips(timelineClips, track.id);
   const startSec = trackClips.length > 0 ? getTimelineDuration(trackClips) : timelinePlayheadSec;
-  const clip = createTimelineClip({
-    file: asset.file,
-    url: asset.url,
-    name: asset.name,
-    duration: asset.duration,
-    startSec,
-    trackId: track.id,
-    mediaId: asset.id,
-    mediaKind: asset.kind,
-  });
-  timelineClips = [...timelineClips, clip];
-  selectedClipId = clip.id;
-  $('timelineDock')?.classList.remove('hidden');
-  renderMultiTrackTimeline();
+  if (asset.kind === 'audio') {
+    const clip = createTimelineClip({
+      file: asset.file,
+      url: asset.url,
+      name: asset.name,
+      duration: asset.duration,
+      startSec,
+      trackId: track.id,
+      mediaId: asset.id,
+      mediaKind: 'audio',
+    });
+    timelineClips = [...timelineClips, clip];
+    selectTimelineClip(clip.id);
+  } else {
+    const pair = createLinkedVideoAudioPair(
+      {
+        file: asset.file,
+        url: asset.url,
+        name: asset.name,
+        duration: asset.duration,
+        startSec,
+        trackId: track.id,
+        mediaId: asset.id,
+        settings: { ...DEFAULT_SETTINGS },
+      },
+      timelineTracks
+    );
+    timelineTracks = pair.tracks;
+    timelineClips = [...timelineClips, pair.videoClip, pair.audioClip];
+    selectTimelineClip(pair.videoClip.id);
+  }
+  $('bottomStudioDock')?.classList.remove('hidden');
+  $('workspaceSplitter')?.classList.remove('hidden');
   toast(`${asset.name} añadido a ${track.name}`);
 }
 
@@ -1172,20 +1208,38 @@ function renderMultiTrackTimeline() {
       pushTimelineHistory();
       const added = addTimelineTrack(timelineTracks, kind);
       timelineTracks = added.tracks;
-      const newClip = createTimelineClip({
-        file: asset.file,
-        url: asset.url,
-        name: asset.name,
-        duration: asset.duration,
-        startSec: dropSec,
-        trackId: added.track.id,
-        mediaId: asset.id,
-        mediaKind: asset.kind,
-        settings: { ...DEFAULT_SETTINGS },
-      });
-      timelineClips = [...timelineClips, newClip];
-      selectTimelineClip(newClip.id);
-      if (asset.kind === 'video') getVideoElementForClip(newClip);
+      if (kind === 'audio') {
+        const newClip = createTimelineClip({
+          file: asset.file,
+          url: asset.url,
+          name: asset.name,
+          duration: asset.duration,
+          startSec: dropSec,
+          trackId: added.track.id,
+          mediaId: asset.id,
+          mediaKind: 'audio',
+        });
+        timelineClips = [...timelineClips, newClip];
+        selectTimelineClip(newClip.id);
+      } else {
+        const pair = createLinkedVideoAudioPair(
+          {
+            file: asset.file,
+            url: asset.url,
+            name: asset.name,
+            duration: asset.duration,
+            startSec: dropSec,
+            trackId: added.track.id,
+            mediaId: asset.id,
+            settings: { ...DEFAULT_SETTINGS },
+          },
+          timelineTracks
+        );
+        timelineTracks = pair.tracks;
+        timelineClips = [...timelineClips, pair.videoClip, pair.audioClip];
+        selectTimelineClip(pair.videoClip.id);
+        getVideoElementForClip(pair.videoClip);
+      }
       toast(`Canal ${added.track.name} creado con ${asset.name}`);
     });
     return zone;
@@ -1258,23 +1312,47 @@ function renderMultiTrackTimeline() {
       const laneRect = lane.getBoundingClientRect();
       const dropSec = Math.max(0, (ev.clientX - laneRect.left) / timelinePxPerSec);
       pushTimelineHistory();
-      const newClip = createTimelineClip({
-        file: asset.file,
-        url: asset.url,
-        name: asset.name,
-        duration: asset.duration,
-        startSec: dropSec,
-        trackId: track.id,
-        mediaId: asset.id,
-        mediaKind: asset.kind,
-        settings: { ...DEFAULT_SETTINGS },
-      });
-      const tClips = getTrackClips(timelineClips, track.id);
-      const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
-      const placed = moveTimelineClipToTime([...tClips, newClip], newClip.id, dropSec);
-      timelineClips = [...others, ...placed];
-      selectTimelineClip(newClip.id);
-      if (asset.kind === 'video') getVideoElementForClip(newClip);
+      if (asset.kind === 'audio') {
+        const newClip = createTimelineClip({
+          file: asset.file,
+          url: asset.url,
+          name: asset.name,
+          duration: asset.duration,
+          startSec: dropSec,
+          trackId: track.id,
+          mediaId: asset.id,
+          mediaKind: 'audio',
+        });
+        const tClips = getTrackClips(timelineClips, track.id);
+        const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
+        const placed = moveTimelineClipToTime([...tClips, newClip], newClip.id, dropSec);
+        timelineClips = [...others, ...placed];
+        selectTimelineClip(newClip.id);
+      } else {
+        const pair = createLinkedVideoAudioPair(
+          {
+            file: asset.file,
+            url: asset.url,
+            name: asset.name,
+            duration: asset.duration,
+            startSec: dropSec,
+            trackId: track.id,
+            mediaId: asset.id,
+            settings: { ...DEFAULT_SETTINGS },
+          },
+          timelineTracks
+        );
+        timelineTracks = pair.tracks;
+        const tClips = getTrackClips(timelineClips, track.id);
+        const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
+        const placed = moveTimelineClipToTime([...tClips, pair.videoClip], pair.videoClip.id, dropSec);
+        timelineClips = [...others, ...placed, pair.audioClip];
+        const synced = syncLinkedAudioClip(timelineClips, timelineTracks, pair.videoClip.id);
+        timelineClips = synced.clips;
+        timelineTracks = synced.tracks;
+        selectTimelineClip(pair.videoClip.id);
+        getVideoElementForClip(pair.videoClip);
+      }
       toast(`${asset.name} añadido a ${track.name}`);
     });
 
@@ -1375,6 +1453,11 @@ function renderMultiTrackTimeline() {
             }
             timelineClips = [...others, ...updatedTrackClips];
           }
+          if (clip.mediaKind === 'video' && clip.linkedClipId) {
+            const synced = syncLinkedAudioClip(timelineClips, timelineTracks, clip.id);
+            timelineClips = synced.clips;
+            timelineTracks = synced.tracks;
+          }
           scheduleTimelineRender();
         };
 
@@ -1394,6 +1477,11 @@ function renderMultiTrackTimeline() {
               added.track.id,
               lastDragStartSec
             );
+            if (clip.mediaKind === 'video' && clip.linkedClipId) {
+              const synced = syncLinkedAudioClip(timelineClips, timelineTracks, clip.id);
+              timelineClips = synced.clips;
+              timelineTracks = synced.tracks;
+            }
             toast(`Canal ${added.track.name} creado`);
           }
           window.removeEventListener('pointermove', onMove);
@@ -1498,8 +1586,29 @@ $('splitClipBtn')?.addEventListener('click', () => {
     return;
   }
   pushTimelineHistory();
+  const vClip = tClips.find((c) => c.id === res.leftId || c.linkedClipId);
   const others = timelineClips.filter((c) => (c.trackId || 'V1') !== targetTrack.id);
   timelineClips = [...others, ...res.clips];
+  // Also split linked audio clip if present
+  const leftVideo = timelineClips.find((c) => c.id === res.leftId);
+  const rightVideo = timelineClips.find((c) => c.id === res.rightId);
+  if (leftVideo?.linkedClipId) {
+    const aClip = timelineClips.find((c) => c.id === leftVideo.linkedClipId);
+    if (aClip) {
+      const aRes = splitClipAtTimelineTime(getTrackClips(timelineClips, aClip.trackId), timelinePlayheadSec);
+      if (aRes) {
+        const aOthers = timelineClips.filter((c) => (c.trackId || 'A1') !== aClip.trackId);
+        timelineClips = [...aOthers, ...aRes.clips];
+        if (rightVideo) {
+          const rightAudio = timelineClips.find((c) => c.id === aRes.rightId);
+          if (rightAudio) {
+            rightVideo.linkedClipId = rightAudio.id;
+            rightAudio.linkedClipId = rightVideo.id;
+          }
+        }
+      }
+    }
+  }
   selectTimelineClip(res.rightId);
   toast('Clip dividido');
 });
@@ -1562,7 +1671,9 @@ $('deleteClipBtn')?.addEventListener('click', () => {
     return;
   }
   pushTimelineHistory();
-  const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
+  const others = timelineClips.filter(
+    (c) => (c.trackId || 'V1') !== trackId && c.id !== clip.linkedClipId
+  );
   timelineClips = [...others, ...(res.deleted ? res.clips : [])];
   selectTimelineClip(timelineClips[0]?.id || null);
 });
@@ -1572,19 +1683,22 @@ $('resetTimelineBtn')?.addEventListener('click', () => {
   pushTimelineHistory();
   timelineTracks = createDefaultTracks();
   const baseAsset = mediaAssets.find((m) => m.kind === 'video' && m.status === 'ready');
-  const clip = createTimelineClip({
-    file: baseAsset?.file || currentFile,
-    url: baseAsset?.url || currentVideoUrl,
-    name: baseAsset?.name || currentFile.name,
-    duration: video.duration,
-    trackId: 'V1',
-    mediaId: baseAsset?.id || null,
-    mediaKind: 'video',
-    settings: readUiState(),
-  });
-  timelineClips = [clip];
+  const pair = createLinkedVideoAudioPair(
+    {
+      file: baseAsset?.file || currentFile,
+      url: baseAsset?.url || currentVideoUrl,
+      name: baseAsset?.name || currentFile.name,
+      duration: video.duration,
+      trackId: 'V1',
+      mediaId: baseAsset?.id || null,
+      settings: readUiState(),
+    },
+    timelineTracks
+  );
+  timelineTracks = pair.tracks;
+  timelineClips = [pair.videoClip, pair.audioClip];
   timelinePlayheadSec = 0;
-  selectTimelineClip(clip.id);
+  selectTimelineClip(pair.videoClip.id);
   toast('Línea de tiempo restablecida');
 });
 
@@ -1973,18 +2087,21 @@ function loadFile(selected) {
           mediaAssets.unshift(asset);
         }
         if (timelineClips.length === 0) {
-          const vClip = createTimelineClip({
-            file: selected,
-            url: loadedUrl,
-            name: selected.name,
-            duration: video.duration || asset.duration,
-            trackId: 'V1',
-            mediaId: asset.id,
-            mediaKind: 'video',
-            settings: readUiState(),
-          });
-          timelineClips = [vClip];
-          selectTimelineClip(vClip.id, { skipRender: true });
+          const pair = createLinkedVideoAudioPair(
+            {
+              file: selected,
+              url: loadedUrl,
+              name: selected.name,
+              duration: video.duration || asset.duration,
+              trackId: 'V1',
+              mediaId: asset.id,
+              settings: readUiState(),
+            },
+            timelineTracks
+          );
+          timelineTracks = pair.tracks;
+          timelineClips = [pair.videoClip, pair.audioClip];
+          selectTimelineClip(pair.videoClip.id, { skipRender: true });
         }
         renderMediaLibrary();
         renderMultiTrackTimeline();
