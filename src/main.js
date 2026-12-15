@@ -65,6 +65,7 @@ import {
   authorizeAndInstallFfmpeg,
   checkAppStartupDependencies,
   detectVideoFps,
+  restartApplication,
 } from './startup-check.js';
 import { RELEASE_CHANGELOG, markChangelogSeen, shouldShowChangelog } from './changelog.js';
 import {
@@ -3216,12 +3217,15 @@ $('authorizeInstallDepsBtn')?.addEventListener('click', async () => {
     statusEl.classList.remove('hidden');
   }
   try {
-    const report = await authorizeAndInstallFfmpeg();
+    const installRes = await authorizeAndInstallFfmpeg();
+    const report = await checkAppStartupDependencies();
     renderStartupDepsReport(report);
-    if (report.allReady) {
-      if (statusEl) statusEl.textContent = '✓ Todos los componentes están listos.';
-      toast('FFmpeg instalado correctamente');
-      setTimeout(() => $('startupDepsModal').classList.add('hidden'), 1100);
+    if (report.allReady || installRes?.ffmpegAvailable || installRes?.installed) {
+      if (statusEl) statusEl.textContent = '✓ Componentes instalados. Reiniciando Pangea Video Studio…';
+      toast('Instalación completa · reiniciando aplicación…');
+      setTimeout(() => {
+        restartApplication();
+      }, 1200);
     } else if (statusEl) {
       statusEl.textContent = 'No se pudo completar la instalación automática. Puedes instalar FFmpeg manualmente en Recursos y diagnóstico.';
     }

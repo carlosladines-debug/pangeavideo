@@ -161,3 +161,17 @@ export async function checkAppStartupDependencies() {
 export async function authorizeAndInstallFfmpeg() {
   return invoke('install_ffmpeg_dependency');
 }
+
+export async function restartApplication() {
+  if (isTauriRuntime()) {
+    try {
+      await invoke('restart_app');
+      return;
+    } catch {
+      // Fallback to web reload if Tauri restart command fails
+    }
+  }
+  if (typeof window !== 'undefined' && window.location) {
+    window.location.reload();
+  }
+}
