@@ -1042,6 +1042,16 @@ function renderMediaLibrary() {
       if (asset.status === 'missing') return;
       ev.dataTransfer?.setData('text/pangea-media-id', asset.id);
       if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy';
+      const kind = asset.kind === 'audio' ? 'audio' : 'video';
+      document.querySelectorAll(`.timeline-new-track-drop[data-new-track-kind="${kind}"]`).forEach((z) => {
+        z.classList.remove('hidden');
+      });
+    });
+    card.addEventListener('dragend', () => {
+      document.querySelectorAll('.timeline-new-track-drop').forEach((z) => {
+        z.classList.add('hidden');
+        z.classList.remove('drop-target');
+      });
     });
     card.querySelector('[data-add-asset]')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -1132,6 +1142,59 @@ function renderMultiTrackTimeline() {
   }
 
   tracksWrap.innerHTML = '';
+
+  const createNewTrackDropZone = (kind, labelText) => {
+    const zone = document.createElement('div');
+    zone.className = 'timeline-new-track-drop hidden';
+    zone.dataset.newTrackKind = kind;
+    zone.textContent = labelText;
+
+    zone.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      zone.classList.add('drop-target');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drop-target'));
+    zone.addEventListener('drop', (ev) => {
+      zone.classList.remove('drop-target');
+      zone.classList.add('hidden');
+      const mediaId = ev.dataTransfer?.getData('text/pangea-media-id');
+      if (!mediaId) return;
+      ev.preventDefault();
+      const asset = mediaAssets.find((m) => m.id === mediaId);
+      if (!asset) return;
+      const assetKind = asset.kind === 'audio' ? 'audio' : 'video';
+      if (assetKind !== kind) {
+        toast(`Este archivo (${assetKind}) debe soltarse en un canal de ${assetKind}`);
+        return;
+      }
+      const rect = zone.getBoundingClientRect();
+      const dropSec = Math.max(0, (ev.clientX - rect.left - 142) / timelinePxPerSec);
+      pushTimelineHistory();
+      const added = addTimelineTrack(timelineTracks, kind);
+      timelineTracks = added.tracks;
+      const newClip = createTimelineClip({
+        file: asset.file,
+        url: asset.url,
+        name: asset.name,
+        duration: asset.duration,
+        startSec: dropSec,
+        trackId: added.track.id,
+        mediaId: asset.id,
+        mediaKind: asset.kind,
+        settings: { ...DEFAULT_SETTINGS },
+      });
+      timelineClips = [...timelineClips, newClip];
+      selectTimelineClip(newClip.id);
+      if (asset.kind === 'video') getVideoElementForClip(newClip);
+      toast(`Canal ${added.track.name} creado con ${asset.name}`);
+    });
+    return zone;
+  };
+
+  const topNewVideoDrop = createNewTrackDropZone('video', '+ Soltar aquí para crear nuevo canal de Video encima');
+  const bottomNewAudioDrop = createNewTrackDropZone('audio', '+ Soltar aquí para crear nuevo canal de Audio');
+  tracksWrap.appendChild(topNewVideoDrop);
+
   timelineTracks.forEach((track) => {
     const row = document.createElement('div');
     row.className = `timeline-track-row${track.locked ? ' is-locked' : ''}${track.hidden ? ' is-hidden' : ''}${track.muted ? ' is-muted' : ''}`;
@@ -1246,24 +1309,49 @@ function renderMultiTrackTimeline() {
         const origIn = clip.inSec;
         const origOut = clip.outSec;
         let currentTargetTrackId = track.id;
+        let createNewTrackOnDrop = false;
+        let lastDragStartSec = origStart;
+        const newTrackZone = document.querySelector(`.timeline-new-track-drop[data-new-track-kind="${track.kind}"]`);
 
         const onMove = (moveEv) => {
           const dt = (moveEv.clientX - startX) / timelinePxPerSec;
+          lastDragStartSec = Math.max(0, origStart + dt);
+
           if (!isLeft && !isRight) {
+            if (newTrackZone) newTrackZone.classList.remove('hidden');
+
+            // Check if pointer is over the "+ Crear nuevo canal" drop zone
+            createNewTrackOnDrop = false;
+            if (newTrackZone) {
+              const zRect = newTrackZone.getBoundingClientRect();
+              if (moveEv.clientY >= zRect.top && moveEv.clientY <= zRect.bottom) {
+                createNewTrackOnDrop = true;
+                newTrackZone.classList.add('drop-target');
+              } else {
+                newTrackZone.classList.remove('drop-target');
+              }
+            }
+
             // Detect cross-channel drag by pointer Y
             const rows = Array.from(document.querySelectorAll('.timeline-track-row'));
             rows.forEach((r) => r.classList.remove('drop-target'));
-            const hitRow = rows.find((r) => {
-              const rect = r.getBoundingClientRect();
-              return moveEv.clientY >= rect.top && moveEv.clientY <= rect.bottom;
-            });
-            if (hitRow && hitRow.dataset.trackId && hitRow.dataset.trackKind === track.kind) {
-              const targetTrack = timelineTracks.find((t) => t.id === hitRow.dataset.trackId);
-              if (targetTrack && !targetTrack.locked) {
-                currentTargetTrackId = hitRow.dataset.trackId;
-                if (currentTargetTrackId !== track.id) hitRow.classList.add('drop-target');
+            if (!createNewTrackOnDrop) {
+              const hitRow = rows.find((r) => {
+                const rect = r.getBoundingClientRect();
+                return moveEv.clientY >= rect.top && moveEv.clientY <= rect.bottom;
+              });
+              if (hitRow && hitRow.dataset.trackId && hitRow.dataset.trackKind === track.kind) {
+                const targetTrack = timelineTracks.find((t) => t.id === hitRow.dataset.trackId);
+                if (targetTrack && !targetTrack.locked) {
+                  currentTargetTrackId = hitRow.dataset.trackId;
+                  if (currentTargetTrackId !== track.id) hitRow.classList.add('drop-target');
+                }
               }
             }
+          }
+
+          if (createNewTrackOnDrop) {
+            return;
           }
 
           if (currentTargetTrackId !== track.id && !isLeft && !isRight) {
@@ -1272,7 +1360,7 @@ function renderMultiTrackTimeline() {
               timelineTracks,
               clip.id,
               currentTargetTrackId,
-              Math.max(0, origStart + dt)
+              lastDragStartSec
             );
           } else {
             const tClips = getTrackClips(timelineClips, track.id);
@@ -1283,7 +1371,7 @@ function renderMultiTrackTimeline() {
             } else if (isRight) {
               updatedTrackClips = trimTimelineClip(tClips, clip.id, { outSec: origOut + dt });
             } else {
-              updatedTrackClips = moveTimelineClipToTime(tClips, clip.id, Math.max(0, origStart + dt));
+              updatedTrackClips = moveTimelineClipToTime(tClips, clip.id, lastDragStartSec);
             }
             timelineClips = [...others, ...updatedTrackClips];
           }
@@ -1292,6 +1380,22 @@ function renderMultiTrackTimeline() {
 
         const onUp = () => {
           document.querySelectorAll('.timeline-track-row').forEach((r) => r.classList.remove('drop-target'));
+          document.querySelectorAll('.timeline-new-track-drop').forEach((z) => {
+            z.classList.add('hidden');
+            z.classList.remove('drop-target');
+          });
+          if (createNewTrackOnDrop && !isLeft && !isRight) {
+            const added = addTimelineTrack(timelineTracks, track.kind);
+            timelineTracks = added.tracks;
+            timelineClips = moveClipToTrack(
+              timelineClips,
+              timelineTracks,
+              clip.id,
+              added.track.id,
+              lastDragStartSec
+            );
+            toast(`Canal ${added.track.name} creado`);
+          }
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           renderMultiTrackTimeline();
@@ -1309,6 +1413,7 @@ function renderMultiTrackTimeline() {
     tracksWrap.appendChild(row);
   });
 
+  tracksWrap.appendChild(bottomNewAudioDrop);
   updateTimelinePlayheadUi();
 }
 

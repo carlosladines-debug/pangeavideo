@@ -2857,6 +2857,24 @@ kbd {
   background: color-mix(in srgb, var(--brand) 10%, var(--bg));
 }
 
+.timeline-new-track-drop {
+  margin: 4px 6px;
+  padding: 6px 10px;
+  border: 1.5px dashed var(--line);
+  border-radius: 5px;
+  font: 700 10.5px var(--font-sans);
+  color: var(--muted);
+  text-align: center;
+  background: color-mix(in srgb, var(--panel2) 60%, transparent);
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.timeline-new-track-drop.drop-target {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
 .timeline-canvas-wrap {
   position: relative;
   min-width: 100%;
