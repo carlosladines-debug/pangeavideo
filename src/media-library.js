@@ -1,0 +1,153 @@
+/**
+ * Project Media Library (archivos adjuntos de video y audio) para la línea de tiempo multiclip.
+ */
+
+let mediaSeq = 1;
+
+export function isVideoFile(file) {
+  if (!file) return false;
+  if (file.type && file.type.startsWith('video/')) return true;
+  return /\.(mp4|mov|webm|mkv|m4v|avi)$/i.test(file.name || '');
+}
+
+export function isAudioFile(file) {
+  if (!file) return false;
+  if (file.type && file.type.startsWith('audio/')) return true;
+  return /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(file.name || '');
+}
+
+export function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export async function probeMediaAsset(file, existingId = null) {
+  const kind = isAudioFile(file) ? 'audio' : isVideoFile(file) ? 'video' : null;
+  if (!kind) {
+    throw new Error(`Formato no compatible: ${file?.name || 'archivo'}`);
+  }
+
+  const id = existingId || `media_${Date.now().toString(36)}_${mediaSeq++}`;
+  const url = URL.createObjectURL(file);
+
+  if (kind === 'audio') {
+    const duration = await new Promise((resolve) => {
+      const audio = document.createElement('audio');
+      audio.preload = 'metadata';
+      audio.src = url;
+      const done = (d) => {
+        audio.removeAttribute('src');
+        resolve(Number.isFinite(d) && d > 0 ? d : 5);
+      };
+      audio.addEventListener('loadedmetadata', () => done(audio.duration), { once: true });
+      audio.addEventListener('error', () => done(5), { once: true });
+    });
+    return {
+      id,
+      kind: 'audio',
+      name: file.name,
+      size: file.size || 0,
+      type: file.type || 'audio/*',
+      duration,
+      width: 0,
+      height: 0,
+      thumbnailDataUrl: null,
+      file,
+      url,
+      status: 'ready',
+    };
+  }
+
+  const meta = await new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'metadata';
+    v.src = url;
+    let settled = false;
+    const finish = (info) => {
+      if (settled) return;
+      settled = true;
+      v.removeAttribute('src');
+      resolve(info);
+    };
+    v.addEventListener(
+      'loadeddata',
+      () => {
+        let thumb = null;
+        try {
+          const w = 160;
+          const h = Math.max(2, Math.round((w * (v.videoHeight || 9)) / Math.max(1, v.videoWidth || 16)));
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          c.getContext('2d').drawImage(v, 0, 0, w, h);
+          thumb = c.toDataURL('image/jpeg', 0.72);
+        } catch {
+          thumb = null;
+        }
+        finish({
+          duration: Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 5,
+          width: v.videoWidth || 0,
+          height: v.videoHeight || 0,
+          thumbnailDataUrl: thumb,
+        });
+      },
+      { once: true }
+    );
+    v.addEventListener(
+      'error',
+      () => finish({ duration: 5, width: 0, height: 0, thumbnailDataUrl: null }),
+      { once: true }
+    );
+  });
+
+  return {
+    id,
+    kind: 'video',
+    name: file.name,
+    size: file.size || 0,
+    type: file.type || 'video/*',
+    duration: meta.duration,
+    width: meta.width,
+    height: meta.height,
+    thumbnailDataUrl: meta.thumbnailDataUrl,
+    file,
+    url,
+    status: 'ready',
+  };
+}
+
+export function serializeMediaAssets(assets) {
+  return (assets || []).map((a) => ({
+    id: a.id,
+    kind: a.kind,
+    name: a.name,
+    size: a.size || 0,
+    type: a.type || '',
+    duration: a.duration || 0,
+    width: a.width || 0,
+    height: a.height || 0,
+    thumbnailDataUrl: a.thumbnailDataUrl || null,
+  }));
+}
+
+export function createMissingMediaAsset(meta) {
+  return {
+    id: meta.id,
+    kind: meta.kind === 'audio' ? 'audio' : 'video',
+    name: meta.name || 'Archivo adjunto',
+    size: meta.size || 0,
+    type: meta.type || '',
+    duration: meta.duration || 5,
+    width: meta.width || 0,
+    height: meta.height || 0,
+    thumbnailDataUrl: meta.thumbnailDataUrl || null,
+    file: null,
+    url: '',
+    status: 'missing',
+  };
+}

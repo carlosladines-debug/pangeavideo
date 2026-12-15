@@ -50,7 +50,7 @@
             ? <span>Ayuda y atajos</span>
           </button>
           <div id="sidebarVersion" class="sidebar-version" title="Versión instalada de Pangea Video Studio">
-            Pangea Studio · v0.2.3
+            Pangea Studio · v1.0.0
           </div>
         </div>
       </aside>
@@ -69,7 +69,7 @@
             />
             <h1 class="topbar-title-row">
               Editor de video
-              <button id="appVersionBadge" class="version-badge" type="button" title="Ver novedades de esta versión">v0.2.3</button>
+              <button id="appVersionBadge" class="version-badge" type="button" title="Ver novedades de esta versión">v1.0.0</button>
             </h1>
           </div>
 
@@ -96,11 +96,13 @@
               </button>
               <div id="moreMenu" class="dropdown-menu hidden" role="menu">
                 <button id="menuNewProject" type="button" role="menuitem">Nuevo proyecto</button>
+                <button id="menuSaveProjectFile" type="button" role="menuitem">💾 Guardar proyecto (.pangea)</button>
+                <button id="menuOpenProjectFile" type="button" role="menuitem">📂 Abrir proyecto (.pangea)</button>
                 <button id="menuCustomBrand" type="button" role="menuitem">Personalizar marca (Pro Anual)</button>
                 <button id="menuResetAdjust" type="button" role="menuitem">Restablecer ajustes</button>
                 <button id="menuResetCounter" type="button" role="menuitem">Reiniciar contador Pangeast1</button>
                 <button id="menuOpenResources" type="button" role="menuitem">Diagnóstico del equipo</button>
-                <button id="menuOpenChangelog" type="button" role="menuitem">Novedades v0.2.3</button>
+                <button id="menuOpenChangelog" type="button" role="menuitem">Novedades v1.0.0</button>
                 <button id="menuOpenShortcuts" type="button" role="menuitem">Atajos de teclado</button>
               </div>
             </div>
@@ -141,6 +143,15 @@
 
               <!-- Márgenes seguros (TikTok, Instagram, YouTube) -->
               <div id="safeZoneOverlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
+
+              <!-- Selector interactivo de sujeto para seguimiento automático -->
+              <div id="subjectPickOverlay" class="subject-pick-overlay hidden">
+                <div class="subject-pick-banner">
+                  🎯 Haz clic sobre la persona u objeto que quieres seguir
+                  <button id="cancelSubjectPickBtn" class="mini-action-btn" type="button">Cancelar</button>
+                </div>
+                <div id="subjectPickMarker" class="subject-pick-marker hidden"></div>
+              </div>
 
               <!-- Comparador Antes / Después interactivo -->
               <div id="compareOverlay" class="compare-overlay hidden">
@@ -194,30 +205,68 @@
               </span>
             </div>
 
-            <!-- Recorte rápido de duración (Trim In / Out) -->
-            <div id="trimBar" class="trim-bar hidden">
-              <div class="trim-head">
-                <strong>Recorte de clip (Trim)</strong>
-                <span id="trimSummary">00:00 → 00:00 · 00:00</span>
+            <!-- Biblioteca de Medios (archivos adjuntos del proyecto) -->
+            <div id="mediaLibraryBar" class="media-library-bar hidden">
+              <div class="media-library-head">
+                <div class="media-library-title">
+                  <strong>📁 Archivos adjuntos</strong>
+                  <span id="mediaCountBadge" class="nav-badge">0</span>
+                </div>
+                <div class="inline-actions">
+                  <button id="addMediaAssetBtn" class="mini-action-btn" type="button" title="Adjuntar videos o audios al proyecto">
+                    + Adjuntar video / audio
+                  </button>
+                  <button id="savePangeaFileBtn" class="mini-action-btn" type="button" title="Guardar proyecto local (.pangea)">
+                    💾 .pangea
+                  </button>
+                  <button id="openPangeaFileBtn" class="mini-action-btn" type="button" title="Abrir proyecto local (.pangea)">
+                    📂 Abrir
+                  </button>
+                </div>
               </div>
-              <div class="trim-controls">
-                <button id="setTrimInBtn" class="mini-action-btn" type="button" title="Fijar inicio en el segundo actual">
-                  [ Inicio aquí
-                </button>
-                <label class="trim-input-group">
-                  <span>In</span>
-                  <input id="trimStartInput" type="number" min="0" step="0.1" value="0" />
-                </label>
-                <label class="trim-input-group">
-                  <span>Out</span>
-                  <input id="trimEndInput" type="number" min="0" step="0.1" value="0" />
-                </label>
-                <button id="setTrimOutBtn" class="mini-action-btn" type="button" title="Fijar fin en el segundo actual">
-                  Fin aquí ]
-                </button>
-                <button id="resetTrimBtn" class="mini-action-btn" type="button">
-                  ↺ Completo
-                </button>
+              <div id="mediaAssetsList" class="media-assets-list"></div>
+            </div>
+
+            <!-- Línea de tiempo multiclip por canales (Video y Audio) -->
+            <div id="timelineDock" class="timeline-dock hidden">
+              <div class="timeline-toolbar">
+                <div class="timeline-tool-group">
+                  <button id="splitClipBtn" class="mini-action-btn timeline-primary-btn" type="button" data-tip="Cortar clip (C)">
+                    ✂ Dividir
+                  </button>
+                  <button id="addVideoTrackBtn" class="mini-action-btn" type="button" data-tip="Añadir canal de video (V2, V3…)">
+                    + Canal Video
+                  </button>
+                  <button id="addAudioTrackBtn" class="mini-action-btn" type="button" data-tip="Añadir canal de audio (A2, A3…)">
+                    + Canal Audio
+                  </button>
+                  <button id="packTimelineBtn" class="mini-action-btn" type="button" data-tip="Unir clips sin huecos">
+                    🧲 Unir
+                  </button>
+                  <button id="duplicateClipBtn" class="mini-action-btn" type="button" data-tip="Duplicar clip seleccionado">
+                    ❐
+                  </button>
+                  <button id="deleteClipBtn" class="mini-action-btn" type="button" data-tip="Eliminar clip seleccionado">
+                    🗑
+                  </button>
+                  <button id="resetTimelineBtn" class="mini-action-btn" type="button" data-tip="Restablecer línea de tiempo">
+                    ↺
+                  </button>
+                </div>
+                <div class="timeline-meta-group">
+                  <span id="timelineSummary" class="timeline-summary">00:00 / 00:00 · 1 clip</span>
+                  <button id="tlZoomOutBtn" class="mini-action-btn" type="button" title="Alejar zoom">−</button>
+                  <button id="tlZoomInBtn" class="mini-action-btn" type="button" title="Acercar zoom">+</button>
+                </div>
+              </div>
+              <div id="timelineScroll" class="timeline-scroll">
+                <div id="timelineCanvasWrap" class="timeline-canvas-wrap">
+                  <div id="timelineRuler" class="timeline-ruler"></div>
+                  <div id="timelineTracksWrap" class="timeline-tracks-wrap"></div>
+                  <div id="timelinePlayhead" class="timeline-playhead" title="Arrastra para mover el cabezal">
+                    <span class="timeline-playhead-head"></span>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
@@ -258,16 +307,58 @@
                 <button class="chip-btn" data-aspect="4:5" type="button">4:5</button>
                 <button class="chip-btn" data-aspect="1:1" type="button">1:1</button>
               </div>
-              <div id="reframeExtras" class="reframe-extras hidden">
+              <div id="reframeExtras" class="reframe-extras">
                 <div class="chip-row">
                   <button class="chip-btn active" data-fit="cover" type="button">Recortar</button>
                   <button class="chip-btn" data-fit="blur" type="button">Fondo blur CapCut</button>
                 </div>
+
+                <div class="subject-center-box">
+                  <div class="subject-center-head">
+                    <strong>Seguimiento automático de sujeto</strong>
+                    <button id="resetSubjectFrameBtn" class="mini-action-btn" type="button" title="Restablecer posición, zoom y seguimiento">
+                      ↺ Reset
+                    </button>
+                  </div>
+                  <p class="subject-center-hint">
+                    Señala al sujeto sobre el video y el programa lo seguirá automáticamente en cualquier formato.
+                  </p>
+                  <div class="subject-track-actions">
+                    <button id="pickSubjectTrackBtn" class="primary-btn subject-track-btn" type="button">
+                      🎯 Señalar sujeto y seguir
+                    </button>
+                    <button id="autoCenterSubjectBtn" class="outline-btn subject-snap-btn" type="button" title="Centrar automáticamente este fotograma">
+                      ⌖ 1 frame
+                    </button>
+                  </div>
+                  <div id="subjectTrackProgressWrap" class="subject-track-progress hidden">
+                    <div class="export-progress-track">
+                      <div id="subjectTrackProgressFill" class="export-progress-fill"></div>
+                    </div>
+                    <div class="subject-track-progress-row">
+                      <small id="subjectTrackProgressLabel">Analizando sujeto…</small>
+                      <button id="cancelSubjectTrackBtn" class="text-btn" type="button">Cancelar</button>
+                    </div>
+                  </div>
+                  <div id="subjectTrackStatus" class="subject-track-status hidden"></div>
+                </div>
+
                 <label id="reframeXWrap" class="control-row compact-row">
-                  <span>Posición horizontal <b id="reframeXValue">0</b></span>
+                  <span>Posición horizontal (X) <b id="reframeXValue">0</b></span>
                   <input id="reframeX" type="range" min="-100" max="100" value="0" />
                 </label>
+                <label id="reframeYWrap" class="control-row compact-row">
+                  <span>Posición vertical (Y) <b id="reframeYValue">0</b></span>
+                  <input id="reframeY" type="range" min="-100" max="100" value="0" />
+                </label>
+                <label id="reframeZoomWrap" class="control-row compact-row">
+                  <span>Zoom del sujeto <b id="reframeZoomValue">100%</b></span>
+                  <input id="reframeZoom" type="range" min="100" max="220" value="100" />
+                </label>
               </div>
+              <button id="quickReelCenterBtn" class="mini-action-btn reel-shortcut-btn" type="button">
+                🎯 Modo Reel 9:16 + Señalar sujeto
+              </button>
 
               <div class="mini-label">Márgenes seguros (vista previa)</div>
               <div class="chip-row" id="safeZoneRow">
@@ -778,15 +869,14 @@
           </article>
         </div>
 
-        <section class="pro-upcoming-card" aria-label="Próximamente en Pangea Pro">
+        <section class="pro-upcoming-card" aria-label="Próximamente en Versión 2.0">
           <div class="pro-upcoming-head">
-            <span class="pro-upcoming-eyebrow">✦ PRÓXIMAMENTE EN PANGEA PRO</span>
+            <span class="pro-upcoming-eyebrow">✦ PRÓXIMAMENTE EN VERSIÓN 2.0</span>
             <small>Incluido sin costo extra al unirte hoy</small>
           </div>
           <ul class="pro-upcoming-list">
-            <li>🎙 Subtítulos IA locales + exportación .SRT</li>
-            <li>🎞 Línea de tiempo multi-clip (cortar y mover)</li>
-            <li>🎯 Reencuadre automático con seguimiento de sujeto</li>
+            <li>🎙 Subtítulos automáticos con IA local (.SRT)</li>
+            <li>✂ Cortes automáticos inteligentes (silencios y escenas)</li>
           </ul>
         </section>
 
@@ -905,6 +995,9 @@
     </div>
 
     <input id="fileInput" type="file" accept="video/*" hidden />
+    <input id="mediaAssetInput" type="file" accept="video/*,audio/*" multiple hidden />
+    <input id="relinkAssetInput" type="file" accept="video/*,audio/*" hidden />
+    <input id="projectFileInput" type="file" accept=".pangea,application/json" hidden />
     <input id="batchFileInput" type="file" accept="video/*" multiple hidden />
     <input id="lutFileInput" type="file" accept=".cube" hidden />
     <input id="onnxFileInput" type="file" accept=".onnx" hidden />

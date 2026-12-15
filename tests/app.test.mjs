@@ -24,6 +24,8 @@ import {
   deleteProject,
   loadActiveProject,
   loadProjects,
+  parsePangeaProject,
+  serializePangeaProject,
   upsertProject,
 } from '../src/projects.js';
 import { parseCubeLut } from '../src/lut.js';
@@ -57,6 +59,15 @@ import {
   shouldShowChangelog,
 } from '../src/changelog.js';
 import { snapVideoFps } from '../src/startup-check.js';
+import {
+  addTimelineTrack,
+  createDefaultTracks,
+  createTimelineClip,
+  moveClipToTrack,
+  resolveActiveAudioClips,
+  resolveMultiTrackPosition,
+  toggleTrackFlag,
+} from '../src/timeline.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -402,11 +413,11 @@ test('changelog.js tracks seen version and day in storage (once per day)', () =>
   const day1Later = new Date(2026, 11, 15, 22, 30, 0);
   const day2 = new Date(2026, 11, 16, 9, 0, 0);
 
-  assert.equal(RELEASE_CHANGELOG.version, '0.2.3');
-  assert.equal(shouldShowChangelog(storage, '0.2.3', day1), true);
-  markChangelogSeen(storage, '0.2.3', day1);
-  assert.equal(shouldShowChangelog(storage, '0.2.3', day1Later), false);
-  assert.equal(shouldShowChangelog(storage, '0.2.3', day2), true);
+  assert.equal(RELEASE_CHANGELOG.version, '1.0.0');
+  assert.equal(shouldShowChangelog(storage, '1.0.0', day1), true);
+  markChangelogSeen(storage, '1.0.0', day1);
+  assert.equal(shouldShowChangelog(storage, '1.0.0', day1Later), false);
+  assert.equal(shouldShowChangelog(storage, '1.0.0', day2), true);
 });
 
 test('snapVideoFps snaps raw frame rates to standard cinema/broadcast values', () => {
@@ -455,4 +466,51 @@ test('concurrent device limits: 1 device for Free/Monthly, 2 devices for Pro Ann
 
   // Explicit sign-out frees device slot
   assert.deepEqual(removeDeviceFromList(a3.devices, 'devB').map((d) => d.id), ['devC']);
+});
+
+test('multi-track timeline supports channels, lock/hide/mute flags, and video/audio resolution', () => {
+  let tracks = createDefaultTracks();
+  assert.equal(tracks.length, 2);
+  const addedV2 = addTimelineTrack(tracks, 'video');
+  tracks = addedV2.tracks;
+  assert.equal(addedV2.track.id, 'V2');
+
+  const c1 = createTimelineClip({ name: 'Intro', duration: 10, startSec: 0, trackId: 'V1', mediaKind: 'video' });
+  const c2 = createTimelineClip({ name: 'Overlay', duration: 4, startSec: 2, trackId: 'V2', mediaKind: 'video' });
+  const a1 = createTimelineClip({ name: 'Music', duration: 12, startSec: 0, trackId: 'A1', mediaKind: 'audio' });
+  let clips = [c1, c2, a1];
+
+  // Topmost visible video track (V2) takes precedence at t=3
+  assert.equal(resolveMultiTrackPosition(tracks, clips, 3).clip.id, c2.id);
+
+  // Hiding V2 reveals V1 underneath
+  tracks = toggleTrackFlag(tracks, 'V2', 'hidden');
+  assert.equal(resolveMultiTrackPosition(tracks, clips, 3).clip.id, c1.id);
+
+  // Locking V1 prevents moving c1 to V2
+  tracks = toggleTrackFlag(tracks, 'V1', 'locked');
+  const unchanged = moveClipToTrack(clips, tracks, c1.id, 'V2', 6);
+  assert.equal(unchanged.find((c) => c.id === c1.id).trackId, 'V1');
+
+  // Muting A1 silences audio clip
+  assert.equal(resolveActiveAudioClips(tracks, clips, 3).some((x) => x.clip.id === a1.id), true);
+  tracks = toggleTrackFlag(tracks, 'A1', 'muted');
+  assert.equal(resolveActiveAudioClips(tracks, clips, 3).some((x) => x.clip.id === a1.id), false);
+});
+
+test('.pangea project file serializes and parses full project state cleanly', () => {
+  const tracks = createDefaultTracks();
+  const clips = [createTimelineClip({ name: 'Clip1', duration: 8, trackId: 'V1', mediaId: 'm1' })];
+  const raw = serializePangeaProject({
+    project: { id: 'p1', name: 'Mi Proyecto' },
+    tracks,
+    clips,
+    mediaAssets: [{ id: 'm1', kind: 'video', name: 'clip1.mp4', size: 1024, duration: 8 }],
+  });
+  const parsed = parsePangeaProject(raw);
+  assert.equal(parsed.project.name, 'Mi Proyecto');
+  assert.equal(parsed.tracks.length, 2);
+  assert.equal(parsed.clips.length, 1);
+  assert.equal(parsed.mediaAssets[0].name, 'clip1.mp4');
+  assert.throws(() => parsePangeaProject('not json'), /válido/);
 });

@@ -85,3 +85,95 @@ export function loadActiveProject(storage = globalThis.localStorage) {
   const activeId = storage?.getItem?.(ACTIVE_KEY);
   return list.find((item) => item.id === activeId) || list[0];
 }
+
+export const PANGEA_PROJECT_FORMAT = 'pangea-studio-project-v1';
+
+/**
+ * Serializes a complete local .pangea project file including all settings,
+ * multi-track channels, clips, subject tracking, and attached media metadata.
+ */
+export function serializePangeaProject({
+  project,
+  settings,
+  exportOptions,
+  tracks = [],
+  clips = [],
+  mediaAssets = [],
+  subjectTrack = null,
+}) {
+  const safeClips = (clips || []).map((c) => ({
+    id: c.id,
+    trackId: c.trackId || (c.mediaKind === 'audio' ? 'A1' : 'V1'),
+    mediaId: c.mediaId || null,
+    mediaKind: c.mediaKind === 'audio' ? 'audio' : 'video',
+    name: c.name,
+    duration: c.duration,
+    inSec: c.inSec,
+    outSec: c.outSec,
+    startSec: c.startSec,
+    color: c.color,
+  }));
+
+  return JSON.stringify(
+    {
+      format: PANGEA_PROJECT_FORMAT,
+      appVersion: '1.0.0',
+      savedAt: new Date().toISOString(),
+      project: {
+        id: project?.id || createId(),
+        name: project?.name || 'Proyecto Pangea',
+        fileName: project?.fileName || null,
+      },
+      settings: settings || { ...DEFAULT_SETTINGS },
+      exportOptions: exportOptions || {
+        resolution: 'source',
+        format: 'mp4',
+        quality: 'high',
+      },
+      tracks: (tracks || []).map((t) => ({
+        id: t.id,
+        kind: t.kind,
+        name: t.name,
+        locked: Boolean(t.locked),
+        hidden: Boolean(t.hidden),
+        muted: Boolean(t.muted),
+      })),
+      clips: safeClips,
+      mediaAssets: (mediaAssets || []).map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        name: m.name,
+        size: m.size || 0,
+        type: m.type || '',
+        duration: m.duration || 0,
+        width: m.width || 0,
+        height: m.height || 0,
+        thumbnailDataUrl: m.thumbnailDataUrl || null,
+      })),
+      subjectTrack: subjectTrack || null,
+    },
+    null,
+    2
+  );
+}
+
+export function parsePangeaProject(jsonText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(jsonText || ''));
+  } catch {
+    throw new Error('El archivo .pangea no es un JSON válido.');
+  }
+  if (!parsed || parsed.format !== PANGEA_PROJECT_FORMAT) {
+    throw new Error('Formato de archivo .pangea no reconocido.');
+  }
+  return {
+    project: parsed.project || createEmptyProject(),
+    settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+    exportOptions: parsed.exportOptions || { resolution: 'source', format: 'mp4', quality: 'high' },
+    tracks: Array.isArray(parsed.tracks) ? parsed.tracks : [],
+    clips: Array.isArray(parsed.clips) ? parsed.clips : [],
+    mediaAssets: Array.isArray(parsed.mediaAssets) ? parsed.mediaAssets : [],
+    subjectTrack: parsed.subjectTrack || null,
+  };
+}
