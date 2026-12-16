@@ -246,6 +246,114 @@ export function moveTimelineClipToTime(clips, clipId, desiredStartSec, snapThres
 }
 
 /**
+ * Places a clip at exact targetStartSec on a track, trimming or deleting any
+ * overlapped portions of existing clips on that same track (true NLE overwrite).
+ */
+export function overwritePlaceClipOnTrack(clips, movingClip, targetStartSec, minRemainSec = 0.15) {
+  if (!movingClip) return clips || [];
+  const start = Number(Math.max(0, Number(targetStartSec) || 0).toFixed(3));
+  const span = getClipSpan(movingClip);
+  const end = Number((start + span).toFixed(3));
+  const placed = { ...movingClip, startSec: start };
+
+  const result = [];
+  const removedIds = [];
+  const trimmedIds = [];
+
+  for (const c of clips || []) {
+    if (c.id === movingClip.id) continue;
+    const cStart = Number(c.startSec) || 0;
+    const cEnd = getClipEndSec(c);
+
+    // Disjoint: keep untouched
+    if (cEnd <= start + 0.001 || cStart >= end - 0.001) {
+      result.push({ ...c });
+      continue;
+    }
+
+    // Completely covered by [start, end]: delete
+    if (cStart >= start - 0.001 && cEnd <= end + 0.001) {
+      removedIds.push(c.id);
+      continue;
+    }
+
+    // Surrounds [start, end]: split into left remnant + right remnant
+    if (cStart < start && cEnd > end) {
+      const leftDur = start - cStart;
+      const rightDur = cEnd - end;
+      if (leftDur >= minRemainSec) {
+        result.push({
+          ...c,
+          outSec: Number((c.inSec + leftDur).toFixed(3)),
+        });
+        trimmedIds.push(c.id);
+      } else {
+        removedIds.push(c.id);
+      }
+      if (rightDur >= minRemainSec) {
+        const rightIn = c.inSec + (end - cStart);
+        result.push(
+          createTimelineClip({
+            file: c.file,
+            url: c.url,
+            name: c.name,
+            duration: c.duration,
+            inSec: Number(rightIn.toFixed(3)),
+            outSec: c.outSec,
+            startSec: end,
+            color: c.color,
+            trackId: c.trackId,
+            mediaId: c.mediaId,
+            mediaKind: c.mediaKind,
+            settings: c.settings,
+            volume: c.volume,
+            muted: c.muted,
+            subjectTrack: c.subjectTrack,
+            isLinkedAudio: c.isLinkedAudio,
+          })
+        );
+      }
+      continue;
+    }
+
+    // Overlaps left side of [start, end]: trim tail to end at `start`
+    if (cStart < start && cEnd > start) {
+      const keepDur = start - cStart;
+      if (keepDur >= minRemainSec) {
+        result.push({
+          ...c,
+          outSec: Number((c.inSec + keepDur).toFixed(3)),
+        });
+        trimmedIds.push(c.id);
+      } else {
+        removedIds.push(c.id);
+      }
+      continue;
+    }
+
+    // Overlaps right side of [start, end]: trim head to start at `end`
+    if (cStart >= start && cStart < end && cEnd > end) {
+      const cutAmt = end - cStart;
+      const keepDur = cEnd - end;
+      if (keepDur >= minRemainSec) {
+        result.push({
+          ...c,
+          inSec: Number((c.inSec + cutAmt).toFixed(3)),
+          startSec: end,
+        });
+        trimmedIds.push(c.id);
+      } else {
+        removedIds.push(c.id);
+      }
+    }
+  }
+
+  result.push(placed);
+  result.sort((a, b) => (a.startSec || 0) - (b.startSec || 0));
+  return { clips: result, removedIds, trimmedIds };
+}
+
+/**
  * Splits the clip at timelineSec into two contiguous clips preserving positions.
  */
 export function splitClipAtTimelineTime(clips, timelineSec, minSegmentSec = 0.15) {

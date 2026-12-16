@@ -65,6 +65,7 @@ import {
   createLinkedVideoAudioPair,
   createTimelineClip,
   moveClipToTrack,
+  overwritePlaceClipOnTrack,
   removeTimelineTrack,
   resolveActiveAudioClips,
   resolveMultiTrackPosition,
@@ -554,4 +555,19 @@ test('encodeAnimatedGif produces valid GIF89a binary with trailer', () => {
   const header = String.fromCharCode(...gif.slice(0, 6));
   assert.equal(header, 'GIF89a');
   assert.equal(gif[gif.length - 1], 0x3b);
+});
+
+test('overwritePlaceClipOnTrack trims overlapped clips and removes covered ones', () => {
+  const c1 = createTimelineClip({ id: 'c1', name: 'Base', duration: 10, startSec: 0, trackId: 'V1' });
+  const c2 = createTimelineClip({ id: 'c2', name: 'Overlay', duration: 4, startSec: 12, trackId: 'V1' });
+  // Place c2 at t=3..7 right on top of c1 (0..10): c1 should split into 0..3 and 7..10
+  const res = overwritePlaceClipOnTrack([c1, c2], c2, 3);
+  assert.equal(res.clips.length, 3);
+  assert.equal(res.clips[0].startSec, 0);
+  assert.equal(res.clips[0].outSec, 3);
+  assert.equal(res.clips[1].id, 'c2');
+  assert.equal(res.clips[1].startSec, 3);
+  assert.equal(res.clips[2].startSec, 7);
+  assert.equal(res.clips[2].inSec, 7);
+  assert.equal(res.clips[2].outSec, 10);
 });
