@@ -257,7 +257,7 @@ function updateEffectDescription(effectKey) {
   $('effectDesc').textContent = info.desc || '';
 }
 
-const MAX_PREVIEW_LONG_EDGE = 1440;
+const MAX_PREVIEW_LONG_EDGE = 1080;
 
 function capPreviewDimensions(width, height, maxLongEdge = MAX_PREVIEW_LONG_EDGE) {
   const longEdge = Math.max(width, height);
@@ -587,11 +587,16 @@ function renderCurrentFrame(forceExportMode = false) {
   }
 
   const clipSettings = activeClip?.settings ? { ...DEFAULT_SETTINGS, ...activeClip.settings } : readUiState();
+  const srcTime = vPos ? vPos.sourceTime : srcEl.currentTime || 0;
   const forceUpload = forceNextTextureUpload || activeClip?.id !== activePlaybackClipId;
+  if (masterPlaying && !forceUpload && srcEl.currentTime === lastPlayedVideoTime) {
+    return;
+  }
   forceNextTextureUpload = false;
   activePlaybackClipId = activeClip?.id || null;
+  lastPlayedVideoTime = srcEl.currentTime;
 
-  renderer.render(srcEl, clipSettings, vPos ? vPos.sourceTime : srcEl.currentTime || 0, {
+  renderer.render(srcEl, clipSettings, srcTime, {
     splitPos,
     reuseSourceTexture: !forceUpload,
     forceUpload,
@@ -621,6 +626,7 @@ function startPlaybackLoop() {
   masterPlaying = true;
   lastMasterPlayTickMs = performance.now();
   $('playBtn').textContent = '❚❚';
+  let activeClipSet = new Set();
 
   const tick = (now) => {
     if (!masterPlaying || activeView !== 'editor') {
@@ -631,18 +637,8 @@ function startPlaybackLoop() {
     lastMasterPlayTickMs = now;
 
     const totalDur = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
-    timelinePlayheadSec += dt;
 
-    if (totalDur > 0.05 && timelinePlayheadSec >= totalDur) {
-      timelinePlayheadSec = 0;
-      stopPlaybackLoop();
-      seekTimelineTo(0);
-      syncAudioTracksAtTime(0, false);
-      renderCurrentFrame();
-      return;
-    }
-
-    // Play all overlapping visible video clips so audio+video continue simultaneously on stacked clips
+    // Find all overlapping visible video clips at current playhead
     const activeVideoClips = [];
     for (const track of timelineTracks) {
       if (track.kind !== 'video' || track.hidden) continue;
@@ -655,11 +651,38 @@ function startPlaybackLoop() {
     }
 
     if (activeVideoClips.length > 0) {
+      const primary = activeVideoClips[0];
+      const primaryEl = getVideoElementForClip(primary.clip);
+      const justEnteredPrimary = !activeClipSet.has(primary.clip.id);
+
+      if (justEnteredPrimary) {
+        if (Math.abs((primaryEl.currentTime || 0) - primary.sourceTime) > 0.12) {
+          try {
+            primaryEl.currentTime = primary.sourceTime;
+          } catch {
+            // ignore seek error
+          }
+        }
+      } else if (!primaryEl.paused && primaryEl.readyState >= 2) {
+        // Let native hardware <video> clock drive timelinePlayheadSec smoothly (zero re-seeking!)
+        const mapped = (primary.clip.startSec || 0) + Math.max(0, primaryEl.currentTime - primary.clip.inSec);
+        if (mapped > timelinePlayheadSec - 0.05) {
+          timelinePlayheadSec = mapped;
+        }
+      } else {
+        timelinePlayheadSec += dt;
+      }
+
       const keepPlaying = new Set();
+      const nextActiveSet = new Set();
       const masterVol = (Number($('volumeSlider')?.value ?? 100) || 0) / 100;
-      for (const item of activeVideoClips) {
+
+      for (let i = 0; i < activeVideoClips.length; i++) {
+        const item = activeVideoClips[i];
         const srcEl = getVideoElementForClip(item.clip);
         keepPlaying.add(srcEl);
+        nextActiveSet.add(item.clip.id);
+
         const linkedAudio = item.clip.linkedClipId
           ? timelineClips.find((c) => c.id === item.clip.linkedClipId)
           : null;
@@ -676,20 +699,40 @@ function startPlaybackLoop() {
             video.muted ||
             masterVol === 0
         );
-        if (Math.abs((srcEl.currentTime || 0) - item.sourceTime) > 0.22) {
-          try {
-            srcEl.currentTime = item.sourceTime;
-          } catch {
-            // ignore seek error
+
+        if (i > 0) {
+          const justEnteredSec = !activeClipSet.has(item.clip.id);
+          const drift = Math.abs((srcEl.currentTime || 0) - item.sourceTime);
+          if ((justEnteredSec && drift > 0.12) || drift > 0.85) {
+            try {
+              srcEl.currentTime = item.sourceTime;
+            } catch {
+              // ignore seek error
+            }
           }
         }
         if (srcEl.paused) {
-          srcEl.play().catch(() => {});
+          srcEl.play().catch(() => {
+            srcEl.muted = true;
+            srcEl.play().catch(() => {});
+          });
         }
       }
+      activeClipSet = nextActiveSet;
       pauseAllPoolVideos(keepPlaying);
     } else {
+      activeClipSet.clear();
+      timelinePlayheadSec += dt;
       pauseAllPoolVideos(null);
+    }
+
+    if (totalDur > 0.05 && timelinePlayheadSec >= totalDur) {
+      timelinePlayheadSec = 0;
+      stopPlaybackLoop();
+      seekTimelineTo(0);
+      syncAudioTracksAtTime(0, false);
+      renderCurrentFrame();
+      return;
     }
 
     syncAudioTracksAtTime(timelinePlayheadSec, true);
@@ -4263,8 +4306,16 @@ $('applyTransitionBtn')?.addEventListener('click', () => {
 });
 
 // Local IndexedDB workspace autosave so user can resume right where they left off
-const AUTOSAVE_DB = 'pangea_workspace_autosave_v1';
+const AUTOSAVE_DB = 'pangea_workspace_autosave_v2';
 const AUTOSAVE_STORE = 'sessions';
+
+try {
+  if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
+    indexedDB.deleteDatabase('pangea_workspace_autosave_v1');
+  }
+} catch {
+  // ignore cleanup error
+}
 
 function openAutosaveDb() {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
