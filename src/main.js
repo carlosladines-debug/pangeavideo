@@ -257,7 +257,7 @@ function updateEffectDescription(effectKey) {
   $('effectDesc').textContent = info.desc || '';
 }
 
-const MAX_PREVIEW_LONG_EDGE = 1080;
+const MAX_PREVIEW_LONG_EDGE = 960;
 
 function capPreviewDimensions(width, height, maxLongEdge = MAX_PREVIEW_LONG_EDGE) {
   const longEdge = Math.max(width, height);
@@ -557,11 +557,6 @@ function renderCurrentFrame(forceExportMode = false) {
   const { vPos, clip, isGap } = getActivePlaybackClipAndSource();
   if (isGap) {
     applyTransitionCssToCanvas('none', 1);
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
     return;
   }
 
@@ -680,8 +675,12 @@ function startPlaybackLoop() {
       for (let i = 0; i < activeVideoClips.length; i++) {
         const item = activeVideoClips[i];
         const srcEl = getVideoElementForClip(item.clip);
-        keepPlaying.add(srcEl);
         nextActiveSet.add(item.clip.id);
+        if (i > 0 && keepPlaying.has(srcEl)) {
+          // Two clips share the same <video> element; never seek/override primaryEl
+          continue;
+        }
+        keepPlaying.add(srcEl);
 
         const linkedAudio = item.clip.linkedClipId
           ? timelineClips.find((c) => c.id === item.clip.linkedClipId)
@@ -2408,6 +2407,7 @@ video.addEventListener('ended', () => {
 });
 
 video.addEventListener('seeked', () => {
+  if (masterPlaying) return;
   forceNextTextureUpload = true;
   clearNeuralPreview();
   requestRender();
@@ -2417,6 +2417,7 @@ video.addEventListener('seeked', () => {
 });
 
 video.addEventListener('timeupdate', () => {
+  if (masterPlaying) return;
   const now = performance.now();
   if (!video.paused && now - lastTimeUiUpdateMs < 80) return;
   lastTimeUiUpdateMs = now;

@@ -5,6 +5,7 @@ import {
   computeEffectiveSettings,
   temperatureToRgbMultipliers,
 } from './presets.js';
+import { interpolateSubjectTrack } from './subject-frame.js';
 
 const VERTEX_SHADER_SRC = `#version 300 es
 in vec2 a_pos;
@@ -36,6 +37,8 @@ uniform float u_aspect;
 uniform float u_srcAspect;
 uniform int u_fitMode;         // 0 = cover/crop, 1 = contain + CapCut blurred background
 uniform float u_reframeX;      // -1..1 horizontal pan when cropping
+uniform float u_reframeY;      // -1..1 vertical pan when cropping
+uniform float u_reframeZoom;   // 1.0..2.2 zoom factor
 uniform float u_time;
 uniform float u_splitPos; // < 0 disabled, 0..1 before/after split line
 
@@ -379,16 +382,18 @@ vec2 mapReframeUv(vec2 outUv, out bool isBackground) {
     return uv;
   }
 
-  // Cover crop (fills frame cleanly with optional horizontal pan)
-  vec2 uv = outUv;
-  if (u_srcAspect > u_aspect) {
-    float visibleW = u_aspect / u_srcAspect;
-    float maxPan = (1.0 - visibleW) * 0.5;
-    uv.x = (outUv.x - 0.5) * visibleW + 0.5 + u_reframeX * maxPan;
-  } else {
-    float visibleH = u_srcAspect / u_aspect;
-    uv.y = (outUv.y - 0.5) * visibleH + 0.5;
-  }
+  // Cover crop with subject X/Y pan and zoom
+  float baseW = (u_srcAspect > u_aspect) ? (u_aspect / u_srcAspect) : 1.0;
+  float baseH = (u_srcAspect > u_aspect) ? 1.0 : (u_srcAspect / u_aspect);
+  float zoom = max(1.0, u_reframeZoom);
+  float visW = baseW / zoom;
+  float visH = baseH / zoom;
+  float maxPanX = max(0.0, (1.0 - visW) * 0.5);
+  float maxPanY = max(0.0, (1.0 - visH) * 0.5);
+
+  vec2 uv;
+  uv.x = (outUv.x - 0.5) * visW + 0.5 + u_reframeX * maxPanX;
+  uv.y = (outUv.y - 0.5) * visH + 0.5 + u_reframeY * maxPanY;
   return clamp(uv, 0.0, 1.0);
 }
 
@@ -911,6 +916,8 @@ function createWebGL2Engine(canvas) {
       'u_srcAspect',
       'u_fitMode',
       'u_reframeX',
+      'u_reframeY',
+      'u_reframeZoom',
       'u_time',
       'u_splitPos',
       'u_exposure',
@@ -1019,8 +1026,18 @@ function createWebGL2Engine(canvas) {
         gl.uniform1f(uniforms.u_upscaleFactor, upscaleFactor);
         gl.uniform1f(uniforms.u_aspect, width / height);
         gl.uniform1f(uniforms.u_srcAspect, srcW / Math.max(1, srcH));
+        const tracked =
+          options.subjectTrack || state.subjectTrack
+            ? interpolateSubjectTrack(options.subjectTrack || state.subjectTrack, timeSec)
+            : null;
+        const activeReframeX = tracked ? tracked.reframeX : effective.reframeX;
+        const activeReframeY = tracked ? tracked.reframeY : (effective.reframeY || 0);
+        const activeReframeZoom = tracked ? tracked.reframeZoom : (effective.reframeZoom || 100);
+
         gl.uniform1i(uniforms.u_fitMode, effective.fitMode === 'blur' ? 1 : 0);
-        gl.uniform1f(uniforms.u_reframeX, effective.reframeX / 100);
+        gl.uniform1f(uniforms.u_reframeX, activeReframeX / 100);
+        gl.uniform1f(uniforms.u_reframeY, activeReframeY / 100);
+        gl.uniform1f(uniforms.u_reframeZoom, Math.max(1.0, activeReframeZoom / 100));
         gl.uniform1f(uniforms.u_time, timeSec);
         gl.uniform1f(uniforms.u_splitPos, splitPos);
 
