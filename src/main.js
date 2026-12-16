@@ -1229,28 +1229,28 @@ function applyTransitionCssToCanvas(type, progress, phase = 'in', showGhost = fa
 
   if (type === 'fade') {
     canvas.style.opacity = String(e.toFixed(3));
-    canvas.style.transform = `scale(${(0.985 + e * 0.015).toFixed(3)})`;
+    canvas.style.transform = `scale(${(0.97 + e * 0.03).toFixed(3)})`;
     canvas.style.clipPath = '';
     canvas.style.filter = '';
   } else if (type === 'slide') {
     const dir = phase === 'out' ? -1 : 1;
     const shift = (1 - eo) * 100 * dir;
-    const blurPx = (1 - eo) * 3.5;
-    canvas.style.opacity = String(Math.min(1, 0.35 + eo * 0.65).toFixed(3));
-    canvas.style.transform = `translateX(${shift.toFixed(1)}%) scale(${(0.96 + eo * 0.04).toFixed(3)})`;
+    const blurPx = (1 - eo) * 4.5;
+    canvas.style.opacity = String(Math.min(1, 0.25 + eo * 0.75).toFixed(3));
+    canvas.style.transform = `translateX(${shift.toFixed(1)}%) scale(${(0.94 + eo * 0.06).toFixed(3)})`;
     canvas.style.clipPath = '';
     canvas.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : '';
   } else if (type === 'zoom') {
-    const scale = phase === 'out' ? 1 + (1 - e) * 0.28 : 1.24 - e * 0.24;
-    const blurPx = (1 - e) * 4;
-    const bright = 1 + (1 - e) * 0.18;
-    canvas.style.opacity = String(Math.min(1, 0.2 + e * 0.8).toFixed(3));
+    const scale = phase === 'out' ? 1 + (1 - e) * 0.42 : 1.38 - e * 0.38;
+    const blurPx = (1 - e) * 5;
+    const bright = 1 + (1 - e) * 0.24;
+    canvas.style.opacity = String(Math.min(1, 0.12 + e * 0.88).toFixed(3));
     canvas.style.transform = `scale(${scale.toFixed(3)})`;
     canvas.style.clipPath = '';
     canvas.style.filter = `blur(${blurPx.toFixed(1)}px) brightness(${bright.toFixed(2)})`;
   } else if (type === 'wipe') {
-    const edge = eo * 116;
-    const slant = Math.max(0, edge - 14);
+    const edge = eo * 118;
+    const slant = Math.max(0, edge - 16);
     canvas.style.opacity = '';
     canvas.style.transform = '';
     canvas.style.clipPath =
@@ -1260,10 +1260,26 @@ function applyTransitionCssToCanvas(type, progress, phase = 'in', showGhost = fa
     canvas.style.filter = '';
   } else if (type === 'flash') {
     const peak = Math.sin(p * Math.PI);
-    canvas.style.opacity = String(Math.min(1, 0.25 + e * 0.75).toFixed(3));
-    canvas.style.transform = `scale(${(1 + peak * 0.03).toFixed(3)})`;
+    canvas.style.opacity = String(Math.min(1, 0.15 + e * 0.85).toFixed(3));
+    canvas.style.transform = `scale(${(1 + peak * 0.05).toFixed(3)})`;
     canvas.style.clipPath = '';
-    canvas.style.filter = `brightness(${(1 + peak * 1.65).toFixed(2)}) saturate(${(1 - peak * 0.55).toFixed(2)})`;
+    canvas.style.filter = `brightness(${(1 + peak * 2.2).toFixed(2)}) saturate(${(1 - peak * 0.65).toFixed(2)})`;
+  } else if (type === 'glitch') {
+    const intensity = 1 - e;
+    const tick = Math.floor(p * 18);
+    const jitterX = Math.sin(tick * 12.9898) * 10 * intensity;
+    const jitterY = Math.cos(tick * 78.233) * 4 * intensity;
+    const skew = Math.sin(tick * 31.7) * 9 * intensity;
+    const hue = Math.round(Math.sin(tick * 19.3) * 140 * intensity);
+    const sliceTop = Math.max(0, Math.min(72, Math.abs(Math.sin(tick * 7.3)) * 68));
+    const sliceBot = Math.min(100, sliceTop + 14 + intensity * 16);
+    canvas.style.opacity = String(Math.min(1, 0.35 + e * 0.65).toFixed(3));
+    canvas.style.transform = `translate(${jitterX.toFixed(1)}%, ${jitterY.toFixed(1)}%) skewX(${skew.toFixed(1)}deg) scale(${(1 + intensity * 0.06).toFixed(3)})`;
+    canvas.style.clipPath =
+      intensity > 0.28 && tick % 3 === 0
+        ? `polygon(0% 0%, 100% 0%, 100% ${sliceTop.toFixed(1)}%, 0% ${sliceTop.toFixed(1)}%, 0% ${sliceBot.toFixed(1)}%, 100% ${sliceBot.toFixed(1)}%, 100% 100%, 0% 100%)`
+        : '';
+    canvas.style.filter = `hue-rotate(${hue}deg) contrast(${(1 + intensity * 0.65).toFixed(2)}) saturate(${(1 + intensity * 0.9).toFixed(2)})`;
   }
 }
 
@@ -1334,7 +1350,15 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   const forceUpload = forceNextTextureUpload || clipChanged;
   const overlapping = !forceExportMode ? getOverlappingVideoClipsAtTime(timelinePlayheadSec) : [];
   const hasUnderlayLayer = overlapping.length > 1;
-  if (masterPlaying && !forceUpload && !hasUnderlayLayer && srcEl.currentTime === lastPlayedVideoTime) {
+  const activeSpan = activeClip ? getClipSpan(activeClip) : 0;
+  const activeOffset = vPos?.offsetInClip ?? 0;
+  const inTransitionWindow = Boolean(
+    activeClip &&
+      vPos &&
+      ((activeClip.transitionIn && activeClip.transitionIn.type !== 'none' && activeOffset < (activeClip.transitionIn.duration || 0.8)) ||
+        (activeClip.transitionOut && activeClip.transitionOut.type !== 'none' && activeSpan - activeOffset < (activeClip.transitionOut.duration || 0.8)))
+  );
+  if (masterPlaying && !forceUpload && !hasUnderlayLayer && !inTransitionWindow && srcEl.currentTime === lastPlayedVideoTime) {
     return;
   }
   forceNextTextureUpload = false;
@@ -2301,6 +2325,7 @@ const TRANSITION_COLORS = {
   zoom: '#f59e0b',
   wipe: '#10b981',
   flash: '#f43f5e',
+  glitch: '#ec4899',
 };
 
 const waveformCache = new Map();
@@ -4638,6 +4663,85 @@ function getTimelineExportHooks() {
         return exportCompositeCanvas;
       }
 
+      let usedCompositeForTrans = false;
+      const drawLayerWithTransition = (layer) => {
+        if (!compCtx) return false;
+        const span = getClipSpan(layer.clip);
+        const offset = layer.offsetInClip ?? 0;
+        const trIn = layer.clip.transitionIn;
+        const trOut = layer.clip.transitionOut;
+        let activeTr = null;
+        let progress = 1;
+        let phase = 'in';
+        if (trIn && trIn.type !== 'none' && offset < (trIn.duration || 0.8)) {
+          activeTr = trIn.type;
+          progress = Math.max(0, Math.min(1, offset / Math.max(0.1, trIn.duration || 0.8)));
+          phase = 'in';
+        } else if (trOut && trOut.type !== 'none' && span - offset < (trOut.duration || 0.8)) {
+          activeTr = trOut.type;
+          progress = Math.max(0, Math.min(1, (span - offset) / Math.max(0.1, trOut.duration || 0.8)));
+          phase = 'out';
+        }
+        if (!activeTr) return false;
+
+        usedCompositeForTrans = true;
+        const w = exportCompositeCanvas.width;
+        const h = exportCompositeCanvas.height;
+        if (overlapping.length === 1) {
+          compCtx.fillStyle = '#000';
+          compCtx.fillRect(0, 0, w, h);
+        }
+        const e = easeInOutCubic(progress);
+        const eo = easeOutCubic(progress);
+        compCtx.save();
+        if (activeTr === 'fade') {
+          compCtx.globalAlpha = e;
+          const sc = 0.97 + e * 0.03;
+          compCtx.translate(w / 2, h / 2);
+          compCtx.scale(sc, sc);
+          compCtx.drawImage(outCanvas, -w / 2, -h / 2, w, h);
+        } else if (activeTr === 'slide') {
+          const dir = phase === 'out' ? -1 : 1;
+          compCtx.globalAlpha = Math.min(1, 0.25 + eo * 0.75);
+          compCtx.drawImage(outCanvas, (1 - eo) * w * dir, 0, w, h);
+        } else if (activeTr === 'zoom') {
+          const sc = phase === 'out' ? 1 + (1 - e) * 0.42 : 1.38 - e * 0.38;
+          compCtx.globalAlpha = Math.min(1, 0.12 + e * 0.88);
+          compCtx.filter = `brightness(${(1 + (1 - e) * 0.24).toFixed(2)})`;
+          compCtx.translate(w / 2, h / 2);
+          compCtx.scale(sc, sc);
+          compCtx.drawImage(outCanvas, -w / 2, -h / 2, w, h);
+        } else if (activeTr === 'wipe') {
+          const edge = eo * w;
+          compCtx.beginPath();
+          if (phase === 'out') compCtx.rect(0, 0, edge, h);
+          else compCtx.rect(w - edge, 0, edge, h);
+          compCtx.clip();
+          compCtx.drawImage(outCanvas, 0, 0, w, h);
+        } else if (activeTr === 'flash') {
+          const peak = Math.sin(progress * Math.PI);
+          compCtx.globalAlpha = Math.min(1, 0.15 + e * 0.85);
+          compCtx.filter = `brightness(${(1 + peak * 2.2).toFixed(2)}) saturate(${(1 - peak * 0.65).toFixed(2)})`;
+          compCtx.drawImage(outCanvas, 0, 0, w, h);
+        } else if (activeTr === 'glitch') {
+          const intensity = 1 - e;
+          const tick = Math.floor(progress * 18);
+          const jx = Math.sin(tick * 12.9898) * w * 0.08 * intensity;
+          const jy = Math.cos(tick * 78.233) * h * 0.03 * intensity;
+          const hue = Math.round(Math.sin(tick * 19.3) * 140 * intensity);
+          compCtx.globalAlpha = Math.min(1, 0.35 + e * 0.65);
+          compCtx.filter = `hue-rotate(${hue}deg) contrast(${(1 + intensity * 0.65).toFixed(2)}) saturate(${(1 + intensity * 0.9).toFixed(2)})`;
+          compCtx.drawImage(outCanvas, jx, jy, w, h);
+          if (intensity > 0.25) {
+            const sy = Math.floor(Math.abs(Math.sin(tick * 7.3)) * h * 0.72);
+            const sh = Math.max(12, Math.floor(h * (0.12 + intensity * 0.14)));
+            compCtx.drawImage(outCanvas, 0, sy, w, sh, -jx * 1.6, sy, w, sh);
+          }
+        }
+        compCtx.restore();
+        return true;
+      };
+
       if (overlapping.length > 1 && compCtx) {
         compCtx.fillStyle = '#000';
         compCtx.fillRect(0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
@@ -4678,12 +4782,12 @@ function getTimelineExportHooks() {
           });
         }
 
-        if (overlapping.length > 1 && compCtx) {
+        if (!drawLayerWithTransition(layer) && overlapping.length > 1 && compCtx) {
           compCtx.drawImage(outCanvas, 0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
         }
       }
 
-      return overlapping.length > 1 ? exportCompositeCanvas : outCanvas;
+      return overlapping.length > 1 || usedCompositeForTrans ? exportCompositeCanvas : outCanvas;
     },
     async mixAudio(totalDur, muteAudio) {
       if (muteAudio) return null;
