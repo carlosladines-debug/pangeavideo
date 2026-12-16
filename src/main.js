@@ -399,11 +399,15 @@ function positionStageSelectionBox() {
     return;
   }
   const rect = computeClipStageNormRect(clip);
-  const wPct = Math.max(8, (rect.right - rect.left) * 100);
-  const hPct = Math.max(8, (rect.bottom - rect.top) * 100);
+  const clampedLeft = Math.max(0, Math.min(0.92, rect.left));
+  const clampedTop = Math.max(0, Math.min(0.92, rect.top));
+  const clampedRight = Math.max(clampedLeft + 0.08, Math.min(1, rect.right));
+  const clampedBottom = Math.max(clampedTop + 0.08, Math.min(1, rect.bottom));
+  const wPct = (clampedRight - clampedLeft) * 100;
+  const hPct = (clampedBottom - clampedTop) * 100;
   selBox.style.inset = 'auto';
-  selBox.style.left = `${(rect.left * 100).toFixed(2)}%`;
-  selBox.style.top = `${(rect.top * 100).toFixed(2)}%`;
+  selBox.style.left = `${(clampedLeft * 100).toFixed(2)}%`;
+  selBox.style.top = `${(clampedTop * 100).toFixed(2)}%`;
   selBox.style.width = `${wPct.toFixed(2)}%`;
   selBox.style.height = `${hPct.toFixed(2)}%`;
 }
@@ -1305,8 +1309,11 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
 
   // Ensure the viewer stage is visible & properly sized whenever a video frame is ready
   const dropEl = $('dropzone');
+  const stageEl = $('canvasStage');
   const needsCanvasInit =
-    !dropEl?.classList.contains('loaded') || (canvas.width === 300 && canvas.height === 150);
+    !dropEl?.classList.contains('loaded') ||
+    (canvas.width === 300 && canvas.height === 150) ||
+    !stageEl?.style.width;
   if (dropEl && needsCanvasInit) {
     dropEl.classList.add('loaded');
     if ($('emptyState')) $('emptyState').style.display = 'none';
@@ -6109,9 +6116,10 @@ function findClipAtStagePoint(clientX, clientY) {
 }
 
 $('canvasStage')?.addEventListener('pointerdown', (ev) => {
-  if (ev.button !== 0) return;
+  if (ev.button !== 0 || isExportRendering) return;
   if (!$('dropzone')?.classList.contains('loaded') || compareEnabled || subjectPickMode) return;
   if (ev.target !== canvas && ev.target !== $('canvasStage') && ev.target !== $('stageSelectionBox')) return;
+  ev.preventDefault();
   const stageClip = findClipAtStagePoint(ev.clientX, ev.clientY);
   if (isClipTrackLocked(stageClip)) {
     toast('Canal bloqueado: desbloquea el canal para mover en la mesa de trabajo');
@@ -6121,6 +6129,11 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
     selectTimelineClip(stageClip.id, { skipRender: true });
     syncMultiSelectionClasses();
     positionStageSelectionBox();
+  }
+  if (stageClip?.subjectTrack || activeSubjectTrack) {
+    if (stageClip) stageClip.subjectTrack = null;
+    activeSubjectTrack = null;
+    $('subjectTrackStatus')?.classList.add('hidden');
   }
   $('canvasStage')?.classList.add('is-adjusting');
   const startX = ev.clientX;
@@ -6137,11 +6150,13 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
     if ($('reframeX')) $('reframeX').value = String(nx);
     if ($('reframeY')) $('reframeY').value = String(ny);
     requestRender();
+    positionStageSelectionBox();
   };
   const onUp = () => {
     $('canvasStage')?.classList.remove('is-adjusting');
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
     if (moved) {
       scheduleProjectSave();
       scheduleWorkspaceAutosave();
@@ -6149,12 +6164,13 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
   };
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 });
 
 // Interactive corner resize handles inside #canvasStage (30%..250% scale, strictly clipped inside format)
 document.querySelectorAll('[data-stage-handle]').forEach((handle) => {
   handle.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || isExportRendering) return;
     if (!$('dropzone')?.classList.contains('loaded') || !$('reframeZoom')) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -6167,6 +6183,12 @@ document.querySelectorAll('[data-stage-handle]').forEach((handle) => {
       selectTimelineClip(stageClip.id, { skipRender: true });
       syncMultiSelectionClasses();
     }
+    if (stageClip?.subjectTrack || activeSubjectTrack) {
+      if (stageClip) stageClip.subjectTrack = null;
+      activeSubjectTrack = null;
+      $('subjectTrackStatus')?.classList.add('hidden');
+    }
+    $('canvasStage')?.classList.add('is-adjusting');
     const corner = handle.dataset.stageHandle;
     const startX = ev.clientX;
     const startY = ev.clientY;
@@ -6181,10 +6203,13 @@ document.querySelectorAll('[data-stage-handle]').forEach((handle) => {
       const next = Math.max(30, Math.min(250, Math.round(origZoom + delta)));
       $('reframeZoom').value = String(next);
       requestRender();
+      positionStageSelectionBox();
     };
     const onUp = () => {
+      $('canvasStage')?.classList.remove('is-adjusting');
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       if (resized) {
         scheduleProjectSave();
         scheduleWorkspaceAutosave();
@@ -6192,6 +6217,7 @@ document.querySelectorAll('[data-stage-handle]').forEach((handle) => {
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   });
 });
 
