@@ -405,6 +405,8 @@ export function computeEffectiveSettings(state) {
     aspectRatio: state.aspectRatio || 'source',
     fitMode: state.fitMode === 'blur' ? 'blur' : 'cover',
     reframeX: clamp(Number(state.reframeX) || 0, -100, 100),
+    reframeY: clamp(Number(state.reframeY) || 0, -100, 100),
+    reframeZoom: clamp(Number(state.reframeZoom ?? 100) || 100, 30, 250),
     lutIntensity: clamp(Number(state.lutIntensity ?? 85) / 100, 0, 1),
   };
 }

@@ -165,6 +165,7 @@ let masterMuted = false;
 let suppressMainVideoEvents = false;
 let suppressNextContextMenu = false;
 let multiSelectedClipIds = new Set();
+let selectionAnchorClipId = null;
 let lastMasterPlayTickMs = 0;
 let activePlaybackClipId = null;
 const videoPool = new Map();
@@ -402,12 +403,10 @@ const SVG_ICONS = {
 
 function updateReframeExtrasVisibility() {
   const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
-  const fitMode = document.querySelector('[data-fit].active')?.dataset.fit || 'cover';
   $('reframeExtras')?.classList.remove('hidden');
-  $('reframeXWrap')?.classList.toggle('hidden', fitMode === 'blur');
-  $('reframeYWrap')?.classList.toggle('hidden', fitMode === 'blur');
-  $('reframeZoomWrap')?.classList.toggle('hidden', fitMode === 'blur');
-  $('quickReelCenterBtn')?.classList.toggle('hidden', aspectKey === '9:16');
+  $('reframeXWrap')?.classList.remove('hidden');
+  $('reframeYWrap')?.classList.remove('hidden');
+  $('reframeZoomWrap')?.classList.remove('hidden');
 
   // Safe zones: 9:16 shows TikTok/Instagram/YT Shorts (no full YouTube); 16:9 shows only YouTube; others hidden
   const szSection = $('safeZoneSection');
@@ -1555,6 +1554,7 @@ function syncSoundTabUi(clip) {
 function selectTimelineClip(clipId, { skipRender = false, preserveMulti = false } = {}) {
   selectedClipId = clipId;
   if (!preserveMulti) {
+    selectionAnchorClipId = clipId;
     multiSelectedClipIds.clear();
     if (clipId) addClipWithLinkedToSelection(clipId, multiSelectedClipIds);
   }
@@ -2082,6 +2082,10 @@ function renderMultiTrackTimeline() {
     row.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      if (suppressNextContextMenu) {
+        suppressNextContextMenu = false;
+        return;
+      }
       openTrackContextMenu(ev.clientX, ev.clientY, track);
     });
 
@@ -2329,25 +2333,36 @@ function renderMultiTrackTimeline() {
       el.addEventListener('pointerdown', (ev) => {
         // Right-button hold + sweep across clips to multi-select (including linked audio)
         if (ev.button === 2) {
+          ev.preventDefault();
           const startX = ev.clientX;
           const startY = ev.clientY;
           let swept = false;
           const sweepSet = new Set();
           addClipWithLinkedToSelection(clip.id, sweepSet);
 
+          const hitClipIdsAtPoint = (px, py) => {
+            const hits = [];
+            document.querySelectorAll('.timeline-clip[data-clip-id]').forEach((node) => {
+              const r = node.getBoundingClientRect();
+              if (px >= r.left && px <= r.right && py >= r.top && py <= r.bottom) {
+                if (node.dataset.clipId) hits.push(node.dataset.clipId);
+              }
+            });
+            return hits;
+          };
+
           const onSweepMove = (moveEv) => {
-            if (!swept && Math.hypot(moveEv.clientX - startX, moveEv.clientY - startY) > 6) {
+            if (!swept && Math.hypot(moveEv.clientX - startX, moveEv.clientY - startY) > 5) {
               swept = true;
               suppressNextContextMenu = true;
               multiSelectedClipIds = new Set(sweepSet);
               syncMultiSelectionClasses();
             }
             if (!swept) return;
-            const hit = document.elementFromPoint(moveEv.clientX, moveEv.clientY)?.closest('.timeline-clip[data-clip-id]');
-            if (hit?.dataset?.clipId) {
-              addClipWithLinkedToSelection(hit.dataset.clipId, multiSelectedClipIds);
-              syncMultiSelectionClasses();
+            for (const hitId of hitClipIdsAtPoint(moveEv.clientX, moveEv.clientY)) {
+              addClipWithLinkedToSelection(hitId, multiSelectedClipIds);
             }
+            syncMultiSelectionClasses();
           };
 
           const onSweepUp = () => {
@@ -2355,6 +2370,7 @@ function renderMultiTrackTimeline() {
             window.removeEventListener('pointerup', onSweepUp);
             if (swept) {
               selectedClipId = clip.id;
+              selectionAnchorClipId = clip.id;
               const videoCount = Array.from(multiSelectedClipIds).filter((id) => {
                 const c = timelineClips.find((x) => x.id === id);
                 return c && !c.isLinkedAudio;
@@ -2362,7 +2378,7 @@ function renderMultiTrackTimeline() {
               toast(`${videoCount} clip(s) seleccionados con su audio vinculado`);
               setTimeout(() => {
                 suppressNextContextMenu = false;
-              }, 80);
+              }, 120);
             }
           };
 
@@ -2375,7 +2391,34 @@ function renderMultiTrackTimeline() {
         ev.preventDefault();
         ev.stopPropagation();
 
-        if (ev.shiftKey || ev.metaKey || ev.ctrlKey) {
+        if (ev.shiftKey) {
+          const anchorId = selectionAnchorClipId || selectedClipId || clip.id;
+          const ordered = timelineClips
+            .filter((c) => !c.isLinkedAudio)
+            .sort((a, b) => (a.startSec || 0) - (b.startSec || 0));
+          const iA = ordered.findIndex((c) => c.id === anchorId);
+          const iB = ordered.findIndex((c) => c.id === clip.id);
+          if (iA >= 0 && iB >= 0) {
+            const lo = Math.min(iA, iB);
+            const hi = Math.max(iA, iB);
+            multiSelectedClipIds.clear();
+            for (let i = lo; i <= hi; i++) {
+              addClipWithLinkedToSelection(ordered[i].id, multiSelectedClipIds);
+            }
+          } else {
+            addClipWithLinkedToSelection(clip.id, multiSelectedClipIds);
+          }
+          selectTimelineClip(clip.id, { skipRender: true, preserveMulti: true });
+          syncMultiSelectionClasses();
+          const count = Array.from(multiSelectedClipIds).filter((id) => {
+            const c = timelineClips.find((x) => x.id === id);
+            return c && !c.isLinkedAudio;
+          }).length;
+          toast(`${count} clip(s) seleccionados en rango`);
+          return;
+        }
+
+        if (ev.metaKey || ev.ctrlKey) {
           if (multiSelectedClipIds.has(clip.id)) {
             multiSelectedClipIds.delete(clip.id);
             if (clip.linkedClipId) multiSelectedClipIds.delete(clip.linkedClipId);
@@ -3087,45 +3130,12 @@ $('cancelSubjectTrackBtn')?.addEventListener('click', () => {
   if (subjectTrackAbort) subjectTrackAbort.abort();
 });
 
-$('autoCenterSubjectBtn')?.addEventListener('click', async () => {
-  if (!currentFile || !video.videoWidth) {
-    toast('Primero carga un video');
-    return;
-  }
-  const centroid = await detectSubjectCentroid(video);
-  const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
-  const targetDims = computeTargetDimensions(video.videoWidth, video.videoHeight, 'source', aspectKey);
-  const reframe = computeSafeZoneSubjectReframe({
-    subjectX: centroid.x,
-    subjectY: centroid.y,
-    srcAspect: video.videoWidth / Math.max(1, video.videoHeight),
-    targetAspect: targetDims.width / Math.max(1, targetDims.height),
-    safeZone: activeSafeZone,
-    baseZoom: Math.max(114, Number($('reframeZoom')?.value) || 100),
-  });
-  activeSubjectTrack = null;
-  $('subjectTrackStatus')?.classList.add('hidden');
-  setSubjectReframeValues(reframe);
-  requestRender();
-  toast('Sujeto centrado en este fotograma');
-});
-
 $('resetSubjectFrameBtn')?.addEventListener('click', () => {
   activeSubjectTrack = null;
   $('subjectTrackStatus')?.classList.add('hidden');
   setSubjectReframeValues({ reframeX: 0, reframeY: 0, reframeZoom: 100 });
   requestRender();
   toast('Encuadre restablecido');
-});
-
-$('quickReelCenterBtn')?.addEventListener('click', () => {
-  document.querySelectorAll('[data-aspect]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.aspect === '9:16');
-  });
-  syncCanvasResolutionToAspect();
-  updateReframeExtrasVisibility();
-  updateExportPreviewInfo();
-  setSubjectPickMode(true);
 });
 
 // File loading & drag-and-drop
@@ -5896,6 +5906,10 @@ $('canvasStage')?.addEventListener('contextmenu', (ev) => {
 // Disable OS/browser native context menu globally; always use the app's own menu
 document.addEventListener('contextmenu', (ev) => {
   ev.preventDefault();
+  if (suppressNextContextMenu) {
+    suppressNextContextMenu = false;
+    return;
+  }
   if ($('contextMenu')?.contains(ev.target)) return;
   openContextMenu(ev.clientX, ev.clientY, [
     { label: masterPlaying ? 'Pausar reproducción' : 'Reproducir', shortcut: 'Espacio', onClick: togglePlay },

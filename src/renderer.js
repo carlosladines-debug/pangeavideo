@@ -356,7 +356,8 @@ vec3 applyVibrance(vec3 color, float vib) {
 vec2 mapReframeUv(vec2 outUv, out bool isBackground) {
   isBackground = false;
   float ratioDiff = abs(u_aspect - u_srcAspect);
-  if (ratioDiff < 0.015) return outUv;
+  bool hasManualReframe = abs(u_reframeX) > 0.001 || abs(u_reframeY) > 0.001 || abs(u_reframeZoom - 1.0) > 0.005;
+  if (ratioDiff < 0.015 && !hasManualReframe) return outUv;
 
   if (u_fitMode == 1) {
     // Contain inside target frame; outside area uses blurred background

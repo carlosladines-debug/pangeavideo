@@ -355,11 +355,6 @@
                 <button class="chip-btn" data-aspect="1:1" type="button">1:1</button>
               </div>
               <div id="reframeExtras" class="reframe-extras">
-                <div class="chip-row">
-                  <button class="chip-btn active" data-fit="cover" type="button">Recortar</button>
-                  <button class="chip-btn" data-fit="blur" type="button">Fondo blur CapCut</button>
-                </div>
-
                 <div class="subject-center-box">
                   <div class="subject-center-head">
                     <strong>Seguimiento automático de sujeto</strong>
@@ -368,15 +363,12 @@
                     </button>
                   </div>
                   <p class="subject-center-hint">
-                    Señala al sujeto sobre el video y el programa lo seguirá automáticamente en cualquier formato.
+                    Señala al sujeto sobre el video para seguirlo automáticamente, o ajusta libremente la posición y escala en el visor.
                   </p>
                   <div class="subject-track-actions">
                     <button id="pickSubjectTrackBtn" class="primary-btn subject-track-btn" type="button">
                       <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
-                      Señalar sujeto y seguir
-                    </button>
-                    <button id="autoCenterSubjectBtn" class="outline-btn subject-snap-btn" type="button" title="Centrar automáticamente este fotograma">
-                      Centrar 1 frame
+                      Encuadre automático (señalar sujeto)
                     </button>
                   </div>
                   <div id="subjectTrackProgressWrap" class="subject-track-progress hidden">
@@ -404,10 +396,6 @@
                   <input id="reframeZoom" type="range" min="30" max="250" value="100" />
                 </label>
               </div>
-              <button id="quickReelCenterBtn" class="mini-action-btn reel-shortcut-btn" type="button">
-                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-                Modo Reel 9:16 + Señalar sujeto
-              </button>
 
               <div id="safeZoneSection" class="hidden">
                 <div class="mini-label">Márgenes seguros (vista previa)</div>
