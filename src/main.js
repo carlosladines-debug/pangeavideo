@@ -7345,17 +7345,12 @@ $('mobileCopyLinkBtn')?.addEventListener('click', async () => {
 });
 
 $('mobileAccountBtn')?.addEventListener('click', () => {
-  $('mobileNoticeOverlay')?.classList.add('dismissed');
   const st = billing.getState();
   if (st.cloudEnabled && !st.user) {
     openAuthModal();
   } else {
     openUpgradeModal();
   }
-});
-
-$('mobileContinueBtn')?.addEventListener('click', () => {
-  $('mobileNoticeOverlay')?.classList.add('dismissed');
 });
 
 const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.1';

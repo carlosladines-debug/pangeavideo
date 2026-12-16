@@ -4027,71 +4027,125 @@ body.is-rendering #globalExportBar * {
 }
 
 /* Mobile desktop-recommended notice + responsive account/coupons modal */
+@keyframes mobileCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mobileAmbientPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.06);
+  }
+}
+
 .mobile-notice-overlay {
   display: none;
   position: fixed;
   inset: 0;
-  z-index: 1200;
-  background: rgba(11, 9, 10, 0.94);
-  backdrop-filter: blur(10px);
+  width: 100vw;
+  height: 100dvh;
+  z-index: 950;
+  background: #0d0b0c;
   padding: 20px;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
-.mobile-notice-overlay.dismissed {
-  display: none !important;
+.mobile-notice-overlay::before {
+  content: '';
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(237, 47, 0, 0.24), transparent 70%);
+  pointer-events: none;
+  animation: mobileAmbientPulse 5s ease-in-out infinite;
 }
 
 .mobile-notice-card {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  max-width: 390px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 24px 20px;
+  max-width: 370px;
+  background: linear-gradient(160deg, rgba(28, 23, 24, 0.96), rgba(17, 14, 15, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 26px 22px;
   text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(237, 47, 0, 0.14);
+  animation: mobileCardEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .mobile-notice-brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 14px;
   margin-bottom: 14px;
 }
 
 .mobile-notice-logo {
-  height: 22px;
+  height: 34px;
   width: auto;
   object-fit: contain;
+  display: block;
 }
 
-:root[data-theme='light'] .mobile-notice-logo {
-  filter: invert(1) hue-rotate(180deg) contrast(1.1);
+.mobile-notice-product {
+  text-align: left;
+  font: 800 11px/1.15 var(--font-sans);
+  letter-spacing: 1.8px;
+  color: #f6f1ef;
+}
+
+.mobile-notice-product small {
+  display: block;
+  font: 700 10px/1.25 var(--font-sans);
+  letter-spacing: 2.2px;
+  color: var(--brand);
 }
 
 .mobile-notice-version {
+  display: inline-block;
+  margin-bottom: 14px;
   font: 700 10px var(--font-mono);
   color: var(--brand);
   background: color-mix(in srgb, var(--brand) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
-  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--brand) 38%, transparent);
+  padding: 3px 10px;
   border-radius: 99px;
 }
 
 .mobile-notice-card h2 {
   margin: 0 0 10px;
-  font-size: 18px;
-  color: var(--ink);
+  font-size: 19px;
+  color: #f6f1ef;
 }
 
 .mobile-notice-card p {
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
+  line-height: 1.55;
+  color: #b7abaa;
+}
+
+.mobile-notice-card p strong {
+  color: #f6f1ef;
 }
 
 .mobile-notice-actions {
@@ -4100,21 +4154,28 @@ body.is-rendering #globalExportBar * {
   gap: 10px;
 }
 
-.mobile-continue-btn {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
 @media (max-width: 768px) {
-  .mobile-notice-overlay:not(.dismissed) {
+  html,
+  body {
+    overflow: hidden !important;
+    height: 100dvh !important;
+    width: 100vw !important;
+    overscroll-behavior: none;
+  }
+
+  .mobile-notice-overlay {
     display: flex;
+  }
+
+  #authModal,
+  #upgradeModal {
+    z-index: 1500;
   }
 
   .modal-card.upgrade-modal-card {
     width: calc(100vw - 20px);
     max-width: 100%;
-    max-height: 92vh;
+    max-height: 92dvh;
     overflow-y: auto;
     padding: 16px;
   }
