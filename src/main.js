@@ -1734,6 +1734,110 @@ async function addMediaFiles(fileList) {
   scheduleWorkspaceAutosave();
 }
 
+const TRANSITION_COLORS = {
+  fade: '#8b5cf6',
+  slide: '#06b6d4',
+  zoom: '#f59e0b',
+  wipe: '#10b981',
+  flash: '#f43f5e',
+};
+
+const waveformCache = new Map();
+const waveformPending = new Set();
+let sharedWaveformCtx = null;
+
+function buildFallbackWaveform(seedName = 'audio', buckets = 120) {
+  let h = 2166136261;
+  for (let i = 0; i < seedName.length; i++) {
+    h ^= seedName.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const peaks = new Float32Array(buckets);
+  for (let i = 0; i < buckets; i++) {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    const n = ((h >>> 0) % 100) / 100;
+    peaks[i] = 0.18 + n * 0.68;
+  }
+  return peaks;
+}
+
+function getWaveformPeaksForClip(clip) {
+  const key = clip.mediaId || clip.url || clip.name;
+  if (!key) return null;
+  if (waveformCache.has(key)) return waveformCache.get(key);
+
+  if (!waveformPending.has(key) && (clip.file || clip.url)) {
+    waveformPending.add(key);
+    (async () => {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) throw new Error('no-audio-ctx');
+        if (!sharedWaveformCtx) sharedWaveformCtx = new AudioCtx();
+
+        let buf;
+        if (clip.file && typeof clip.file.slice === 'function') {
+          const cap = Math.min(clip.file.size, 64 * 1024 * 1024);
+          buf = await clip.file.slice(0, cap).arrayBuffer();
+        } else if (clip.url) {
+          const res = await fetch(clip.url);
+          buf = await res.arrayBuffer();
+        }
+        if (!buf || !buf.byteLength) throw new Error('empty');
+        const audioBuf = await sharedWaveformCtx.decodeAudioData(buf.slice(0));
+        const ch = audioBuf.getChannelData(0);
+        const buckets = 140;
+        const step = Math.max(1, Math.floor(ch.length / buckets));
+        const peaks = new Float32Array(buckets);
+        let maxPeak = 0.001;
+        for (let b = 0; b < buckets; b++) {
+          const start = b * step;
+          const end = Math.min(ch.length, start + step);
+          let peak = 0;
+          const stride = Math.max(1, Math.floor((end - start) / 32));
+          for (let i = start; i < end; i += stride) {
+            const v = Math.abs(ch[i]);
+            if (v > peak) peak = v;
+          }
+          peaks[b] = peak;
+          if (peak > maxPeak) maxPeak = peak;
+        }
+        for (let b = 0; b < buckets; b++) {
+          peaks[b] = Math.max(0.08, Math.min(1, peaks[b] / maxPeak));
+        }
+        waveformCache.set(key, peaks);
+      } catch {
+        waveformCache.set(key, buildFallbackWaveform(clip.name || key, 140));
+      } finally {
+        waveformPending.delete(key);
+        scheduleTimelineRender();
+      }
+    })();
+  }
+  return null;
+}
+
+function buildClipWaveformSvg(clip, widthPx) {
+  const peaks = getWaveformPeaksForClip(clip);
+  if (!peaks || !peaks.length) return '';
+  const dur = Math.max(0.1, Number(clip.duration) || 1);
+  const startRatio = Math.max(0, Math.min(1, (clip.inSec || 0) / dur));
+  const endRatio = Math.max(startRatio + 0.01, Math.min(1, (clip.outSec || dur) / dur));
+  const barCount = Math.max(12, Math.min(110, Math.floor(widthPx / 4)));
+  const bars = [];
+  for (let i = 0; i < barCount; i++) {
+    const t = startRatio + (i / Math.max(1, barCount - 1)) * (endRatio - startRatio);
+    const idx = Math.min(peaks.length - 1, Math.max(0, Math.floor(t * (peaks.length - 1))));
+    const h = Math.round(peaks[idx] * 86);
+    const y = Math.round((100 - h) / 2);
+    const x = ((i / barCount) * 100).toFixed(2);
+    const w = (70 / barCount).toFixed(2);
+    bars.push(`<rect x="${x}%" y="${y}%" width="${w}%" height="${h}%" rx="0.5"/>`);
+  }
+  return `<svg class="timeline-clip-wave" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bars.join('')}</svg>`;
+}
+
 function renderMultiTrackTimeline() {
   const dock = $('timelineDock');
   const ruler = $('timelineRuler');
@@ -1955,24 +2059,98 @@ function renderMultiTrackTimeline() {
     const clips = getTrackClips(timelineClips, track.id);
     clips.forEach((clip) => {
       const span = getClipSpan(clip);
+      const clipWidthPx = Math.max(24, span * timelinePxPerSec);
       const el = document.createElement('div');
       el.className = `timeline-clip${clip.id === selectedClipId ? ' selected' : ''}${track.locked ? ' locked' : ''}`;
       el.style.left = `${(clip.startSec || 0) * timelinePxPerSec}px`;
-      el.style.width = `${Math.max(24, span * timelinePxPerSec)}px`;
+      el.style.width = `${clipWidthPx}px`;
       el.style.setProperty('--clip-color', clip.color || '#ed2f00');
-      const inBadge = clip.transitionIn && clip.transitionIn.type !== 'none'
-        ? `<span class="timeline-clip-trans" title="Transición inicio: ${clip.transitionIn.type}">IN</span>`
-        : '';
-      const outBadge = clip.transitionOut && clip.transitionOut.type !== 'none'
-        ? `<span class="timeline-clip-trans" title="Transición fin: ${clip.transitionOut.type}">OUT</span>`
-        : '';
+
+      const buildTransZone = (side, tr) => {
+        if (!tr || tr.type === 'none') return '';
+        const dur = Math.max(0.15, Number(tr.duration) || 0.8);
+        const wPx = Math.min(clipWidthPx * 0.65, Math.max(18, dur * timelinePxPerSec));
+        const col = TRANSITION_COLORS[tr.type] || '#8b5cf6';
+        return `<div class="timeline-trans-zone ${side}" style="width:${wPx.toFixed(1)}px;--trans-color:${col}" title="Transición ${tr.type} (${dur.toFixed(1)}s) · Arrastra el borde para ajustar duración">
+          <span>${tr.type} ${dur.toFixed(1)}s</span>
+          <span class="timeline-trans-resize" data-trans-resize="${side}"></span>
+        </div>`;
+      };
+
+      const waveHtml = track.kind === 'audio' ? buildClipWaveformSvg(clip, clipWidthPx) : '';
+      const inZone = buildTransZone('in', clip.transitionIn);
+      const outZone = buildTransZone('out', clip.transitionOut);
+
       el.innerHTML = `
+        ${waveHtml}
         <span class="timeline-clip-handle left" title="Arrastra para recortar/estirar inicio"></span>
-        ${inBadge}
-        <span class="timeline-clip-label">${clip.name} (${span.toFixed(1)}s)</span>
-        ${outBadge}
+        ${inZone}
+        <span class="timeline-clip-label">${escapeHtml(clip.name)} (${span.toFixed(1)}s)</span>
+        ${outZone}
         <span class="timeline-clip-handle right" title="Arrastra para recortar/estirar fin"></span>
       `;
+
+      // Interactive drag-to-resize transition duration directly on the clip
+      el.querySelectorAll('[data-trans-resize]').forEach((tHandle) => {
+        tHandle.addEventListener('pointerdown', (ev) => {
+          if (ev.button !== 0 || track.locked) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const side = tHandle.dataset.transResize;
+          const trObj = side === 'in' ? clip.transitionIn : clip.transitionOut;
+          if (!trObj) return;
+          const startX = ev.clientX;
+          const origDur = Math.max(0.15, Number(trObj.duration) || 0.8);
+          const maxDur = Math.min(4.0, Math.max(0.25, span * 0.6));
+          const zoneEl = tHandle.parentElement;
+          const labelSpan = zoneEl?.querySelector('span');
+          let nextDur = origDur;
+          let pushed = false;
+
+          const onMove = (moveEv) => {
+            if (!pushed) {
+              pushTimelineHistory();
+              pushed = true;
+            }
+            const dxSec = (moveEv.clientX - startX) / timelinePxPerSec;
+            nextDur = Math.max(0.15, Math.min(maxDur, Number((origDur + (side === 'in' ? dxSec : -dxSec)).toFixed(2))));
+            trObj.duration = nextDur;
+            if (zoneEl) {
+              const wPx = Math.min(clipWidthPx * 0.65, Math.max(18, nextDur * timelinePxPerSec));
+              zoneEl.style.width = `${wPx.toFixed(1)}px`;
+            }
+            if (labelSpan) labelSpan.textContent = `${trObj.type} ${nextDur.toFixed(1)}s`;
+          };
+
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            if (pushed) {
+              // Sync adjacent clip's paired seam transition if touching
+              const tClips = getTrackClips(timelineClips, track.id);
+              const idx = tClips.findIndex((c) => c.id === clip.id);
+              if (side === 'in' && idx > 0) {
+                const prev = tClips[idx - 1];
+                if (prev.transitionOut && Math.abs(getClipEndSec(prev) - (clip.startSec || 0)) < 0.35) {
+                  prev.transitionOut.duration = nextDur;
+                }
+              } else if (side === 'out' && idx >= 0 && idx < tClips.length - 1) {
+                const next = tClips[idx + 1];
+                if (next.transitionIn && Math.abs(getClipEndSec(clip) - (next.startSec || 0)) < 0.35) {
+                  next.transitionIn.duration = nextDur;
+                }
+              }
+              renderMultiTrackTimeline();
+              scheduleProjectSave();
+              scheduleWorkspaceAutosave();
+              toast(`Duración de transición: ${nextDur.toFixed(1)}s`);
+            }
+          };
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      });
 
       // Accept dragged transitions onto start (left half) or end (right half) of this clip
       el.addEventListener('dragover', (ev) => {

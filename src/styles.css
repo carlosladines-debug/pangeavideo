@@ -3424,6 +3424,82 @@ kbd {
   display: none !important;
 }
 
+/* Colored, stretchable transition zones inside timeline clips */
+.timeline-clip-label {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.timeline-clip-wave {
+  position: absolute;
+  inset: 2px 0;
+  width: 100%;
+  height: calc(100% - 4px);
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.45;
+  color: color-mix(in srgb, var(--clip-color, #38bdf8) 70%, #ffffff);
+}
+
+.timeline-trans-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  padding: 2px 5px;
+  font: 700 8.5px var(--font-mono);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  pointer-events: auto;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.timeline-trans-zone.in {
+  left: 0;
+  border-right: 2px solid var(--trans-color, #8b5cf6);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--trans-color, #8b5cf6) 62%, transparent),
+    color-mix(in srgb, var(--trans-color, #8b5cf6) 20%, transparent)
+  );
+}
+
+.timeline-trans-zone.out {
+  right: 0;
+  justify-content: flex-end;
+  border-left: 2px solid var(--trans-color, #8b5cf6);
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--trans-color, #8b5cf6) 62%, transparent),
+    color-mix(in srgb, var(--trans-color, #8b5cf6) 20%, transparent)
+  );
+}
+
+.timeline-trans-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  z-index: 4;
+}
+
+.timeline-trans-zone.in .timeline-trans-resize {
+  right: -4px;
+}
+
+.timeline-trans-zone.out .timeline-trans-resize {
+  left: -4px;
+}
+
+.timeline-trans-resize:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .timeline-clip-trans {
   font: 700 8.5px var(--font-mono);
   padding: 1px 4px;
