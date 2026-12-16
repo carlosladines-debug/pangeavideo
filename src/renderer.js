@@ -1002,11 +1002,7 @@ function createWebGL2Engine(canvas) {
           srcH === lastTexHeight &&
           srcTime === lastTexTime;
         if (!canReuseTex) {
-          if (lastTexSource !== null && srcW === lastTexWidth && srcH === lastTexHeight) {
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
-          } else {
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-          }
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
           lastTexSource = source;
           lastTexWidth = srcW;
           lastTexHeight = srcH;

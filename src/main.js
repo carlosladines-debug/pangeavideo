@@ -523,6 +523,13 @@ function resetEditorStageForFreshProject() {
 
   $('dropzone')?.classList.remove('loaded');
   if ($('emptyState')) $('emptyState').style.display = '';
+  const stageEl = $('canvasStage');
+  if (stageEl) {
+    stageEl.style.left = '';
+    stageEl.style.top = '';
+    stageEl.style.width = '';
+    stageEl.style.height = '';
+  }
   $('changeVideoBtn')?.classList.add('hidden');
   $('screenshotBtn')?.classList.add('hidden');
   $('neuralPreviewBtn')?.classList.add('hidden');
@@ -606,6 +613,12 @@ function loadProjectIntoEditor(project, { skipSnapshot = false } = {}) {
     updateUndoRedoButtons();
 
     if (currentVideoUrl) {
+      $('dropzone')?.classList.add('loaded');
+      if ($('emptyState')) $('emptyState').style.display = 'none';
+      $('changeVideoBtn')?.classList.remove('hidden');
+      $('screenshotBtn')?.classList.remove('hidden');
+      $('neuralPreviewBtn')?.classList.remove('hidden');
+      if ($('fileLabel')) $('fileLabel').textContent = currentFile?.name || project.fileName || 'Proyecto activo';
       suppressMainVideoEvents = true;
       try {
         video.src = currentVideoUrl;
@@ -613,12 +626,16 @@ function loadProjectIntoEditor(project, { skipSnapshot = false } = {}) {
       } finally {
         suppressMainVideoEvents = false;
       }
-      $('dropzone')?.classList.add('loaded');
-      if ($('emptyState')) $('emptyState').style.display = 'none';
-      $('changeVideoBtn')?.classList.remove('hidden');
-      $('screenshotBtn')?.classList.remove('hidden');
-      $('neuralPreviewBtn')?.classList.remove('hidden');
-      if ($('fileLabel')) $('fileLabel').textContent = currentFile?.name || project.fileName || 'Proyecto activo';
+      video.addEventListener(
+        'loadeddata',
+        () => {
+          syncCanvasResolutionToAspect();
+          positionOverlays();
+          forceNextTextureUpload = true;
+          renderCurrentFrame();
+        },
+        { once: true }
+      );
     } else {
       $('dropzone')?.classList.remove('loaded');
       if ($('emptyState')) $('emptyState').style.display = '';
@@ -687,6 +704,18 @@ function getActivePlaybackClipAndSource() {
   return { vPos: null, clip: null, isGap: false };
 }
 
+let videoPoolHost = null;
+function getVideoPoolHost() {
+  if (!videoPoolHost) {
+    videoPoolHost = document.createElement('div');
+    videoPoolHost.setAttribute('aria-hidden', 'true');
+    videoPoolHost.style.cssText =
+      'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0.001;pointer-events:none;overflow:hidden;';
+    document.body.appendChild(videoPoolHost);
+  }
+  return videoPoolHost;
+}
+
 function getVideoElementForClip(clip) {
   if (!clip || !clip.url) return video;
   if (clip.url === currentVideoUrl && video.src) return video;
@@ -694,7 +723,7 @@ function getVideoElementForClip(clip) {
   if (!el) {
     el = document.createElement('video');
     el.playsInline = true;
-    el.preload = 'metadata';
+    el.preload = 'auto';
     el.src = clip.url;
     const onPoolFrameReady = () => {
       if (!masterPlaying) {
@@ -704,6 +733,7 @@ function getVideoElementForClip(clip) {
     };
     el.addEventListener('seeked', onPoolFrameReady);
     el.addEventListener('loadeddata', onPoolFrameReady);
+    getVideoPoolHost().appendChild(el);
     videoPool.set(clip.url, el);
   }
   return el;
@@ -774,6 +804,21 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   const srcEl = activeClip ? getVideoElementForClip(activeClip) : video;
   if (!srcEl || !srcEl.videoWidth || srcEl.readyState < 2) return;
 
+  // Ensure the viewer stage is visible & properly sized whenever a video frame is ready
+  const dropEl = $('dropzone');
+  if (dropEl && !dropEl.classList.contains('loaded')) {
+    dropEl.classList.add('loaded');
+    if ($('emptyState')) $('emptyState').style.display = 'none';
+    const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
+    const dims = computeTargetDimensions(srcEl.videoWidth, srcEl.videoHeight, 'source', aspectKey);
+    const previewDims = capPreviewDimensions(dims.width, dims.height);
+    if (canvas.width !== previewDims.width || canvas.height !== previewDims.height) {
+      canvas.width = previewDims.width;
+      canvas.height = previewDims.height;
+    }
+    positionOverlays();
+  }
+
   // Apply per-clip intro / outro transition strictly clipped inside #canvasStage
   if (!transitionPreviewRaf && activeClip && vPos) {
     const span = getClipSpan(activeClip);
@@ -803,8 +848,8 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
 
   renderer.render(srcEl, clipSettings, srcTime, {
     splitPos,
-    reuseSourceTexture: !forceUpload,
-    forceUpload,
+    reuseSourceTexture: !masterPlaying && !forceUpload,
+    forceUpload: masterPlaying || forceUpload,
     subjectTrack: activeClip?.subjectTrack || activeSubjectTrack,
   });
 }
@@ -2542,9 +2587,9 @@ function loadFile(selected) {
     if (initialized || !video.videoWidth || video.readyState < 2) return;
     initialized = true;
 
-    syncCanvasResolutionToAspect();
     $('dropzone').classList.add('loaded');
     $('emptyState').style.display = 'none';
+    syncCanvasResolutionToAspect();
     $('changeVideoBtn').classList.remove('hidden');
     $('screenshotBtn').classList.remove('hidden');
     $('neuralPreviewBtn').classList.remove('hidden');
@@ -2562,6 +2607,10 @@ function loadFile(selected) {
     // Register video in project Media Library & initialize V1 clip if timeline empty
     probeMediaAsset(selected)
       .then((asset) => {
+        if (asset.url && asset.url !== loadedUrl) {
+          URL.revokeObjectURL(asset.url);
+          asset.url = loadedUrl;
+        }
         if (!mediaAssets.some((m) => m.name === asset.name && m.size === asset.size)) {
           mediaAssets.unshift(asset);
         }
