@@ -1002,7 +1002,11 @@ function createWebGL2Engine(canvas) {
           srcH === lastTexHeight &&
           srcTime === lastTexTime;
         if (!canReuseTex) {
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          if (lastTexSource !== null && srcW === lastTexWidth && srcH === lastTexHeight) {
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          } else {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          }
           lastTexSource = source;
           lastTexWidth = srcW;
           lastTexHeight = srcH;
@@ -1079,6 +1083,11 @@ function createWebGL2Engine(canvas) {
         gl.uniform1f(uniforms.u_effectIntensity, effective.effectIntensity);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      },
+      clear() {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
       },
       dispose() {
         gl.deleteTexture(texture);
@@ -1221,6 +1230,10 @@ function createCanvas2DEngine(canvas) {
         ctx.fillRect(splitX - 1, 0, 2, height);
       }
     },
+    clear() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    },
     dispose() {},
   };
 }
@@ -1274,11 +1287,13 @@ export function renderFilterThumbnails(previewSource, container = document) {
   const { canvas: gpuThumb, renderer: gpuRenderer } = getThumbnailRenderer();
   const thumbCanvases = container.querySelectorAll('[data-preview]');
 
-  thumbCanvases.forEach((thumb) => {
+  thumbCanvases.forEach((thumb, idx) => {
     const name = thumb.dataset.preview;
     if (!(name in FILTER_PRESETS)) return;
-    thumb.width = 240;
-    thumb.height = 135;
+    if (thumb.width !== 240 || thumb.height !== 135) {
+      thumb.width = 240;
+      thumb.height = 135;
+    }
     const tCtx = thumb.getContext('2d');
     if (!tCtx) return;
 
@@ -1292,7 +1307,8 @@ export function renderFilterThumbnails(previewSource, container = document) {
         filterIntensity: 95,
         lens: 'none',
       },
-      0.5
+      0.5,
+      { reuseSourceTexture: idx > 0 }
     );
     tCtx.clearRect(0, 0, 240, 135);
     tCtx.drawImage(gpuThumb, 0, 0, 240, 135);

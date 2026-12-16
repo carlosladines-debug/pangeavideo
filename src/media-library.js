@@ -38,10 +38,15 @@ export async function probeMediaAsset(file, existingId = null) {
       const audio = document.createElement('audio');
       audio.preload = 'metadata';
       audio.src = url;
+      let settled = false;
       const done = (d) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(safetyTimer);
         audio.removeAttribute('src');
         resolve(Number.isFinite(d) && d > 0 ? d : 5);
       };
+      const safetyTimer = setTimeout(() => done(5), 5000);
       audio.addEventListener('loadedmetadata', () => done(audio.duration), { once: true });
       audio.addEventListener('error', () => done(5), { once: true });
     });
@@ -86,10 +91,15 @@ export async function probeMediaAsset(file, existingId = null) {
     const finish = (info) => {
       if (settled) return;
       settled = true;
+      clearTimeout(loadSafetyTimer);
       v.removeAttribute('src');
       v.load();
       resolve(info);
     };
+    const loadSafetyTimer = setTimeout(
+      () => finish({ duration: 5, width: 0, height: 0, thumbnailDataUrl: null }),
+      5000
+    );
     v.addEventListener(
       'loadeddata',
       () => {

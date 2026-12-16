@@ -552,7 +552,7 @@ export function createLinkedVideoAudioPair(videoClipOptions, tracks = []) {
   const audioClip = createTimelineClip({
     file: videoClip.file,
     url: videoClip.url,
-    name: `🔊 ${videoClip.name}`,
+    name: `Audio · ${videoClip.name}`,
     duration: videoClip.duration,
     inSec: videoClip.inSec,
     outSec: videoClip.outSec,
