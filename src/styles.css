@@ -3028,8 +3028,13 @@ kbd {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 7px;
+  width: 10px;
   cursor: ew-resize;
+  transition: background 0.12s;
+}
+
+.timeline-clip-handle:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .timeline-clip-handle.left {
@@ -3177,4 +3182,95 @@ kbd {
 .reel-shortcut-btn {
   width: 100%;
   margin-top: 6px;
+}
+
+.ui-ico {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.icon-only-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+}
+
+.privacy-pill {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel2) 85%, transparent);
+  border: 1px solid var(--line);
+}
+
+/* Medios: Vista Lista */
+.media-assets-list.list-view {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.media-assets-list.list-view .media-asset-card {
+  aspect-ratio: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 7px;
+  gap: 7px;
+}
+
+.media-assets-list.list-view .media-asset-thumb {
+  position: static;
+  width: 34px;
+  height: 24px;
+  border-radius: 4px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.media-assets-list.list-view .media-asset-badges {
+  display: none;
+}
+
+.media-assets-list.list-view .media-asset-scrim {
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.media-assets-list.list-view .media-asset-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.media-assets-list.list-view .media-asset-info strong {
+  color: var(--text);
+}
+
+.media-assets-list.list-view .media-asset-info small {
+  color: var(--muted);
+}
+
+.media-assets-list.list-view .media-asset-actions {
+  margin-top: 0;
+}
+
+.transition-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
 }

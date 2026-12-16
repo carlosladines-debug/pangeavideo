@@ -70,6 +70,7 @@ import {
   syncLinkedAudioClip,
   toggleTrackFlag,
 } from '../src/timeline.js';
+import { encodeAnimatedGif } from '../src/gif-encoder.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -536,4 +537,13 @@ test('linked video+audio pairs match V1->A1 and V2->A2 automatically', () => {
   assert.equal(tracks.some((t) => t.id === 'A2'), true);
   assert.equal(clips.find((c) => c.id === p1.audioClip.id).trackId, 'A2');
   assert.equal(clips.find((c) => c.id === p1.audioClip.id).startSec, 3);
+});
+
+test('encodeAnimatedGif produces valid GIF89a binary with trailer', () => {
+  const frame1 = new Uint8ClampedArray(4 * 4 * 4).fill(255);
+  const frame2 = new Uint8ClampedArray(4 * 4 * 4).fill(0);
+  const gif = encodeAnimatedGif({ width: 4, height: 4, frames: [frame1, frame2], delayCs: 10 });
+  const header = String.fromCharCode(...gif.slice(0, 6));
+  assert.equal(header, 'GIF89a');
+  assert.equal(gif[gif.length - 1], 0x3b);
 });

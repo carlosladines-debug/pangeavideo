@@ -295,6 +295,22 @@ function syncCanvasResolutionToAspect() {
   positionOverlays();
 }
 
+let mediaViewMode = 'grid';
+let transitionPreviewState = null;
+let transitionPreviewRaf = null;
+let autosaveTimer = null;
+
+const SVG_ICONS = {
+  lock: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  unlock: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+  eye: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+  vol: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+  mute: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+  audio: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+  video: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>',
+};
+
 function updateReframeExtrasVisibility() {
   const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
   const fitMode = document.querySelector('[data-fit].active')?.dataset.fit || 'cover';
@@ -303,6 +319,30 @@ function updateReframeExtrasVisibility() {
   $('reframeYWrap')?.classList.toggle('hidden', fitMode === 'blur');
   $('reframeZoomWrap')?.classList.toggle('hidden', fitMode === 'blur');
   $('quickReelCenterBtn')?.classList.toggle('hidden', aspectKey === '9:16');
+
+  // Safe zones: 9:16 shows TikTok/Instagram/YT Shorts (no full YouTube); 16:9 shows only YouTube; others hidden
+  const szSection = $('safeZoneSection');
+  if (szSection) {
+    const showSafeZones = aspectKey === '9:16' || aspectKey === '16:9';
+    szSection.classList.toggle('hidden', !showSafeZones);
+    document.querySelectorAll('[data-safezone]').forEach((btn) => {
+      const mode = btn.dataset.safezone;
+      if (aspectKey === '9:16') {
+        btn.classList.toggle('hidden', mode === 'youtube');
+      } else if (aspectKey === '16:9') {
+        btn.classList.toggle('hidden', mode !== 'none' && mode !== 'youtube');
+      }
+    });
+    const invalid916 = aspectKey === '9:16' && activeSafeZone === 'youtube';
+    const invalid169 = aspectKey === '16:9' && activeSafeZone !== 'none' && activeSafeZone !== 'youtube';
+    if (!showSafeZones || invalid916 || invalid169) {
+      activeSafeZone = 'none';
+      document.querySelectorAll('[data-safezone]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.safezone === 'none');
+      });
+      renderSafeZoneOverlay($('safeZoneOverlay'), 'none');
+    }
+  }
 }
 
 function applyStateToUi(settings) {
@@ -461,15 +501,16 @@ function getVideoElementForClip(clip) {
   return el;
 }
 
-function pauseAllPoolVideos(exceptEl = null) {
+function pauseAllPoolVideos(activeSet = null) {
+  const keep = activeSet instanceof Set ? activeSet : activeSet ? new Set([activeSet]) : new Set();
   suppressMainVideoEvents = true;
   try {
-    if (video !== exceptEl && !video.paused) video.pause();
+    if (!keep.has(video) && !video.paused) video.pause();
   } finally {
     suppressMainVideoEvents = false;
   }
   for (const el of videoPool.values()) {
-    if (el !== exceptEl && !el.paused) el.pause();
+    if (!keep.has(el) && !el.paused) el.pause();
   }
 }
 
@@ -556,38 +597,52 @@ function startPlaybackLoop() {
       return;
     }
 
-    const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
-    if (vPos && !vPos.isGap && vPos.clip) {
-      const srcEl = getVideoElementForClip(vPos.clip);
-      pauseAllPoolVideos(srcEl);
-      const linkedAudio = vPos.clip.linkedClipId
-        ? timelineClips.find((c) => c.id === vPos.clip.linkedClipId)
-        : null;
-      const matchingAudioTrack = timelineTracks.find(
-        (t) => t.id === (linkedAudio?.trackId || getMatchingAudioTrackId(vPos.track?.id || 'V1'))
-      );
-      const clipVol = ((linkedAudio ? linkedAudio.volume : vPos.clip.volume) ?? 100) / 100;
-      const masterVol = (Number($('volumeSlider')?.value ?? 100) || 0) / 100;
-      srcEl.volume = Math.min(1, Math.max(0, clipVol * masterVol));
-      srcEl.muted = Boolean(
-        vPos.track?.muted ||
-          matchingAudioTrack?.muted ||
-          vPos.clip.muted ||
-          linkedAudio?.muted ||
-          video.muted ||
-          masterVol === 0
-      );
+    // Play all overlapping visible video clips so audio+video continue simultaneously on stacked clips
+    const activeVideoClips = [];
+    for (const track of timelineTracks) {
+      if (track.kind !== 'video' || track.hidden) continue;
+      const tClips = getTrackClips(timelineClips, track.id);
+      if (!tClips.length) continue;
+      const pos = resolveTimelinePosition(tClips, timelinePlayheadSec);
+      if (pos && !pos.isGap && pos.clip) {
+        activeVideoClips.push({ track, clip: pos.clip, sourceTime: pos.sourceTime });
+      }
+    }
 
-      if (Math.abs((srcEl.currentTime || 0) - vPos.sourceTime) > 0.22) {
-        try {
-          srcEl.currentTime = vPos.sourceTime;
-        } catch {
-          // ignore seek error
+    if (activeVideoClips.length > 0) {
+      const keepPlaying = new Set();
+      const masterVol = (Number($('volumeSlider')?.value ?? 100) || 0) / 100;
+      for (const item of activeVideoClips) {
+        const srcEl = getVideoElementForClip(item.clip);
+        keepPlaying.add(srcEl);
+        const linkedAudio = item.clip.linkedClipId
+          ? timelineClips.find((c) => c.id === item.clip.linkedClipId)
+          : null;
+        const matchingAudioTrack = timelineTracks.find(
+          (t) => t.id === (linkedAudio?.trackId || getMatchingAudioTrackId(item.track.id))
+        );
+        const clipVol = ((linkedAudio ? linkedAudio.volume : item.clip.volume) ?? 100) / 100;
+        srcEl.volume = Math.min(1, Math.max(0, clipVol * masterVol));
+        srcEl.muted = Boolean(
+          item.track.muted ||
+            matchingAudioTrack?.muted ||
+            item.clip.muted ||
+            linkedAudio?.muted ||
+            video.muted ||
+            masterVol === 0
+        );
+        if (Math.abs((srcEl.currentTime || 0) - item.sourceTime) > 0.22) {
+          try {
+            srcEl.currentTime = item.sourceTime;
+          } catch {
+            // ignore seek error
+          }
+        }
+        if (srcEl.paused) {
+          srcEl.play().catch(() => {});
         }
       }
-      if (srcEl.paused) {
-        srcEl.play().catch(() => {});
-      }
+      pauseAllPoolVideos(keepPlaying);
     } else {
       pauseAllPoolVideos(null);
     }
@@ -614,6 +669,7 @@ function requestRender() {
   if (sel) {
     sel.settings = readUiState();
   }
+  scheduleWorkspaceAutosave();
   if (masterPlaying) return;
   if (pendingRenderRaf !== null) return;
   pendingRenderRaf = requestAnimationFrame(() => {
@@ -1021,6 +1077,7 @@ function renderMediaLibrary() {
   dock?.classList.toggle('hidden', !showDock);
   splitter?.classList.toggle('hidden', !showDock);
 
+  list.classList.toggle('list-view', mediaViewMode === 'list');
   list.innerHTML = '';
   mediaAssets.forEach((asset) => {
     const card = document.createElement('div');
@@ -1031,12 +1088,12 @@ function renderMediaLibrary() {
     const fmtTag = extMatch ? extMatch[1].toUpperCase() : asset.kind === 'audio' ? 'AUDIO' : 'VIDEO';
     const thumbHtml = asset.thumbnailDataUrl
       ? `<img class="media-asset-thumb" src="${asset.thumbnailDataUrl}" alt="${asset.name}" />`
-      : `<div class="media-asset-thumb">${asset.kind === 'audio' ? '🎵' : '🎬'}</div>`;
+      : `<div class="media-asset-thumb">${asset.kind === 'audio' ? SVG_ICONS.audio : SVG_ICONS.video}</div>`;
 
     const actionHtml =
       asset.status === 'missing'
         ? `<button class="mini-action-btn" type="button" data-relink-asset="${asset.id}">Re-vincular</button>`
-        : `<button class="mini-action-btn" type="button" data-add-asset="${asset.id}" title="Añadir al canal">+ Canal</button>`;
+        : `<button class="mini-action-btn" type="button" data-add-asset="${asset.id}" title="Añadir al canal">+</button>`;
 
     card.innerHTML = `
       ${thumbHtml}
@@ -1047,7 +1104,7 @@ function renderMediaLibrary() {
       <div class="media-asset-scrim">
         <div class="media-asset-info">
           <strong title="${asset.name}">${asset.name}</strong>
-          <small>${asset.kind === 'audio' ? 'Audio' : `${asset.width || '?'}×${asset.height || '?'}`}</small>
+          <small>${asset.kind === 'audio' ? `Audio · ${formatTime(asset.duration)}` : `${fmtTag} · ${formatTime(asset.duration)}`}</small>
         </div>
         <div class="media-asset-actions">
           ${actionHtml}
@@ -1259,7 +1316,7 @@ function renderMultiTrackTimeline() {
     header.className = 'timeline-track-header';
     const hideBtnHtml =
       track.kind === 'video'
-        ? `<button class="timeline-track-ctrl-btn ${track.hidden ? 'active' : ''}" type="button" data-track-flag="hidden" data-track-id="${track.id}" title="${track.hidden ? 'Mostrar canal' : 'Ocultar canal'}">${track.hidden ? '🙈' : '👁'}</button>`
+        ? `<button class="timeline-track-ctrl-btn ${track.hidden ? 'active' : ''}" type="button" data-track-flag="hidden" data-track-id="${track.id}" title="${track.hidden ? 'Mostrar canal' : 'Ocultar canal'}">${track.hidden ? SVG_ICONS.eyeOff : SVG_ICONS.eye}</button>`
         : '';
     header.innerHTML = `
       <div class="timeline-track-title-row">
@@ -1267,9 +1324,9 @@ function renderMultiTrackTimeline() {
         <span>${track.name}</span>
       </div>
       <div class="timeline-track-controls">
-        <button class="timeline-track-ctrl-btn ${track.locked ? 'active' : ''}" type="button" data-track-flag="locked" data-track-id="${track.id}" title="${track.locked ? 'Desbloquear canal' : 'Bloquear canal'}">${track.locked ? '🔒' : '🔓'}</button>
+        <button class="timeline-track-ctrl-btn ${track.locked ? 'active' : ''}" type="button" data-track-flag="locked" data-track-id="${track.id}" title="${track.locked ? 'Desbloquear canal' : 'Bloquear canal'}">${track.locked ? SVG_ICONS.lock : SVG_ICONS.unlock}</button>
         ${hideBtnHtml}
-        <button class="timeline-track-ctrl-btn ${track.muted ? 'active' : ''}" type="button" data-track-flag="muted" data-track-id="${track.id}" title="${track.muted ? 'Activar sonido' : 'Silenciar canal'}">${track.muted ? '🔇' : '🔊'}</button>
+        <button class="timeline-track-ctrl-btn ${track.muted ? 'active' : ''}" type="button" data-track-flag="muted" data-track-id="${track.id}" title="${track.muted ? 'Activar sonido' : 'Silenciar canal'}">${track.muted ? SVG_ICONS.mute : SVG_ICONS.vol}</button>
       </div>
     `;
 
@@ -3942,6 +3999,219 @@ window.addEventListener('beforeunload', () => {
 });
 
 // Hydrate initial state & initialize auto-expiring temporary gallery + billing/auth
+$('mediaViewGridBtn')?.addEventListener('click', () => {
+  mediaViewMode = 'grid';
+  $('mediaViewGridBtn').classList.add('active');
+  $('mediaViewListBtn')?.classList.remove('active');
+  renderMediaLibrary();
+});
+
+$('mediaViewListBtn')?.addEventListener('click', () => {
+  mediaViewMode = 'list';
+  $('mediaViewListBtn').classList.add('active');
+  $('mediaViewGridBtn')?.classList.remove('active');
+  renderMediaLibrary();
+});
+
+// OS-specific Undo / Redo shortcuts in Help modal
+const isMacOs = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+if ($('shortcutUndoKey')) $('shortcutUndoKey').textContent = isMacOs ? '⌘ + Z' : 'Ctrl + Z';
+if ($('shortcutRedoKey')) $('shortcutRedoKey').textContent = isMacOs ? '⌘ + ⇧ + Z' : 'Ctrl + Y';
+
+// 5 Transitions + Live Preview without applying
+let activeTransitionDraft = 'none';
+
+function playTransitionPreview(type, durationSec = 0.8) {
+  if (!type || type === 'none') return;
+  if (transitionPreviewRaf) cancelAnimationFrame(transitionPreviewRaf);
+  const start = performance.now();
+  const durMs = Math.max(300, durationSec * 1000);
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / durMs);
+    if (type === 'fade') {
+      canvas.style.opacity = String(p < 0.5 ? 1 - p * 1.6 : (p - 0.5) * 2);
+    } else if (type === 'slide') {
+      canvas.style.transform = `translateX(${((1 - p) * 24).toFixed(1)}%)`;
+    } else if (type === 'zoom') {
+      canvas.style.transform = `scale(${(1 + Math.sin(p * Math.PI) * 0.16).toFixed(3)})`;
+    } else if (type === 'wipe') {
+      canvas.style.clipPath = `inset(0 ${Math.round((1 - p) * 100)}% 0 0)`;
+    } else if (type === 'flash') {
+      canvas.style.filter = `brightness(${(1 + Math.sin(p * Math.PI) * 1.4).toFixed(2)})`;
+    }
+    if (p < 1) {
+      transitionPreviewRaf = requestAnimationFrame(step);
+    } else {
+      canvas.style.opacity = '';
+      canvas.style.transform = '';
+      canvas.style.clipPath = '';
+      canvas.style.filter = '';
+      transitionPreviewRaf = null;
+    }
+  };
+  transitionPreviewRaf = requestAnimationFrame(step);
+}
+
+document.querySelectorAll('[data-transition]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-transition]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTransitionDraft = btn.dataset.transition || 'none';
+    const dur = Number($('transitionDuration')?.value || 0.8);
+    if (activeTransitionDraft !== 'none') {
+      playTransitionPreview(activeTransitionDraft, dur);
+    }
+  });
+});
+
+$('transitionDuration')?.addEventListener('input', () => {
+  const v = Number($('transitionDuration').value || 0.8).toFixed(1);
+  if ($('transitionDurationValue')) $('transitionDurationValue').textContent = `${v}s`;
+});
+
+$('previewTransitionBtn')?.addEventListener('click', () => {
+  if (activeTransitionDraft === 'none') {
+    toast('Elige una transición para previsualizar');
+    return;
+  }
+  playTransitionPreview(activeTransitionDraft, Number($('transitionDuration')?.value || 0.8));
+});
+
+$('applyTransitionBtn')?.addEventListener('click', () => {
+  const clip = getSelectedClip();
+  if (!clip) {
+    toast('Selecciona un clip en la línea de tiempo');
+    return;
+  }
+  pushTimelineHistory();
+  clip.transition = {
+    type: activeTransitionDraft,
+    position: $('transitionPosition')?.value || 'between',
+    duration: Number($('transitionDuration')?.value || 0.8),
+  };
+  scheduleWorkspaceAutosave();
+  toast(
+    activeTransitionDraft === 'none'
+      ? `Transición quitada de ${clip.name}`
+      : `Transición "${activeTransitionDraft}" aplicada a ${clip.name}`
+  );
+});
+
+// Local IndexedDB workspace autosave so user can resume right where they left off
+const AUTOSAVE_DB = 'pangea_workspace_autosave_v1';
+const AUTOSAVE_STORE = 'sessions';
+
+function openAutosaveDb() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const req = indexedDB.open(AUTOSAVE_DB, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(AUTOSAVE_STORE)) {
+        req.result.createObjectStore(AUTOSAVE_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+  });
+}
+
+function scheduleWorkspaceAutosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(async () => {
+    try {
+      const db = await openAutosaveDb();
+      if (!db) return;
+      const payload = {
+        savedAt: new Date().toISOString(),
+        projectName: $('projectTitle')?.value || 'PROYECTO SIN TÍTULO',
+        settings: readUiState(),
+        tracks: timelineTracks,
+        clips: timelineClips.map((c) => ({
+          ...c,
+          file: null,
+          url: '',
+        })),
+        mediaAssets: mediaAssets.map((m) => ({
+          id: m.id,
+          kind: m.kind,
+          name: m.name,
+          size: m.size,
+          type: m.type,
+          duration: m.duration,
+          width: m.width,
+          height: m.height,
+          thumbnailDataUrl: m.thumbnailDataUrl,
+          file: m.file || null,
+        })),
+        selectedClipId,
+        timelinePlayheadSec,
+      };
+      const tx = db.transaction(AUTOSAVE_STORE, 'readwrite');
+      tx.objectStore(AUTOSAVE_STORE).put(payload, 'active');
+    } catch {
+      // Ignore quota / IDB errors gracefully
+    }
+  }, 800);
+}
+
+async function restoreWorkspaceAutosave() {
+  try {
+    const db = await openAutosaveDb();
+    if (!db) return;
+    const saved = await new Promise((resolve) => {
+      const tx = db.transaction(AUTOSAVE_STORE, 'readonly');
+      const req = tx.objectStore(AUTOSAVE_STORE).get('active');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+    if (!saved || !Array.isArray(saved.clips) || !saved.clips.length) return;
+    if (currentFile || timelineClips.length > 0) return;
+
+    if (saved.projectName && $('projectTitle')) $('projectTitle').value = saved.projectName;
+    if (saved.settings) applyStateToUi(saved.settings);
+    timelineTracks = saved.tracks?.length ? saved.tracks : createDefaultTracks();
+    mediaAssets = (saved.mediaAssets || []).map((m) => {
+      if (m.file instanceof Blob) {
+        const url = URL.createObjectURL(m.file);
+        return { ...m, url, status: 'ready' };
+      }
+      return createMissingMediaAsset(m);
+    });
+    timelineClips = saved.clips.map((c) => {
+      const matched = mediaAssets.find((m) => m.id === c.mediaId && m.status === 'ready');
+      return createTimelineClip({
+        ...c,
+        file: matched?.file || null,
+        url: matched?.url || '',
+      });
+    });
+    const firstVideoAsset = mediaAssets.find((m) => m.kind === 'video' && m.status === 'ready');
+    if (firstVideoAsset?.file) {
+      currentFile = firstVideoAsset.file;
+      currentVideoUrl = firstVideoAsset.url;
+      video.src = firstVideoAsset.url;
+      video.load();
+      $('dropzone')?.classList.add('loaded');
+      if ($('emptyState')) $('emptyState').style.display = 'none';
+      $('changeVideoBtn')?.classList.remove('hidden');
+      $('screenshotBtn')?.classList.remove('hidden');
+      $('neuralPreviewBtn')?.classList.remove('hidden');
+      $('fileLabel').textContent = firstVideoAsset.name;
+      video.addEventListener('loadeddata', () => {
+        syncCanvasResolutionToAspect();
+        renderCurrentFrame();
+      }, { once: true });
+    }
+    selectedClipId = saved.selectedClipId || timelineClips[0]?.id || null;
+    timelinePlayheadSec = saved.timelinePlayheadSec || 0;
+    renderMediaLibrary();
+    renderMultiTrackTimeline();
+    toast('Sesión local restaurada automáticamente');
+  } catch {
+    // Ignore IDB restore errors
+  }
+}
+
 const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
 if ($('appVersionBadge')) $('appVersionBadge').textContent = `v${appVersion}`;
 if ($('sidebarVersion')) $('sidebarVersion').textContent = `Pangea Studio · v${appVersion}`;
@@ -3954,6 +4224,7 @@ billing.init();
 if (shouldShowChangelog(localStorage, RELEASE_CHANGELOG.version)) {
   openChangelogModal();
 }
+restoreWorkspaceAutosave();
 runStartupDependenciesCheck();
 initTemporaryGallery().then(({ expired }) => {
   updateGalleryBadge();

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { QUALITY_BITRATES } from './presets.js';
 import { createVideoRenderer } from './renderer.js';
+import { encodeAnimatedGif } from './gif-encoder.js';
 import { exportWithNeuralSuperRes, isWebCodecsSupported } from './webcodecs-export.js';
 import {
   ASPECT_RATIOS,
@@ -192,6 +193,70 @@ export async function runVideoExport({
 
   if (signal?.aborted) {
     throw new DOMException('Exportación cancelada', 'AbortError');
+  }
+
+  // PATH 1.5: Genuine animated .gif export in browser (when native FFmpeg isn't running)
+  if (format === 'gif' && !nativeFfmpeg) {
+    const gifScale = Math.min(1, 480 / Math.max(width, height));
+    const gifW = Math.max(2, Math.round((width * gifScale) / 2) * 2);
+    const gifH = Math.max(2, Math.round((height * gifScale) / 2) * 2);
+    const gifFps = 12;
+    const stepSec = 1 / gifFps;
+    const delayCs = Math.round(100 / gifFps);
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = gifW;
+    outCanvas.height = gifH;
+    const gifRenderer = createVideoRenderer(outCanvas);
+    if (activeLut && typeof gifRenderer.setLut === 'function') {
+      gifRenderer.setLut(activeLut);
+    }
+
+    const readCanvas = document.createElement('canvas');
+    readCanvas.width = gifW;
+    readCanvas.height = gifH;
+    const readCtx = readCanvas.getContext('2d', { willReadFrequently: true });
+
+    const frames = [];
+    const clipDur = Math.max(0.2, effectiveEnd - effectiveStart);
+    const totalFrames = Math.max(2, Math.min(240, Math.round(clipDur * gifFps)));
+
+    for (let i = 0; i < totalFrames; i++) {
+      if (signal?.aborted) {
+        gifRenderer.dispose();
+        throw new DOMException('Exportación cancelada', 'AbortError');
+      }
+      const t = Math.min(effectiveEnd, effectiveStart + i * stepSec);
+      await new Promise((resolve) => {
+        const onSeeked = () => resolve();
+        sourceVideo.addEventListener('seeked', onSeeked, { once: true });
+        try {
+          sourceVideo.currentTime = t;
+        } catch {
+          resolve();
+        }
+        setTimeout(resolve, 250);
+      });
+      gifRenderer.render(sourceVideo, state, t, { aiUpscale: false });
+      readCtx.drawImage(outCanvas, 0, 0, gifW, gifH);
+      frames.push(new Uint8ClampedArray(readCtx.getImageData(0, 0, gifW, gifH).data));
+      if (onProgress) onProgress(Math.round(((i + 1) / totalFrames) * 90));
+    }
+
+    gifRenderer.dispose();
+    const gifBytes = encodeAnimatedGif({ width: gifW, height: gifH, frames, delayCs });
+    if (onProgress) onProgress(100);
+    const gifBlob = new Blob([gifBytes], { type: 'image/gif' });
+    const url = URL.createObjectURL(gifBlob);
+    return {
+      native: false,
+      url,
+      filename: `${baseName}.gif`,
+      extension: 'gif',
+      fellBack: false,
+      aiUpscaled: false,
+      sizeBytes: gifBlob.size,
+    };
   }
 
   // PATH 2: Real-time WebGL2 MediaRecorder export (native res or GPU fast upscale)

@@ -10,7 +10,7 @@ export const SLIDER_IDS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  enhance: true,
+  enhance: false,
   sharpness: 50,
   exposure: 0,
   contrast: 0,
@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
   aspectRatio: 'source',
   fitMode: 'cover',
   reframeX: 0,
+  reframeY: 0,
+  reframeZoom: 100,
   lutIntensity: 85,
 };
 

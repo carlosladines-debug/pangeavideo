@@ -6,9 +6,9 @@ export const RELEASE_CHANGELOG = {
   version: '1.0.0',
   date: 'Diciembre 2026',
   title: 'Pangea Video Studio v1.0.0',
-  thanksTitle: 'Gracias a la comunidad',
+  thanksTitle: 'Privacidad 100% local · Gracias a la comunidad',
   thanksMessage:
-    'Llegamos a la versión 1.0 gracias a su feedback y apoyo constante. ¡Seguimos construyendo el mejor editor local-first juntos!',
+    'Tus videos, audios y ediciones nunca se suben a la red: todo se procesa 100% en tu equipo para proteger tu privacidad. ¡Gracias por impulsar Pangea Video Studio!',
   items: [
     {
       badge: 'Nuevo v1.0',
