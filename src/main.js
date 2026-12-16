@@ -404,9 +404,6 @@ const SVG_ICONS = {
 function updateReframeExtrasVisibility() {
   const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
   $('reframeExtras')?.classList.remove('hidden');
-  $('reframeXWrap')?.classList.remove('hidden');
-  $('reframeYWrap')?.classList.remove('hidden');
-  $('reframeZoomWrap')?.classList.remove('hidden');
 
   // Safe zones: 9:16 shows TikTok/Instagram/YT Shorts (no full YouTube); 16:9 shows only YouTube; others hidden
   const szSection = $('safeZoneSection');
@@ -457,15 +454,12 @@ function applyStateToUi(settings) {
 
   const rx = merged.reframeX ?? 0;
   $('reframeX').value = String(rx);
-  $('reframeXValue').textContent = String(rx);
 
   const ry = merged.reframeY ?? 0;
   if ($('reframeY')) $('reframeY').value = String(ry);
-  if ($('reframeYValue')) $('reframeYValue').textContent = String(ry);
 
   const rz = merged.reframeZoom ?? 100;
   if ($('reframeZoom')) $('reframeZoom').value = String(rz);
-  if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${rz}%`;
 
   const validFilter = merged.filter in FILTER_PRESETS ? merged.filter : 'none';
   document.querySelectorAll('[data-filter]').forEach((btn) => {
@@ -616,6 +610,7 @@ function resetEditorStageForFreshProject() {
   $('changeVideoBtn')?.classList.add('hidden');
   $('screenshotBtn')?.classList.add('hidden');
   $('neuralPreviewBtn')?.classList.add('hidden');
+  $('subjectTrackStatus')?.classList.add('hidden');
   if ($('fileLabel')) $('fileLabel').textContent = 'Ningún archivo seleccionado';
   if ($('resolutionLabel')) $('resolutionLabel').textContent = '—';
   if ($('playBtn')) $('playBtn').textContent = '▶';
@@ -995,25 +990,37 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   activePlaybackClipId = activeClip?.id || null;
   lastPlayedVideoTime = srcEl.currentTime;
 
-  // Multi-layer compositing: render lower visible track (e.g. V1) onto #transitionGhostCanvas behind V2
+  // Multi-layer compositing: render ALL lower visible tracks bottom-to-top onto #transitionGhostCanvas behind top track
   let renderedUnderlay = false;
   if (hasUnderlayLayer) {
-    const lowerLayer = overlapping[1];
-    const lowerEl = getVideoElementForClip(lowerLayer.clip);
-    if (lowerEl && lowerEl.videoWidth && lowerEl.readyState >= 2) {
-      const lowerSettings = lowerLayer.clip.settings
-        ? { ...DEFAULT_SETTINGS, ...lowerLayer.clip.settings }
-        : DEFAULT_SETTINGS;
-      renderer.render(lowerEl, lowerSettings, lowerLayer.sourceTime, {
-        splitPos: -1,
-        reuseSourceTexture: false,
-        forceUpload: true,
-        subjectTrack: lowerLayer.clip.subjectTrack || null,
-      });
-      captureTransitionGhostFrame(lowerLayer.clip.id, true);
-      const ghost = $('transitionGhostCanvas');
-      if (ghost) ghost.classList.remove('hidden');
-      renderedUnderlay = true;
+    const ghost = $('transitionGhostCanvas');
+    if (ghost) {
+      if (ghost.width !== canvas.width || ghost.height !== canvas.height) {
+        ghost.width = canvas.width;
+        ghost.height = canvas.height;
+      }
+      const gCtx = ghost.getContext('2d');
+      if (gCtx) {
+        gCtx.clearRect(0, 0, ghost.width, ghost.height);
+        for (let i = overlapping.length - 1; i >= 1; i--) {
+          const lowerLayer = overlapping[i];
+          const lowerEl = getVideoElementForClip(lowerLayer.clip);
+          if (!lowerEl || !lowerEl.videoWidth || lowerEl.readyState < 2) continue;
+          const lowerSettings = lowerLayer.clip.settings
+            ? { ...DEFAULT_SETTINGS, ...lowerLayer.clip.settings }
+            : DEFAULT_SETTINGS;
+          renderer.render(lowerEl, lowerSettings, lowerLayer.sourceTime, {
+            splitPos: -1,
+            reuseSourceTexture: false,
+            forceUpload: true,
+            subjectTrack: lowerLayer.clip.subjectTrack || null,
+          });
+          gCtx.drawImage(canvas, 0, 0, ghost.width, ghost.height);
+          lastGhostClipId = lowerLayer.clip.id;
+          renderedUnderlay = true;
+        }
+        if (renderedUnderlay) ghost.classList.remove('hidden');
+      }
     }
   }
 
@@ -1322,6 +1329,14 @@ function positionOverlays() {
   sz.style.width = `${box.width}px`;
   sz.style.height = `${box.height}px`;
 
+  const sp = $('subjectPickOverlay');
+  if (sp) {
+    sp.style.left = `${box.offsetX}px`;
+    sp.style.top = `${box.offsetY}px`;
+    sp.style.width = `${box.width}px`;
+    sp.style.height = `${box.height}px`;
+  }
+
   const stage = $('canvasStage');
   if (stage && $('dropzone').classList.contains('loaded')) {
     stage.style.left = `${box.offsetX}px`;
@@ -1489,7 +1504,6 @@ document.querySelectorAll('[data-fit]').forEach((btn) => {
 });
 
 $('reframeX').addEventListener('input', () => {
-  $('reframeXValue').textContent = $('reframeX').value;
   requestRender();
   scheduleProjectSave();
 });
@@ -3054,26 +3068,123 @@ $('projectFileInput')?.addEventListener('change', async (e) => {
   if (file) await openPangeaProjectFile(file);
 });
 
-function setSubjectReframeValues({ reframeX = 0, reframeY = 0, reframeZoom = 100 }) {
-  $('reframeX').value = String(reframeX);
-  $('reframeXValue').textContent = String(reframeX);
-  if ($('reframeY')) $('reframeY').value = String(reframeY);
-  if ($('reframeYValue')) $('reframeYValue').textContent = String(reframeY);
-  if ($('reframeZoom')) $('reframeZoom').value = String(reframeZoom);
-  if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${reframeZoom}%`;
+// === Subject Auto-Tracking (todos los formatos) ===
+function setSubjectPickMode(enabled) {
+  subjectPickMode = Boolean(enabled);
+  $('subjectPickOverlay')?.classList.toggle('hidden', !subjectPickMode);
+  if (subjectPickMode) positionOverlays();
 }
 
-$('reframeY')?.addEventListener('input', () => {
-  if ($('reframeYValue')) $('reframeYValue').textContent = $('reframeY').value;
-  requestRender();
-  scheduleProjectSave();
+function setSubjectReframeValues({ reframeX = 0, reframeY = 0, reframeZoom = 100 }) {
+  if ($('reframeX')) $('reframeX').value = String(reframeX);
+  if ($('reframeY')) $('reframeY').value = String(reframeY);
+  if ($('reframeZoom')) $('reframeZoom').value = String(reframeZoom);
+}
+
+$('pickSubjectTrackBtn')?.addEventListener('click', () => {
+  if (!currentFile && timelineClips.length === 0) {
+    toast('Primero carga un video');
+    return;
+  }
+  setSubjectPickMode(!subjectPickMode);
 });
 
-$('reframeZoom')?.addEventListener('input', () => {
-  const z = Number($('reframeZoom').value) || 100;
-  if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${z}%`;
+$('cancelSubjectPickBtn')?.addEventListener('click', () => setSubjectPickMode(false));
+
+$('subjectPickOverlay')?.addEventListener('click', async (e) => {
+  if (e.target === $('cancelSubjectPickBtn')) return;
+  const activeClip = getActiveStageClip();
+  const srcEl = activeClip ? getVideoElementForClip(activeClip) : video;
+  if (!srcEl || !srcEl.videoWidth) return;
+  const rect = $('subjectPickOverlay').getBoundingClientRect();
+  const outX = (e.clientX - rect.left) / Math.max(1, rect.width);
+  const outY = (e.clientY - rect.top) / Math.max(1, rect.height);
+
+  const currentState = readUiState();
+  const srcAspect = srcEl.videoWidth / Math.max(1, srcEl.videoHeight);
+  const currentDims = computeTargetDimensions(srcEl.videoWidth, srcEl.videoHeight, 'source', currentState.aspectRatio);
+  const currentTargetAspect = currentDims.width / Math.max(1, currentDims.height);
+  const trackedNow = activeSubjectTrack ? interpolateSubjectTrack(activeSubjectTrack, srcEl.currentTime || 0) : null;
+  const srcAnchor = mapPreviewUvToSourceUv(outX, outY, {
+    srcAspect,
+    targetAspect: currentTargetAspect,
+    fitMode: currentState.fitMode,
+    reframeX: trackedNow ? trackedNow.reframeX : currentState.reframeX,
+    reframeY: trackedNow ? trackedNow.reframeY : currentState.reframeY,
+    reframeZoom: trackedNow ? trackedNow.reframeZoom : currentState.reframeZoom,
+  });
+
+  const aspectKey = currentState.aspectRatio || 'source';
+  const targetDims = computeTargetDimensions(srcEl.videoWidth, srcEl.videoHeight, 'source', aspectKey);
+  const targetAspect = targetDims.width / Math.max(1, targetDims.height);
+  const baseZoom = Math.max(114, Number($('reframeZoom')?.value) || 100);
+
+  setTimeout(() => setSubjectPickMode(false), 260);
+  if (subjectTrackAbort) subjectTrackAbort.abort();
+  const controller = new AbortController();
+  subjectTrackAbort = controller;
+
+  $('subjectTrackProgressWrap')?.classList.remove('hidden');
+  $('subjectTrackProgressFill').style.width = '5%';
+  $('subjectTrackProgressLabel').textContent = 'Siguiendo sujeto… 5%';
+  if ($('pickSubjectTrackBtn')) $('pickSubjectTrackBtn').disabled = true;
+
+  try {
+    const track = await trackSubjectAcrossVideo({
+      videoUrl: activeClip?.url || currentVideoUrl,
+      duration: activeClip?.duration || srcEl.duration,
+      anchorSourcePoint: srcAnchor,
+      srcAspect,
+      targetAspect,
+      safeZone: activeSafeZone,
+      baseZoom,
+      signal: controller.signal,
+      onProgress(pct) {
+        $('subjectTrackProgressFill').style.width = `${pct}%`;
+        $('subjectTrackProgressLabel').textContent = `Siguiendo sujeto… ${pct}%`;
+      },
+    });
+    activeSubjectTrack = track;
+    if (activeClip) {
+      const real = timelineClips.find((c) => c.id === activeClip.id);
+      if (real) real.subjectTrack = track;
+    }
+    if ($('subjectTrackStatus')) {
+      $('subjectTrackStatus').textContent = `✓ Sujeto seguido (${track.keyframes?.length || 0} puntos)`;
+      $('subjectTrackStatus').classList.remove('hidden');
+    }
+    requestRender();
+    scheduleProjectSave();
+    scheduleWorkspaceAutosave();
+    toast('Seguimiento automático completado');
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      toast(err?.message || 'No se pudo completar el seguimiento');
+    }
+  } finally {
+    $('subjectTrackProgressWrap')?.classList.add('hidden');
+    if ($('pickSubjectTrackBtn')) $('pickSubjectTrackBtn').disabled = false;
+    subjectTrackAbort = null;
+  }
+});
+
+$('cancelSubjectTrackBtn')?.addEventListener('click', () => {
+  if (subjectTrackAbort) subjectTrackAbort.abort();
+});
+
+$('resetSubjectFrameBtn')?.addEventListener('click', () => {
+  activeSubjectTrack = null;
+  const activeClip = getActiveStageClip();
+  if (activeClip) {
+    const real = timelineClips.find((c) => c.id === activeClip.id);
+    if (real) real.subjectTrack = null;
+  }
+  $('subjectTrackStatus')?.classList.add('hidden');
+  setSubjectReframeValues({ reframeX: 0, reframeY: 0, reframeZoom: 100 });
   requestRender();
   scheduleProjectSave();
+  scheduleWorkspaceAutosave();
+  toast('Encuadre restablecido');
 });
 
 // File loading & drag-and-drop
@@ -5206,14 +5317,8 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
     const dy = moveEv.clientY - startY;
     const nx = Math.max(-100, Math.min(100, Math.round(origX + dx * 0.4)));
     const ny = Math.max(-100, Math.min(100, Math.round(origY + dy * 0.4)));
-    if ($('reframeX')) {
-      $('reframeX').value = String(nx);
-      $('reframeXValue').textContent = String(nx);
-    }
-    if ($('reframeY')) {
-      $('reframeY').value = String(ny);
-      $('reframeYValue').textContent = String(ny);
-    }
+    if ($('reframeX')) $('reframeX').value = String(nx);
+    if ($('reframeY')) $('reframeY').value = String(ny);
     requestRender();
   };
   const onUp = () => {
@@ -5257,7 +5362,6 @@ document.querySelectorAll('[data-stage-handle]').forEach((handle) => {
       const delta = ((moveEv.clientX - startX) * signX + (moveEv.clientY - startY) * signY) * 0.45;
       const next = Math.max(30, Math.min(250, Math.round(origZoom + delta)));
       $('reframeZoom').value = String(next);
-      if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${next}%`;
       requestRender();
     };
     const onUp = () => {
@@ -5290,7 +5394,6 @@ $('canvasStage')?.addEventListener(
     const cur = Number($('reframeZoom').value || 100);
     const next = Math.max(30, Math.min(250, Math.round(cur - Math.sign(ev.deltaY) * 6)));
     $('reframeZoom').value = String(next);
-    if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${next}%`;
     requestRender();
   },
   { passive: false }
