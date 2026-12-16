@@ -1985,6 +1985,10 @@ function renderMediaLibrary() {
   if (badge) badge.textContent = String(mediaAssets.length);
   $('bottomStudioDock')?.classList.remove('hidden');
   $('workspaceSplitter')?.classList.remove('hidden');
+  if (mediaAssets.length > 0 && !mediaAssets.some((m) => m.status === 'missing')) {
+    $('dropzone')?.classList.add('loaded');
+    if ($('emptyState')) $('emptyState').style.display = 'none';
+  }
 
   list.classList.toggle('list-view', mediaViewMode === 'list');
   list.innerHTML = '';
@@ -2390,7 +2394,11 @@ function renderMultiTrackTimeline() {
         timelineTracks = pair.tracks;
         timelineClips = [...timelineClips, pair.videoClip, pair.audioClip];
         selectTimelineClip(pair.videoClip.id);
-        getVideoElementForClip(pair.videoClip);
+        if (!currentFile || !currentVideoUrl) {
+          activatePrimaryVideoForTimeline(asset);
+        } else {
+          getVideoElementForClip(pair.videoClip);
+        }
       }
       toast(`Canal ${added.track.name} creado con ${asset.name}`);
     });
@@ -2516,7 +2524,11 @@ function renderMultiTrackTimeline() {
         timelineClips = [...timelineClips, pair.audioClip];
         applyOverwriteOnTrack(track.id, pair.videoClip, dropSec);
         selectTimelineClip(pair.videoClip.id);
-        getVideoElementForClip(pair.videoClip);
+        if (!currentFile || !currentVideoUrl) {
+          activatePrimaryVideoForTimeline(asset);
+        } else {
+          getVideoElementForClip(pair.videoClip);
+        }
       }
       toast(`${asset.name} añadido a ${track.name}`);
     });
@@ -3574,7 +3586,7 @@ $('chooseBtn').addEventListener('click', (event) => {
 $('changeVideoBtn').addEventListener('click', openPicker);
 
 $('dropzone').addEventListener('click', (event) => {
-  if (!currentFile && event.target.closest('#dropzone')) {
+  if (!currentFile && mediaAssets.length === 0 && timelineClips.length === 0 && event.target.closest('#dropzone')) {
     openPicker();
   }
 });
@@ -6040,7 +6052,7 @@ async function loadMediaBlobFromDb(mediaId) {
 
 function activatePrimaryVideoForTimeline(asset) {
   if (!asset || !asset.url) return;
-  currentFile = asset.file || currentFile;
+  currentFile = asset.file || currentFile || { name: asset.name || 'video' };
   currentVideoUrl = asset.url;
   $('dropzone')?.classList.add('loaded');
   if ($('emptyState')) $('emptyState').style.display = 'none';
