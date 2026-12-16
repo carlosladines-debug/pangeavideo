@@ -616,7 +616,6 @@ function resetEditorStageForFreshProject() {
   $('changeVideoBtn')?.classList.add('hidden');
   $('screenshotBtn')?.classList.add('hidden');
   $('neuralPreviewBtn')?.classList.add('hidden');
-  $('subjectTrackStatus')?.classList.add('hidden');
   if ($('fileLabel')) $('fileLabel').textContent = 'Ningún archivo seleccionado';
   if ($('resolutionLabel')) $('resolutionLabel').textContent = '—';
   if ($('playBtn')) $('playBtn').textContent = '▶';
@@ -929,6 +928,20 @@ function applyTransitionCssToCanvas(type, progress, phase = 'in', showGhost = fa
   }
 }
 
+function getOverlappingVideoClipsAtTime(sec) {
+  const layers = [];
+  for (const track of timelineTracks) {
+    if (track.kind !== 'video' || track.hidden) continue;
+    const tClips = getTrackClips(timelineClips, track.id);
+    if (!tClips.length) continue;
+    const pos = resolveTimelinePosition(tClips, sec);
+    if (pos && !pos.isGap && pos.clip) {
+      layers.push({ track, clip: pos.clip, sourceTime: pos.sourceTime, offsetInClip: pos.offsetInClip });
+    }
+  }
+  return layers;
+}
+
 function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   const splitPos = !forceExportMode && compareEnabled ? compareSplit : -1;
   if (!forceExportMode && neuralPreviewCanvas) {
@@ -945,6 +958,7 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   const { vPos, clip, isGap } = preResolved || getActivePlaybackClipAndSource();
   if (isGap) {
     applyTransitionCssToCanvas('none', 1);
+    hideTransitionGhost();
     renderer.clear?.();
     activePlaybackClipId = null;
     return;
@@ -972,17 +986,41 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   const clipSettings = activeClip?.settings ? { ...DEFAULT_SETTINGS, ...activeClip.settings } : readUiState();
   const srcTime = vPos ? vPos.sourceTime : srcEl.currentTime || 0;
   const forceUpload = forceNextTextureUpload || activeClip?.id !== activePlaybackClipId;
-  if (masterPlaying && !forceUpload && srcEl.currentTime === lastPlayedVideoTime) {
+  const overlapping = !forceExportMode ? getOverlappingVideoClipsAtTime(timelinePlayheadSec) : [];
+  const hasUnderlayLayer = overlapping.length > 1;
+  if (masterPlaying && !forceUpload && !hasUnderlayLayer && srcEl.currentTime === lastPlayedVideoTime) {
     return;
   }
   forceNextTextureUpload = false;
   activePlaybackClipId = activeClip?.id || null;
   lastPlayedVideoTime = srcEl.currentTime;
 
+  // Multi-layer compositing: render lower visible track (e.g. V1) onto #transitionGhostCanvas behind V2
+  let renderedUnderlay = false;
+  if (hasUnderlayLayer) {
+    const lowerLayer = overlapping[1];
+    const lowerEl = getVideoElementForClip(lowerLayer.clip);
+    if (lowerEl && lowerEl.videoWidth && lowerEl.readyState >= 2) {
+      const lowerSettings = lowerLayer.clip.settings
+        ? { ...DEFAULT_SETTINGS, ...lowerLayer.clip.settings }
+        : DEFAULT_SETTINGS;
+      renderer.render(lowerEl, lowerSettings, lowerLayer.sourceTime, {
+        splitPos: -1,
+        reuseSourceTexture: false,
+        forceUpload: true,
+        subjectTrack: lowerLayer.clip.subjectTrack || null,
+      });
+      captureTransitionGhostFrame(lowerLayer.clip.id, true);
+      const ghost = $('transitionGhostCanvas');
+      if (ghost) ghost.classList.remove('hidden');
+      renderedUnderlay = true;
+    }
+  }
+
   renderer.render(srcEl, clipSettings, srcTime, {
     splitPos,
-    reuseSourceTexture: !masterPlaying && !forceUpload,
-    forceUpload: masterPlaying || forceUpload,
+    reuseSourceTexture: !masterPlaying && !forceUpload && !renderedUnderlay,
+    forceUpload: masterPlaying || forceUpload || renderedUnderlay,
     subjectTrack: activeClip?.subjectTrack || activeSubjectTrack,
   });
 
@@ -996,7 +1034,7 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
       (activeClip.transition && activeClip.transition.position !== 'intro' ? activeClip.transition : null);
 
     if (trIn && trIn.type !== 'none' && offset < (trIn.duration || 0.8)) {
-      const hasGhost = Boolean(lastGhostClipId && lastGhostClipId !== activeClip.id);
+      const hasGhost = renderedUnderlay || Boolean(lastGhostClipId && lastGhostClipId !== activeClip.id);
       applyTransitionCssToCanvas(trIn.type, offset / Math.max(0.1, trIn.duration || 0.8), 'in', hasGhost);
     } else if (trOut && trOut.type !== 'none' && span - offset < (trOut.duration || 0.8)) {
       const tClips = getTrackClips(timelineClips, activeClip.trackId || 'V1');
@@ -1009,16 +1047,24 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
           nextClip.transitionIn.type !== 'none'
       );
       if (hasTouchingNext) {
-        // Keep outgoing clip solid and continuously refresh ghost frame so clip 2 blends over clip 1 cleanly
         captureTransitionGhostFrame(activeClip.id, true);
-        applyTransitionCssToCanvas('none', 1);
+        applyTransitionCssToCanvas('none', 1, 'in', renderedUnderlay);
       } else {
-        applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8), 'out', false);
+        applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8), 'out', renderedUnderlay);
       }
     } else {
-      captureTransitionGhostFrame(activeClip.id, true);
+      if (!renderedUnderlay) {
+        captureTransitionGhostFrame(activeClip.id, true);
+      }
       applyTransitionCssToCanvas('none', 1);
+      if (renderedUnderlay) {
+        const ghost = $('transitionGhostCanvas');
+        if (ghost) ghost.classList.remove('hidden');
+      }
     }
+  } else if (renderedUnderlay) {
+    const ghost = $('transitionGhostCanvas');
+    if (ghost) ghost.classList.remove('hidden');
   }
 }
 
@@ -1275,14 +1321,6 @@ function positionOverlays() {
   sz.style.top = `${box.offsetY}px`;
   sz.style.width = `${box.width}px`;
   sz.style.height = `${box.height}px`;
-
-  const sp = $('subjectPickOverlay');
-  if (sp) {
-    sp.style.left = `${box.offsetX}px`;
-    sp.style.top = `${box.offsetY}px`;
-    sp.style.width = `${box.width}px`;
-    sp.style.height = `${box.height}px`;
-  }
 
   const stage = $('canvasStage');
   if (stage && $('dropzone').classList.contains('loaded')) {
@@ -1615,12 +1653,12 @@ function syncAudioTracksAtTime(timelineSec, isPlaying) {
 function seekTimelineTo(sec) {
   const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
   timelinePlayheadSec = Math.max(0, Math.min(total, Number(sec) || 0));
-  const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
-  if (vPos && !vPos.isGap && vPos.clip) {
-    const srcEl = getVideoElementForClip(vPos.clip);
-    if (Math.abs((srcEl.currentTime || 0) - vPos.sourceTime) > 0.04) {
+  const overlapping = getOverlappingVideoClipsAtTime(timelinePlayheadSec);
+  for (const layer of overlapping) {
+    const srcEl = getVideoElementForClip(layer.clip);
+    if (Math.abs((srcEl.currentTime || 0) - layer.sourceTime) > 0.04) {
       try {
-        srcEl.currentTime = vPos.sourceTime;
+        srcEl.currentTime = layer.sourceTime;
       } catch {
         // ignore seek before metadata
       }
@@ -3016,13 +3054,6 @@ $('projectFileInput')?.addEventListener('change', async (e) => {
   if (file) await openPangeaProjectFile(file);
 });
 
-// === Subject Auto-Tracking (todos los formatos) ===
-function setSubjectPickMode(enabled) {
-  subjectPickMode = Boolean(enabled);
-  $('subjectPickOverlay')?.classList.toggle('hidden', !subjectPickMode);
-  if (subjectPickMode) positionOverlays();
-}
-
 function setSubjectReframeValues({ reframeX = 0, reframeY = 0, reframeZoom = 100 }) {
   $('reframeX').value = String(reframeX);
   $('reframeXValue').textContent = String(reframeX);
@@ -3043,99 +3074,6 @@ $('reframeZoom')?.addEventListener('input', () => {
   if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${z}%`;
   requestRender();
   scheduleProjectSave();
-});
-
-$('pickSubjectTrackBtn')?.addEventListener('click', () => {
-  if (!currentFile) {
-    toast('Primero carga un video');
-    return;
-  }
-  setSubjectPickMode(!subjectPickMode);
-});
-
-$('cancelSubjectPickBtn')?.addEventListener('click', () => setSubjectPickMode(false));
-
-$('subjectPickOverlay')?.addEventListener('click', async (e) => {
-  if (e.target === $('cancelSubjectPickBtn') || !video.videoWidth) return;
-  const rect = $('subjectPickOverlay').getBoundingClientRect();
-  const outX = (e.clientX - rect.left) / Math.max(1, rect.width);
-  const outY = (e.clientY - rect.top) / Math.max(1, rect.height);
-
-  const currentState = readUiState();
-  const srcAspect = video.videoWidth / Math.max(1, video.videoHeight);
-  const currentDims = computeTargetDimensions(video.videoWidth, video.videoHeight, 'source', currentState.aspectRatio);
-  const currentTargetAspect = currentDims.width / Math.max(1, currentDims.height);
-  const trackedNow = activeSubjectTrack ? interpolateSubjectTrack(activeSubjectTrack, video.currentTime || 0) : null;
-  const srcAnchor = mapPreviewUvToSourceUv(outX, outY, {
-    srcAspect,
-    targetAspect: currentTargetAspect,
-    fitMode: currentState.fitMode,
-    reframeX: trackedNow ? trackedNow.reframeX : currentState.reframeX,
-    reframeY: trackedNow ? trackedNow.reframeY : currentState.reframeY,
-    reframeZoom: trackedNow ? trackedNow.reframeZoom : currentState.reframeZoom,
-  });
-
-  const aspectKey = currentState.aspectRatio || 'source';
-  document.querySelectorAll('[data-fit]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.fit === 'cover');
-  });
-  updateReframeExtrasVisibility();
-
-  const targetDims = computeTargetDimensions(video.videoWidth, video.videoHeight, 'source', aspectKey);
-  const targetAspect = targetDims.width / Math.max(1, targetDims.height);
-  const baseZoom = Math.max(114, Number($('reframeZoom')?.value) || 100);
-
-  setTimeout(() => setSubjectPickMode(false), 260);
-  if (subjectTrackAbort) subjectTrackAbort.abort();
-  const controller = new AbortController();
-  subjectTrackAbort = controller;
-
-  $('subjectTrackProgressWrap')?.classList.remove('hidden');
-  $('subjectTrackProgressFill').style.width = '5%';
-  $('subjectTrackProgressLabel').textContent = 'Siguiendo sujeto… 5%';
-  $('pickSubjectTrackBtn').disabled = true;
-
-  try {
-    const track = await trackSubjectAcrossVideo({
-      videoUrl: currentVideoUrl,
-      duration: video.duration,
-      anchorSourcePoint: srcAnchor,
-      srcAspect,
-      targetAspect,
-      safeZone: activeSafeZone,
-      baseZoom,
-      signal: controller.signal,
-      onProgress(pct) {
-        $('subjectTrackProgressFill').style.width = `${pct}%`;
-        $('subjectTrackProgressLabel').textContent = `Siguiendo sujeto… ${pct}%`;
-      },
-    });
-    activeSubjectTrack = track;
-    $('subjectTrackStatus').textContent = `✓ Sujeto seguido (${track.keyframes?.length || 0} puntos)`;
-    $('subjectTrackStatus').classList.remove('hidden');
-    requestRender();
-    toast('Seguimiento automático completado');
-  } catch (err) {
-    if (err?.name !== 'AbortError') {
-      toast(err?.message || 'No se pudo completar el seguimiento');
-    }
-  } finally {
-    $('subjectTrackProgressWrap')?.classList.add('hidden');
-    $('pickSubjectTrackBtn').disabled = false;
-    subjectTrackAbort = null;
-  }
-});
-
-$('cancelSubjectTrackBtn')?.addEventListener('click', () => {
-  if (subjectTrackAbort) subjectTrackAbort.abort();
-});
-
-$('resetSubjectFrameBtn')?.addEventListener('click', () => {
-  activeSubjectTrack = null;
-  $('subjectTrackStatus')?.classList.add('hidden');
-  setSubjectReframeValues({ reframeX: 0, reframeY: 0, reframeZoom: 100 });
-  requestRender();
-  toast('Encuadre restablecido');
 });
 
 // File loading & drag-and-drop

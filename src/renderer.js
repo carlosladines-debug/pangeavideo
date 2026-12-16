@@ -402,7 +402,7 @@ void main() {
   bool isBlurBg = false;
   vec2 reframedUv = mapReframeUv(v_uv, isBlurBg);
   if (!isBlurBg && (reframedUv.x < 0.0 || reframedUv.x > 1.0 || reframedUv.y < 0.0 || reframedUv.y > 1.0)) {
-    outColor = vec4(0.0, 0.0, 0.0, 1.0);
+    outColor = vec4(0.0, 0.0, 0.0, 0.0);
     return;
   }
 
@@ -825,7 +825,8 @@ function compileShader(gl, type, source) {
 
 function createWebGL2Engine(canvas) {
   const gl = canvas.getContext('webgl2', {
-    alpha: false,
+    alpha: true,
+    premultipliedAlpha: false,
     antialias: false,
     depth: false,
     stencil: false,

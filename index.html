@@ -166,16 +166,6 @@
               <!-- Márgenes seguros (TikTok, Instagram, YouTube) -->
               <div id="safeZoneOverlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
 
-              <!-- Selector interactivo de sujeto para seguimiento automático -->
-              <div id="subjectPickOverlay" class="subject-pick-overlay hidden">
-                <div class="subject-pick-banner">
-                  <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
-                  Haz clic sobre la persona u objeto que quieres seguir
-                  <button id="cancelSubjectPickBtn" class="mini-action-btn" type="button">Cancelar</button>
-                </div>
-                <div id="subjectPickMarker" class="subject-pick-marker hidden"></div>
-              </div>
-
               <!-- Comparador Antes / Después interactivo -->
               <div id="compareOverlay" class="compare-overlay hidden">
                 <span class="compare-badge left">ORIGINAL</span>
@@ -355,34 +345,6 @@
                 <button class="chip-btn" data-aspect="1:1" type="button">1:1</button>
               </div>
               <div id="reframeExtras" class="reframe-extras">
-                <div class="subject-center-box">
-                  <div class="subject-center-head">
-                    <strong>Seguimiento automático de sujeto</strong>
-                    <button id="resetSubjectFrameBtn" class="mini-action-btn" type="button" title="Restablecer posición, zoom y seguimiento">
-                      ↺ Reset
-                    </button>
-                  </div>
-                  <p class="subject-center-hint">
-                    Señala al sujeto sobre el video para seguirlo automáticamente, o ajusta libremente la posición y escala en el visor.
-                  </p>
-                  <div class="subject-track-actions">
-                    <button id="pickSubjectTrackBtn" class="primary-btn subject-track-btn" type="button">
-                      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
-                      Encuadre automático (señalar sujeto)
-                    </button>
-                  </div>
-                  <div id="subjectTrackProgressWrap" class="subject-track-progress hidden">
-                    <div class="export-progress-track">
-                      <div id="subjectTrackProgressFill" class="export-progress-fill"></div>
-                    </div>
-                    <div class="subject-track-progress-row">
-                      <small id="subjectTrackProgressLabel">Analizando sujeto…</small>
-                      <button id="cancelSubjectTrackBtn" class="text-btn" type="button">Cancelar</button>
-                    </div>
-                  </div>
-                  <div id="subjectTrackStatus" class="subject-track-status hidden"></div>
-                </div>
-
                 <label id="reframeXWrap" class="control-row compact-row">
                   <span>Posición horizontal (X) <b id="reframeXValue">0</b></span>
                   <input id="reframeX" type="range" min="-100" max="100" value="0" />
