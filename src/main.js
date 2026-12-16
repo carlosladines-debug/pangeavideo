@@ -2094,7 +2094,7 @@ function renderMultiTrackTimeline() {
       const span = getClipSpan(clip);
       const clipWidthPx = Math.max(24, span * timelinePxPerSec);
       const el = document.createElement('div');
-      el.className = `timeline-clip${clip.id === selectedClipId ? ' selected' : ''}${track.locked ? ' locked' : ''}`;
+      el.className = `timeline-clip${track.kind === 'audio' ? ' is-audio' : ''}${clip.id === selectedClipId ? ' selected' : ''}${track.locked ? ' locked' : ''}`;
       el.style.left = `${(clip.startSec || 0) * timelinePxPerSec}px`;
       el.style.width = `${clipWidthPx}px`;
       el.style.setProperty('--clip-color', clip.color || '#ed2f00');
