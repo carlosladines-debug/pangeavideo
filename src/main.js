@@ -494,7 +494,7 @@ function getVideoElementForClip(clip) {
   if (!el) {
     el = document.createElement('video');
     el.playsInline = true;
-    el.preload = 'auto';
+    el.preload = 'metadata';
     el.src = clip.url;
     videoPool.set(clip.url, el);
   }
@@ -514,14 +514,19 @@ function pauseAllPoolVideos(activeSet = null) {
   }
 }
 
+let hasTransitionCssApplied = false;
+
 function applyTransitionCssToCanvas(type, progress) {
   if (!type || type === 'none' || progress >= 1) {
+    if (!hasTransitionCssApplied) return;
     canvas.style.opacity = '';
     canvas.style.transform = '';
     canvas.style.clipPath = '';
     canvas.style.filter = '';
+    hasTransitionCssApplied = false;
     return;
   }
+  hasTransitionCssApplied = true;
   const p = Math.max(0, Math.min(1, progress));
   if (type === 'fade') {
     canvas.style.opacity = String(p.toFixed(3));
@@ -709,7 +714,6 @@ function requestRender() {
   if (sel) {
     sel.settings = readUiState();
   }
-  scheduleWorkspaceAutosave();
   if (masterPlaying) return;
   if (pendingRenderRaf !== null) return;
   pendingRenderRaf = requestAnimationFrame(() => {
@@ -4282,6 +4286,7 @@ function scheduleWorkspaceAutosave() {
     try {
       const db = await openAutosaveDb();
       if (!db) return;
+      // Store lightweight metadata only (never copy hundreds of MB of 4K File blobs on the main thread)
       const payload = {
         savedAt: new Date().toISOString(),
         projectName: $('projectTitle')?.value || 'PROYECTO SIN TÍTULO',
@@ -4302,7 +4307,6 @@ function scheduleWorkspaceAutosave() {
           width: m.width,
           height: m.height,
           thumbnailDataUrl: m.thumbnailDataUrl,
-          file: m.file || null,
         })),
         selectedClipId,
         timelinePlayheadSec,
@@ -4312,7 +4316,7 @@ function scheduleWorkspaceAutosave() {
     } catch {
       // Ignore quota / IDB errors gracefully
     }
-  }, 800);
+  }, 1800);
 }
 
 async function restoreWorkspaceAutosave() {
