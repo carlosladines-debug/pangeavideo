@@ -479,6 +479,11 @@ fn transcode_export_session(options: TranscodeOptions) -> Result<TranscodeResult
     })
 }
 
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    app.restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -486,6 +491,7 @@ pub fn run() {
             ffmpeg_available,
             check_startup_dependencies,
             install_ffmpeg_dependency,
+            restart_app,
             get_system_capabilities,
             begin_export_session,
             append_export_chunk,

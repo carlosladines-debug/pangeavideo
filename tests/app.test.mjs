@@ -24,6 +24,8 @@ import {
   deleteProject,
   loadActiveProject,
   loadProjects,
+  parsePangeaProject,
+  serializePangeaProject,
   upsertProject,
 } from '../src/projects.js';
 import { parseCubeLut } from '../src/lut.js';
@@ -57,6 +59,20 @@ import {
   shouldShowChangelog,
 } from '../src/changelog.js';
 import { snapVideoFps } from '../src/startup-check.js';
+import {
+  addTimelineTrack,
+  createDefaultTracks,
+  createLinkedVideoAudioPair,
+  createTimelineClip,
+  moveClipToTrack,
+  overwritePlaceClipOnTrack,
+  removeTimelineTrack,
+  resolveActiveAudioClips,
+  resolveMultiTrackPosition,
+  syncLinkedAudioClip,
+  toggleTrackFlag,
+} from '../src/timeline.js';
+import { encodeAnimatedGif } from '../src/gif-encoder.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -402,11 +418,11 @@ test('changelog.js tracks seen version and day in storage (once per day)', () =>
   const day1Later = new Date(2026, 11, 15, 22, 30, 0);
   const day2 = new Date(2026, 11, 16, 9, 0, 0);
 
-  assert.equal(RELEASE_CHANGELOG.version, '0.2.3');
-  assert.equal(shouldShowChangelog(storage, '0.2.3', day1), true);
-  markChangelogSeen(storage, '0.2.3', day1);
-  assert.equal(shouldShowChangelog(storage, '0.2.3', day1Later), false);
-  assert.equal(shouldShowChangelog(storage, '0.2.3', day2), true);
+  assert.equal(RELEASE_CHANGELOG.version, '1.0.0');
+  assert.equal(shouldShowChangelog(storage, '1.0.0', day1), true);
+  markChangelogSeen(storage, '1.0.0', day1);
+  assert.equal(shouldShowChangelog(storage, '1.0.0', day1Later), false);
+  assert.equal(shouldShowChangelog(storage, '1.0.0', day2), true);
 });
 
 test('snapVideoFps snaps raw frame rates to standard cinema/broadcast values', () => {
@@ -455,4 +471,103 @@ test('concurrent device limits: 1 device for Free/Monthly, 2 devices for Pro Ann
 
   // Explicit sign-out frees device slot
   assert.deepEqual(removeDeviceFromList(a3.devices, 'devB').map((d) => d.id), ['devC']);
+});
+
+test('multi-track timeline supports channels, lock/hide/mute flags, and video/audio resolution', () => {
+  let tracks = createDefaultTracks();
+  assert.equal(tracks.length, 2);
+  const addedV2 = addTimelineTrack(tracks, 'video');
+  tracks = addedV2.tracks;
+  assert.equal(addedV2.track.id, 'V2');
+
+  const c1 = createTimelineClip({ name: 'Intro', duration: 10, startSec: 0, trackId: 'V1', mediaKind: 'video' });
+  const c2 = createTimelineClip({ name: 'Overlay', duration: 4, startSec: 2, trackId: 'V2', mediaKind: 'video' });
+  const a1 = createTimelineClip({ name: 'Music', duration: 12, startSec: 0, trackId: 'A1', mediaKind: 'audio' });
+  let clips = [c1, c2, a1];
+
+  // Topmost visible video track (V2) takes precedence at t=3
+  assert.equal(resolveMultiTrackPosition(tracks, clips, 3).clip.id, c2.id);
+
+  // Hiding V2 reveals V1 underneath
+  tracks = toggleTrackFlag(tracks, 'V2', 'hidden');
+  assert.equal(resolveMultiTrackPosition(tracks, clips, 3).clip.id, c1.id);
+
+  // Locking V1 prevents moving c1 to V2
+  tracks = toggleTrackFlag(tracks, 'V1', 'locked');
+  const unchanged = moveClipToTrack(clips, tracks, c1.id, 'V2', 6);
+  assert.equal(unchanged.find((c) => c.id === c1.id).trackId, 'V1');
+
+  // Muting A1 silences audio clip
+  assert.equal(resolveActiveAudioClips(tracks, clips, 3).some((x) => x.clip.id === a1.id), true);
+  tracks = toggleTrackFlag(tracks, 'A1', 'muted');
+  assert.equal(resolveActiveAudioClips(tracks, clips, 3).some((x) => x.clip.id === a1.id), false);
+});
+
+test('.pangea project file serializes and parses full project state cleanly', () => {
+  const tracks = createDefaultTracks();
+  const clips = [createTimelineClip({ name: 'Clip1', duration: 8, trackId: 'V1', mediaId: 'm1' })];
+  const raw = serializePangeaProject({
+    project: { id: 'p1', name: 'Mi Proyecto' },
+    tracks,
+    clips,
+    mediaAssets: [{ id: 'm1', kind: 'video', name: 'clip1.mp4', size: 1024, duration: 8 }],
+  });
+  const parsed = parsePangeaProject(raw);
+  assert.equal(parsed.project.name, 'Mi Proyecto');
+  assert.equal(parsed.tracks.length, 2);
+  assert.equal(parsed.clips.length, 1);
+  assert.equal(parsed.mediaAssets[0].name, 'clip1.mp4');
+  assert.throws(() => parsePangeaProject('not json'), /válido/);
+});
+
+test('linked video+audio pairs match V1->A1 and V2->A2 automatically', () => {
+  let tracks = createDefaultTracks();
+  const p1 = createLinkedVideoAudioPair({ name: 'ClipA', duration: 10, trackId: 'V1' }, tracks);
+  tracks = p1.tracks;
+  assert.equal(p1.videoClip.trackId, 'V1');
+  assert.equal(p1.audioClip.trackId, 'A1');
+  assert.equal(p1.videoClip.linkedClipId, p1.audioClip.id);
+
+  // Moving video clip to V2 auto-creates A2 and moves its linked audio clip to A2
+  const addedV2 = addTimelineTrack(tracks, 'video');
+  tracks = addedV2.tracks;
+  let clips = [p1.videoClip, p1.audioClip];
+  clips = moveClipToTrack(clips, tracks, p1.videoClip.id, 'V2', 3);
+  const synced = syncLinkedAudioClip(clips, tracks, p1.videoClip.id);
+  tracks = synced.tracks;
+  clips = synced.clips;
+  assert.equal(tracks.some((t) => t.id === 'A2'), true);
+  assert.equal(clips.find((c) => c.id === p1.audioClip.id).trackId, 'A2');
+  assert.equal(clips.find((c) => c.id === p1.audioClip.id).startSec, 3);
+
+  // Removing extra channel A2 succeeds, while last remaining audio channel A1 is protected
+  const rmA2 = removeTimelineTrack(tracks, clips, 'A2');
+  assert.equal(rmA2.removed, true);
+  assert.equal(rmA2.tracks.some((t) => t.id === 'A2'), false);
+  const rmA1 = removeTimelineTrack(rmA2.tracks, rmA2.clips, 'A1');
+  assert.equal(rmA1.removed, false);
+});
+
+test('encodeAnimatedGif produces valid GIF89a binary with trailer', () => {
+  const frame1 = new Uint8ClampedArray(4 * 4 * 4).fill(255);
+  const frame2 = new Uint8ClampedArray(4 * 4 * 4).fill(0);
+  const gif = encodeAnimatedGif({ width: 4, height: 4, frames: [frame1, frame2], delayCs: 10 });
+  const header = String.fromCharCode(...gif.slice(0, 6));
+  assert.equal(header, 'GIF89a');
+  assert.equal(gif[gif.length - 1], 0x3b);
+});
+
+test('overwritePlaceClipOnTrack trims overlapped clips and removes covered ones', () => {
+  const c1 = createTimelineClip({ id: 'c1', name: 'Base', duration: 10, startSec: 0, trackId: 'V1' });
+  const c2 = createTimelineClip({ id: 'c2', name: 'Overlay', duration: 4, startSec: 12, trackId: 'V1' });
+  // Place c2 at t=3..7 right on top of c1 (0..10): c1 should split into 0..3 and 7..10
+  const res = overwritePlaceClipOnTrack([c1, c2], c2, 3);
+  assert.equal(res.clips.length, 3);
+  assert.equal(res.clips[0].startSec, 0);
+  assert.equal(res.clips[0].outSec, 3);
+  assert.equal(res.clips[1].id, 'c2');
+  assert.equal(res.clips[1].startSec, 3);
+  assert.equal(res.clips[2].startSec, 7);
+  assert.equal(res.clips[2].inSec, 7);
+  assert.equal(res.clips[2].outSec, 10);
 });

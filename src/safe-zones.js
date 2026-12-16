@@ -44,7 +44,7 @@ export function renderSafeZoneOverlay(container, mode) {
   if (mode === 'tiktok') {
     const top = makeBox('sz-danger sz-top-tiktok', 'Siguiendo   |   Para ti');
     const right = makeBox('sz-danger sz-right-tiktok');
-    right.appendChild(makeRailIcons(['●', '♥', '💬', '🔖', '↗', '♪']));
+    right.appendChild(makeRailIcons(['●', '♡', '▤', '⚑', '↗', '♪']));
     const bottom = makeBox('sz-danger sz-bottom-tiktok', '@usuario · Descripción del video · ♪ Sonido original');
     const safe = makeBox('sz-safe-box sz-safe-tiktok', 'ZONA SEGURA TIKTOK');
     container.append(top, right, bottom, safe);
@@ -52,9 +52,9 @@ export function renderSafeZoneOverlay(container, mode) {
   }
 
   if (mode === 'instagram') {
-    const top = makeBox('sz-danger sz-top-ig', 'Reels                                         📷');
+    const top = makeBox('sz-danger sz-top-ig', 'Reels                                         [CAM]');
     const right = makeBox('sz-danger sz-right-ig');
-    right.appendChild(makeRailIcons(['♥', '💬', '✈', '⋯', '♪']));
+    right.appendChild(makeRailIcons(['♡', '▤', '➤', '⋯', '♪']));
     const bottom = makeBox('sz-danger sz-bottom-ig', '@pangea · Seguir — Caption y barra de navegación IG');
     const safe = makeBox('sz-safe-box sz-safe-ig', 'ZONA SEGURA REELS');
     container.append(top, right, bottom, safe);
@@ -62,9 +62,9 @@ export function renderSafeZoneOverlay(container, mode) {
   }
 
   if (mode === 'ytShorts') {
-    const top = makeBox('sz-danger sz-top-yts', 'Shorts                                    🔍  ⋮');
+    const top = makeBox('sz-danger sz-top-yts', 'Shorts                                    [Q]  ⋮');
     const right = makeBox('sz-danger sz-right-yts');
-    right.appendChild(makeRailIcons(['👍', '👎', '💬', '↗', '↻']));
+    right.appendChild(makeRailIcons(['▲', '▼', '▤', '↗', '↻']));
     const bottom = makeBox('sz-danger sz-bottom-yts', '@canal [Suscribirse] · Título del Short');
     const safe = makeBox('sz-safe-box sz-safe-yts', 'ZONA SEGURA SHORTS');
     container.append(top, right, bottom, safe);
@@ -73,7 +73,7 @@ export function renderSafeZoneOverlay(container, mode) {
 
   if (mode === 'youtube') {
     const top = makeBox('sz-danger sz-top-yt', 'Título del video · Ver más tarde · Compartir');
-    const bottom = makeBox('sz-danger sz-bottom-yt', '▶  🔊  00:15 / 02:30 ──────────  CC  ⚙  ⛶');
+    const bottom = makeBox('sz-danger sz-bottom-yt', '▶  VOL  00:15 / 02:30 ──────────  CC  [HD]  [FS]');
     const card = makeBox('sz-danger sz-card-yt', 'Tarjeta / Marca');
     const safe = makeBox('sz-safe-box sz-safe-yt', 'ZONA SEGURA YOUTUBE 16:9');
     container.append(top, bottom, card, safe);

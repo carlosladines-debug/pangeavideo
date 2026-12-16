@@ -10,7 +10,7 @@ export const SLIDER_IDS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  enhance: true,
+  enhance: false,
   sharpness: 50,
   exposure: 0,
   contrast: 0,
@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
   aspectRatio: 'source',
   fitMode: 'cover',
   reframeX: 0,
+  reframeY: 0,
+  reframeZoom: 100,
   lutIntensity: 85,
 };
 
@@ -403,6 +405,8 @@ export function computeEffectiveSettings(state) {
     aspectRatio: state.aspectRatio || 'source',
     fitMode: state.fitMode === 'blur' ? 'blur' : 'cover',
     reframeX: clamp(Number(state.reframeX) || 0, -100, 100),
+    reframeY: clamp(Number(state.reframeY) || 0, -100, 100),
+    reframeZoom: clamp(Number(state.reframeZoom ?? 100) || 100, 30, 250),
     lutIntensity: clamp(Number(state.lutIntensity ?? 85) / 100, 0, 1),
   };
 }

@@ -1,38 +1,38 @@
 /**
- * Novedades de la versión actual mostradas al abrir la aplicación (una vez al día).
+ * Novedades de Pangea Video Studio v1.0.0 mostradas una vez al día al abrir.
  */
 
 export const RELEASE_CHANGELOG = {
-  version: '0.2.3',
+  version: '1.0.0',
   date: 'Diciembre 2026',
-  title: 'Pangea Video Studio v0.2.3',
-  thanksTitle: 'Gracias a la comunidad',
+  title: 'Pangea Video Studio v1.0.0',
+  thanksTitle: 'Privacidad 100% local · Gracias a la comunidad',
   thanksMessage:
-    'Cada mejora, optimización y nueva herramienta existe gracias a quienes prueban, comparten y apoyan Pangea Video Studio. ¡Seguimos construyendo juntos!',
+    'Tus videos, audios y ediciones nunca se suben a la red: todo se procesa 100% en tu equipo para proteger tu privacidad. ¡Gracias por impulsar Pangea Video Studio!',
   items: [
     {
-      badge: 'Pro Anual',
-      title: 'Tu propia marca y colores en la interfaz',
+      badge: 'Nuevo v1.0',
+      title: 'Línea de tiempo multiclip por canales (Video y Audio)',
       description:
-        'Con la membresía Pro Anual puedes subir tu logo (PNG, SVG o WebP) en el panel superior izquierdo y la interfaz adapta automáticamente su paleta a los colores de tu marca.',
+        'Organiza múltiples videos y pistas de audio en canales independientes (V1, V2, A1, A2…) con controles para bloquear, ocultar y silenciar cada canal.',
     },
     {
-      badge: 'Nuevo',
-      title: 'Cupones de descuento y hoja de ruta Pro',
+      badge: 'Medios',
+      title: 'Galería de archivos adjuntos del proyecto',
       description:
-        'Ingresa un código de descuento directamente antes de ir a Polar y consulta las próximas funciones incluidas en Pangea Pro sin costo adicional.',
+        'Importa varios videos y audios al proyecto y añádelos directamente a cualquier canal de la línea de tiempo.',
     },
     {
-      badge: 'Rendimiento',
-      title: 'Optimización para archivos 4K pesados + FPS visible',
+      badge: 'Proyectos',
+      title: 'Archivo de proyecto local (.pangea)',
       description:
-        'Motor de renderizado optimizado con caché de estado, coalescencia de fotogramas, menor uso de memoria en videos pesados y detección automática de FPS junto a la resolución.',
+        'Guarda y vuelve a abrir tus proyectos con todos sus procesos, canales, cortes, ajustes de color y seguimiento de sujeto.',
     },
     {
-      badge: 'Sistema',
-      title: 'Verificación de dependencias al iniciar',
+      badge: 'IA Local',
+      title: 'Seguimiento automático de sujeto en todos los formatos',
       description:
-        'Al abrir la aplicación se revisan automáticamente los módulos locales y FFmpeg para asegurar una exportación fluida desde el primer minuto.',
+        'Señala al sujeto en Original, 16:9, 9:16, 4:5 o 1:1 y mantén el encuadre fluido en vista previa y exportación 4K.',
     },
   ],
 };

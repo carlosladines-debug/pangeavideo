@@ -5,6 +5,7 @@ import {
   computeEffectiveSettings,
   temperatureToRgbMultipliers,
 } from './presets.js';
+import { interpolateSubjectTrack } from './subject-frame.js';
 
 const VERTEX_SHADER_SRC = `#version 300 es
 in vec2 a_pos;
@@ -36,6 +37,8 @@ uniform float u_aspect;
 uniform float u_srcAspect;
 uniform int u_fitMode;         // 0 = cover/crop, 1 = contain + CapCut blurred background
 uniform float u_reframeX;      // -1..1 horizontal pan when cropping
+uniform float u_reframeY;      // -1..1 vertical pan when cropping
+uniform float u_reframeZoom;   // 1.0..2.2 zoom factor
 uniform float u_time;
 uniform float u_splitPos; // < 0 disabled, 0..1 before/after split line
 
@@ -353,7 +356,8 @@ vec3 applyVibrance(vec3 color, float vib) {
 vec2 mapReframeUv(vec2 outUv, out bool isBackground) {
   isBackground = false;
   float ratioDiff = abs(u_aspect - u_srcAspect);
-  if (ratioDiff < 0.015) return outUv;
+  bool hasManualReframe = abs(u_reframeX) > 0.001 || abs(u_reframeY) > 0.001 || abs(u_reframeZoom - 1.0) > 0.005;
+  if (ratioDiff < 0.015 && !hasManualReframe) return outUv;
 
   if (u_fitMode == 1) {
     // Contain inside target frame; outside area uses blurred background
@@ -379,22 +383,28 @@ vec2 mapReframeUv(vec2 outUv, out bool isBackground) {
     return uv;
   }
 
-  // Cover crop (fills frame cleanly with optional horizontal pan)
-  vec2 uv = outUv;
-  if (u_srcAspect > u_aspect) {
-    float visibleW = u_aspect / u_srcAspect;
-    float maxPan = (1.0 - visibleW) * 0.5;
-    uv.x = (outUv.x - 0.5) * visibleW + 0.5 + u_reframeX * maxPan;
-  } else {
-    float visibleH = u_srcAspect / u_aspect;
-    uv.y = (outUv.y - 0.5) * visibleH + 0.5;
-  }
-  return clamp(uv, 0.0, 1.0);
+  // Cover crop with free X/Y pan and 30%..250% zoom inside the format frame
+  float baseW = (u_srcAspect > u_aspect) ? (u_aspect / u_srcAspect) : 1.0;
+  float baseH = (u_srcAspect > u_aspect) ? 1.0 : (u_srcAspect / u_aspect);
+  float zoom = max(0.3, u_reframeZoom);
+  float visW = baseW / zoom;
+  float visH = baseH / zoom;
+  float panRangeX = max(0.5, abs(1.0 - visW) * 0.5);
+  float panRangeY = max(0.5, abs(1.0 - visH) * 0.5);
+
+  vec2 uv;
+  uv.x = (outUv.x - 0.5) * visW + 0.5 - u_reframeX * panRangeX;
+  uv.y = (outUv.y - 0.5) * visH + 0.5 - u_reframeY * panRangeY;
+  return uv;
 }
 
 void main() {
   bool isBlurBg = false;
   vec2 reframedUv = mapReframeUv(v_uv, isBlurBg);
+  if (!isBlurBg && (reframedUv.x < 0.0 || reframedUv.x > 1.0 || reframedUv.y < 0.0 || reframedUv.y > 1.0)) {
+    outColor = vec4(0.0, 0.0, 0.0, 0.0);
+    return;
+  }
 
   // Live Before / After split-screen comparison
   if (u_splitPos >= 0.0) {
@@ -815,7 +825,8 @@ function compileShader(gl, type, source) {
 
 function createWebGL2Engine(canvas) {
   const gl = canvas.getContext('webgl2', {
-    alpha: false,
+    alpha: true,
+    premultipliedAlpha: false,
     antialias: false,
     depth: false,
     stencil: false,
@@ -911,6 +922,8 @@ function createWebGL2Engine(canvas) {
       'u_srcAspect',
       'u_fitMode',
       'u_reframeX',
+      'u_reframeY',
+      'u_reframeZoom',
       'u_time',
       'u_splitPos',
       'u_exposure',
@@ -1019,8 +1032,18 @@ function createWebGL2Engine(canvas) {
         gl.uniform1f(uniforms.u_upscaleFactor, upscaleFactor);
         gl.uniform1f(uniforms.u_aspect, width / height);
         gl.uniform1f(uniforms.u_srcAspect, srcW / Math.max(1, srcH));
+        const tracked =
+          options.subjectTrack || state.subjectTrack
+            ? interpolateSubjectTrack(options.subjectTrack || state.subjectTrack, timeSec)
+            : null;
+        const activeReframeX = tracked ? tracked.reframeX : effective.reframeX;
+        const activeReframeY = tracked ? tracked.reframeY : (effective.reframeY || 0);
+        const activeReframeZoom = tracked ? tracked.reframeZoom : (effective.reframeZoom || 100);
+
         gl.uniform1i(uniforms.u_fitMode, effective.fitMode === 'blur' ? 1 : 0);
-        gl.uniform1f(uniforms.u_reframeX, effective.reframeX / 100);
+        gl.uniform1f(uniforms.u_reframeX, activeReframeX / 100);
+        gl.uniform1f(uniforms.u_reframeY, activeReframeY / 100);
+        gl.uniform1f(uniforms.u_reframeZoom, Math.max(0.3, activeReframeZoom / 100));
         gl.uniform1f(uniforms.u_time, timeSec);
         gl.uniform1f(uniforms.u_splitPos, splitPos);
 
@@ -1058,6 +1081,11 @@ function createWebGL2Engine(canvas) {
         gl.uniform1f(uniforms.u_effectIntensity, effective.effectIntensity);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      },
+      clear() {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
       },
       dispose() {
         gl.deleteTexture(texture);
@@ -1200,6 +1228,10 @@ function createCanvas2DEngine(canvas) {
         ctx.fillRect(splitX - 1, 0, 2, height);
       }
     },
+    clear() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    },
     dispose() {},
   };
 }
@@ -1253,11 +1285,13 @@ export function renderFilterThumbnails(previewSource, container = document) {
   const { canvas: gpuThumb, renderer: gpuRenderer } = getThumbnailRenderer();
   const thumbCanvases = container.querySelectorAll('[data-preview]');
 
-  thumbCanvases.forEach((thumb) => {
+  thumbCanvases.forEach((thumb, idx) => {
     const name = thumb.dataset.preview;
     if (!(name in FILTER_PRESETS)) return;
-    thumb.width = 240;
-    thumb.height = 135;
+    if (thumb.width !== 240 || thumb.height !== 135) {
+      thumb.width = 240;
+      thumb.height = 135;
+    }
     const tCtx = thumb.getContext('2d');
     if (!tCtx) return;
 
@@ -1271,7 +1305,8 @@ export function renderFilterThumbnails(previewSource, container = document) {
         filterIntensity: 95,
         lens: 'none',
       },
-      0.5
+      0.5,
+      { reuseSourceTexture: idx > 0 }
     );
     tCtx.clearRect(0, 0, 240, 135);
     tCtx.drawImage(gpuThumb, 0, 0, 240, 135);

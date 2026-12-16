@@ -312,3 +312,167 @@ export async function exportWithNeuralSuperRes({
     URL.revokeObjectURL(objUrl);
   }
 }
+
+/**
+ * Frame-accurate offline MP4 (H.264 + AAC) exporter for multi-track timelines
+ * with optional Real-ESRGAN 4x ONNX AI Super-Resolution.
+ */
+export async function exportTimelineWithWebCodecs({
+  width,
+  height,
+  bitrate,
+  fps = 30,
+  totalDuration,
+  useNeural = false,
+  activeLut = null,
+  renderTimelineFrame,
+  mixedAudio = null,
+  signal = null,
+  onProgress = null,
+  onFramePreview = null,
+}) {
+  if (!isWebCodecsSupported()) {
+    throw new Error('WebCodecs VideoEncoder no está disponible en este navegador');
+  }
+
+  let engineInfo = { provider: 'webgl2' };
+  if (useNeural) {
+    await ensureNeuralSession((msg) => onProgress && onProgress(1, msg));
+    engineInfo = getNeuralEngineStatus();
+  }
+
+  const videoConfig = await pickH264Config(width, height, bitrate, fps);
+  if (!videoConfig) {
+    throw new Error(`El codificador H.264 del equipo no soporta ${width}×${height}`);
+  }
+
+  const outputCanvas = document.createElement('canvas');
+  outputCanvas.width = width;
+  outputCanvas.height = height;
+  const outputRenderer = createVideoRenderer(outputCanvas);
+  if (activeLut && typeof outputRenderer.setLut === 'function') {
+    outputRenderer.setLut(activeLut);
+  }
+
+  let videoEncoder = null;
+  let audioEncoder = null;
+
+  try {
+    const span = Math.max(0.1, Number(totalDuration) || 0.1);
+    const totalFrames = Math.max(1, Math.round(span * fps));
+
+    const target = new ArrayBufferTarget();
+    const muxer = new Muxer({
+      target,
+      video: {
+        codec: 'avc',
+        width,
+        height,
+      },
+      audio: mixedAudio
+        ? {
+            codec: 'aac',
+            sampleRate: mixedAudio.sampleRate,
+            numberOfChannels: mixedAudio.channels,
+          }
+        : undefined,
+      fastStart: 'in-memory',
+      firstTimestampBehavior: 'offset',
+    });
+
+    let encoderError = null;
+    videoEncoder = new VideoEncoder({
+      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      error: (err) => {
+        encoderError = err;
+      },
+    });
+    videoEncoder.configure(videoConfig);
+
+    if (mixedAudio) {
+      audioEncoder = new AudioEncoder({
+        output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+        error: () => {},
+      });
+      audioEncoder.configure({
+        codec: 'mp4a.40.2',
+        sampleRate: mixedAudio.sampleRate,
+        numberOfChannels: mixedAudio.channels,
+        bitrate: 192_000,
+      });
+
+      const chunkSamples = 4096;
+      for (let offset = 0; offset < mixedAudio.length; offset += chunkSamples) {
+        const frames = Math.min(chunkSamples, mixedAudio.length - offset);
+        const planar = new Float32Array(frames * mixedAudio.channels);
+        for (let ch = 0; ch < mixedAudio.channels; ch++) {
+          planar.set(mixedAudio.channelData[ch].subarray(offset, offset + frames), ch * frames);
+        }
+        const audioData = new AudioData({
+          format: 'f32-planar',
+          sampleRate: mixedAudio.sampleRate,
+          numberOfFrames: frames,
+          numberOfChannels: mixedAudio.channels,
+          timestamp: Math.round((offset / mixedAudio.sampleRate) * 1_000_000),
+          data: planar,
+        });
+        audioEncoder.encode(audioData);
+        audioData.close();
+      }
+      await audioEncoder.flush();
+      audioEncoder.close();
+      audioEncoder = null;
+    }
+
+    const startWall = performance.now();
+    const frameDurationUs = Math.round(1_000_000 / fps);
+
+    for (let i = 0; i < totalFrames; i++) {
+      if (signal?.aborted) {
+        throw new DOMException('Exportación cancelada por el usuario', 'AbortError');
+      }
+      if (encoderError) throw encoderError;
+
+      const t = Math.min(span, i / fps);
+      const frameCanvas = (await renderTimelineFrame(outputCanvas, outputRenderer, t)) || outputCanvas;
+
+      if (onFramePreview) onFramePreview(frameCanvas);
+
+      while (videoEncoder.encodeQueueSize > 4) {
+        await new Promise((r) => setTimeout(r, 12));
+      }
+
+      const vf = new VideoFrame(frameCanvas, {
+        timestamp: i * frameDurationUs,
+        duration: frameDurationUs,
+      });
+      videoEncoder.encode(vf, { keyFrame: i % (fps * 2) === 0 });
+      vf.close();
+
+      if (onProgress) {
+        const elapsedSec = (performance.now() - startWall) / 1000;
+        const avgPerFrame = elapsedSec / (i + 1);
+        const eta = formatEta(avgPerFrame * (totalFrames - i - 1));
+        const pct = Math.min(97, Math.round(((i + 1) / totalFrames) * 97));
+        onProgress(
+          pct,
+          useNeural
+            ? `Real-ESRGAN 4× (${engineInfo.provider.toUpperCase()}) · Frame ${i + 1}/${totalFrames} ${eta}`
+            : `Renderizando MP4 · Frame ${i + 1}/${totalFrames} ${eta}`
+        );
+      }
+    }
+
+    if (onProgress) onProgress(98, 'Empaquetando MP4 H.264 final…');
+    await videoEncoder.flush();
+    videoEncoder.close();
+    videoEncoder = null;
+
+    muxer.finalize();
+    return new Blob([target.buffer], { type: 'video/mp4' });
+  } finally {
+    if (videoEncoder && videoEncoder.state !== 'closed') videoEncoder.close();
+    if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close();
+    outputRenderer.dispose();
+  }
+}
