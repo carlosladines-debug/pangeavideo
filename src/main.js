@@ -1453,6 +1453,44 @@ function renderMediaLibrary() {
 
   list.classList.toggle('list-view', mediaViewMode === 'list');
   list.innerHTML = '';
+
+  // Pinned Master Timeline resource card (represents the project's active edit/sequence)
+  const masterDur = getTimelineDuration(timelineClips);
+  const masterName = escapeHtml(($('projectTitle')?.value || currentProject?.name || 'Línea de tiempo').trim());
+  const masterCard = document.createElement('div');
+  masterCard.className = 'media-asset-card master-timeline-card';
+  masterCard.title = 'Recurso Master: Línea de tiempo principal del proyecto (clic para enfocar en el visor)';
+  masterCard.innerHTML = `
+    <div class="media-asset-thumb">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="4" width="20" height="16" rx="2"/>
+        <line x1="2" y1="9" x2="22" y2="9"/>
+        <rect x="5" y="12" width="7" height="2.6" rx="1" fill="currentColor" stroke="none"/>
+        <rect x="13" y="15.4" width="6" height="2.6" rx="1" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <div class="media-asset-badges">
+      <span class="media-asset-badge master-badge">MASTER</span>
+      <span class="media-asset-badge">${formatTime(masterDur)}</span>
+    </div>
+    <div class="media-asset-scrim">
+      <div class="media-asset-info">
+        <strong title="${masterName}">${masterName}</strong>
+        <small>Línea de tiempo · ${timelineClips.length} clips · ${timelineTracks.length} canales</small>
+      </div>
+    </div>
+  `;
+  masterCard.addEventListener('click', () => {
+    const firstReady = mediaAssets.find((m) => m.kind === 'video' && m.status === 'ready' && m.url);
+    if (firstReady && !currentVideoUrl) {
+      activatePrimaryVideoForTimeline(firstReady);
+    } else {
+      forceNextTextureUpload = true;
+      renderCurrentFrame();
+    }
+    toast('Secuencia Master activa en el visor');
+  });
+  list.appendChild(masterCard);
   mediaAssets.forEach((asset) => {
     const card = document.createElement('div');
     card.className = `media-asset-card${asset.status === 'missing' ? ' missing' : ''}`;
@@ -1579,6 +1617,7 @@ async function addMediaFiles(fileList) {
       }
       const asset = await probeMediaAsset(f);
       mediaAssets.push(asset);
+      saveMediaBlobToDb(asset.id, f);
       if (asset.kind === 'video') {
         getVideoElementForClip({ url: asset.url });
       }
@@ -2250,16 +2289,27 @@ $('relinkAssetInput')?.addEventListener('change', async (e) => {
   if (!file || !pendingRelinkAssetId) return;
   try {
     const probed = await probeMediaAsset(file, pendingRelinkAssetId);
+    saveMediaBlobToDb(probed.id, file);
     mediaAssets = mediaAssets.map((a) => (a.id === pendingRelinkAssetId ? probed : a));
     timelineClips = timelineClips.map((c) =>
-      c.mediaId === pendingRelinkAssetId ? { ...c, file: probed.file, url: probed.url } : c
+      c.mediaId === pendingRelinkAssetId || (!c.url && c.name === probed.name)
+        ? { ...c, file: probed.file, url: probed.url }
+        : c
     );
-    if (probed.kind === 'video' && !currentFile) {
-      loadFile(file);
+    if (probed.kind === 'video') {
+      if (!currentFile || !currentVideoUrl) {
+        activatePrimaryVideoForTimeline(probed);
+      } else {
+        getVideoElementForClip({ url: probed.url });
+        forceNextTextureUpload = true;
+        renderCurrentFrame();
+      }
     }
     renderMediaLibrary();
     renderMultiTrackTimeline();
-    toast(`${file.name} re-vinculado`);
+    scheduleProjectSave();
+    scheduleWorkspaceAutosave();
+    toast(`${file.name} re-vinculado y guardado para próximas sesiones`);
   } catch (err) {
     toast(err?.message || 'No se pudo re-vincular el archivo');
   } finally {
@@ -2614,6 +2664,7 @@ function loadFile(selected) {
         if (!mediaAssets.some((m) => m.name === asset.name && m.size === asset.size)) {
           mediaAssets.unshift(asset);
         }
+        saveMediaBlobToDb(asset.id, selected);
         if (timelineClips.length === 0) {
           const pair = createLinkedVideoAudioPair(
             {
@@ -4765,9 +4816,89 @@ $('applyTransitionBtn')?.addEventListener('click', () => {
   );
 });
 
-// Local IndexedDB workspace autosave so user can resume right where they left off
+// Local IndexedDB workspace autosave + dedicated media blob cache (written once on import, never on autosave)
 const AUTOSAVE_DB = 'pangea_workspace_autosave_v2';
 const AUTOSAVE_STORE = 'sessions';
+const MEDIA_BLOBS_DB = 'pangea_media_blobs_v1';
+const MEDIA_BLOBS_STORE = 'files';
+const MAX_CACHED_BLOB_BYTES = 400 * 1024 * 1024; // 400 MB cap per file
+
+function openMediaBlobsDb() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const req = indexedDB.open(MEDIA_BLOBS_DB, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(MEDIA_BLOBS_STORE)) {
+        req.result.createObjectStore(MEDIA_BLOBS_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function saveMediaBlobToDb(mediaId, file) {
+  if (!mediaId || !file || file.size > MAX_CACHED_BLOB_BYTES) return;
+  try {
+    const db = await openMediaBlobsDb();
+    if (!db) return;
+    const tx = db.transaction(MEDIA_BLOBS_STORE, 'readwrite');
+    tx.objectStore(MEDIA_BLOBS_STORE).put(file, mediaId);
+  } catch {
+    // Ignore quota errors gracefully
+  }
+}
+
+async function loadMediaBlobFromDb(mediaId) {
+  if (!mediaId) return null;
+  try {
+    const db = await openMediaBlobsDb();
+    if (!db) return null;
+    return await new Promise((resolve) => {
+      const tx = db.transaction(MEDIA_BLOBS_STORE, 'readonly');
+      const req = tx.objectStore(MEDIA_BLOBS_STORE).get(mediaId);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+function activatePrimaryVideoForTimeline(asset) {
+  if (!asset || !asset.url) return;
+  currentFile = asset.file || currentFile;
+  currentVideoUrl = asset.url;
+  $('dropzone')?.classList.add('loaded');
+  if ($('emptyState')) $('emptyState').style.display = 'none';
+  $('changeVideoBtn')?.classList.remove('hidden');
+  $('screenshotBtn')?.classList.remove('hidden');
+  $('neuralPreviewBtn')?.classList.remove('hidden');
+  if ($('fileLabel')) $('fileLabel').textContent = asset.name || 'Línea de tiempo';
+
+  suppressMainVideoEvents = true;
+  try {
+    video.src = asset.url;
+    video.load();
+  } finally {
+    suppressMainVideoEvents = false;
+  }
+
+  const onReady = () => {
+    syncCanvasResolutionToAspect();
+    positionOverlays();
+    forceNextTextureUpload = true;
+    seekTimelineTo(timelinePlayheadSec);
+    captureRepresentativeFrameForThumbnails(asset.url, video.duration || asset.duration || 1);
+    updateCompareUi();
+    updateExportPreviewInfo();
+  };
+  if (video.readyState >= 2 && video.videoWidth > 0) {
+    onReady();
+  } else {
+    video.addEventListener('loadeddata', onReady, { once: true });
+  }
+}
 
 try {
   if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
@@ -5086,7 +5217,7 @@ const resourceUsageTimer = setInterval(updateResourceUsageIndicator, 2000);
 
 let pendingAutosavePayload = null;
 
-function applyRestoredAutosave(saved) {
+async function applyRestoredAutosave(saved) {
   if (!saved) return;
   if (saved.projectName && $('projectTitle')) $('projectTitle').value = saved.projectName;
   if (saved.settings) applyStateToUi(saved.settings);
@@ -5097,7 +5228,43 @@ function applyRestoredAutosave(saved) {
   timelinePlayheadSec = saved.timelinePlayheadSec || 0;
   renderMediaLibrary();
   renderMultiTrackTimeline();
-  toast('Proyecto anterior cargado · re-vincula tus archivos en Medios para continuar');
+
+  // Hydrate persisted File blobs automatically from IndexedDB (zero manual Re-vincular needed)
+  let restoredCount = 0;
+  await Promise.all(
+    mediaAssets.map(async (asset) => {
+      const file = await loadMediaBlobFromDb(asset.id);
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      asset.file = file;
+      asset.url = url;
+      asset.status = 'ready';
+      restoredCount += 1;
+      for (const clip of timelineClips) {
+        if (clip.mediaId === asset.id || (!clip.url && clip.name === asset.name)) {
+          clip.file = file;
+          clip.url = url;
+        }
+      }
+      if (asset.kind === 'video') {
+        getVideoElementForClip({ url });
+      }
+    })
+  );
+
+  const primaryVideo = mediaAssets.find((m) => m.kind === 'video' && m.status === 'ready' && m.url);
+  if (primaryVideo) {
+    activatePrimaryVideoForTimeline(primaryVideo);
+  }
+  renderMediaLibrary();
+  renderMultiTrackTimeline();
+
+  const missingCount = mediaAssets.filter((m) => m.status === 'missing').length;
+  if (missingCount === 0 && restoredCount > 0) {
+    toast('Proyecto y medios restaurados automáticamente · listo para reproducir');
+  } else if (missingCount > 0) {
+    toast('Proyecto restaurado · re-vincula los archivos pendientes en Medios (se guardarán automáticamente)');
+  }
 }
 
 async function clearWorkspaceAutosave() {

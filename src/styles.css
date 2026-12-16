@@ -3456,3 +3456,29 @@ kbd {
 .resource-usage-pill.high svg {
   color: #f87171;
 }
+
+/* Master Timeline resource card inside Medios */
+.media-asset-card.master-timeline-card {
+  border: 1.5px solid var(--brand);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 16%, var(--panel2)), var(--panel));
+  cursor: pointer;
+}
+
+.media-asset-card.master-timeline-card .media-asset-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--brand) 22%, transparent), rgba(0, 0, 0, 0.35));
+}
+
+.media-asset-card.master-timeline-card .media-asset-thumb svg {
+  width: 30px;
+  height: 30px;
+}
+
+.media-asset-badge.master-badge {
+  background: var(--brand);
+  color: #fff;
+  letter-spacing: 0.4px;
+}
