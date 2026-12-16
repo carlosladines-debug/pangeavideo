@@ -89,6 +89,17 @@
                 Blanco
               </button>
             </div>
+            <button
+              id="resourceUsageBadge"
+              class="resource-usage-pill ok"
+              type="button"
+              title="Uso estimado de recursos del equipo (clic para abrir Diagnóstico)"
+            >
+              <svg class="ui-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+              </svg>
+              <span id="resourceUsagePct">—%</span>
+            </button>
             <span id="saveStatus">Guardado local</span>
             <div class="menu-wrapper">
               <button id="moreMenuBtn" class="icon-btn" type="button" aria-label="Más opciones" aria-expanded="false">
@@ -96,8 +107,8 @@
               </button>
               <div id="moreMenu" class="dropdown-menu hidden" role="menu">
                 <button id="menuNewProject" type="button" role="menuitem">Nuevo proyecto</button>
-                <button id="menuSaveProjectFile" type="button" role="menuitem">💾 Guardar proyecto (.pangea)</button>
-                <button id="menuOpenProjectFile" type="button" role="menuitem">📂 Abrir proyecto (.pangea)</button>
+                <button id="menuSaveProjectFile" type="button" role="menuitem">Guardar proyecto (.pangea)</button>
+                <button id="menuOpenProjectFile" type="button" role="menuitem">Abrir proyecto (.pangea)</button>
                 <button id="menuCustomBrand" type="button" role="menuitem">Personalizar marca (Pro Anual)</button>
                 <button id="menuResetAdjust" type="button" role="menuitem">Restablecer ajustes</button>
                 <button id="menuResetCounter" type="button" role="menuitem">Reiniciar contador Pangeast1</button>

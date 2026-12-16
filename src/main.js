@@ -1434,6 +1434,7 @@ function renderMultiTrackTimeline() {
 
     row.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
+      ev.stopPropagation();
       openTrackContextMenu(ev.clientX, ev.clientY, track);
     });
 
@@ -4188,6 +4189,7 @@ window.addEventListener('pagehide', () => touchGalleryHeartbeat());
 
 window.addEventListener('beforeunload', () => {
   clearInterval(galleryHeartbeatTimer);
+  if (typeof resourceUsageTimer !== 'undefined') clearInterval(resourceUsageTimer);
   touchGalleryHeartbeat();
   stopPlaybackLoop();
   if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
@@ -4659,6 +4661,7 @@ function openTrackContextMenu(x, y, track) {
 
 $('canvasStage')?.addEventListener('contextmenu', (ev) => {
   ev.preventDefault();
+  ev.stopPropagation();
   openContextMenu(ev.clientX, ev.clientY, [
     { label: masterPlaying ? 'Pausar reproducción' : 'Reproducir', shortcut: 'Espacio', onClick: togglePlay },
     {
@@ -4675,9 +4678,92 @@ $('canvasStage')?.addEventListener('contextmenu', (ev) => {
   ]);
 });
 
+// Disable OS/browser native context menu globally; always use the app's own menu
+document.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  if ($('contextMenu')?.contains(ev.target)) return;
+  openContextMenu(ev.clientX, ev.clientY, [
+    { label: masterPlaying ? 'Pausar reproducción' : 'Reproducir', shortcut: 'Espacio', onClick: togglePlay },
+    { label: 'Deshacer', shortcut: isMacOs ? '⌘Z' : 'Ctrl+Z', onClick: undoTimeline },
+    { label: 'Rehacer', shortcut: isMacOs ? '⌘⇧Z' : 'Ctrl+Y', onClick: redoTimeline },
+    { sep: true },
+    { label: 'Guardar proyecto (.pangea)', onClick: () => $('menuSaveProjectFile')?.click() },
+    { label: 'Abrir proyecto (.pangea)', onClick: () => $('menuOpenProjectFile')?.click() },
+    { sep: true },
+    { label: 'Diagnóstico del equipo', onClick: () => switchView('resources') },
+    { label: 'Atajos de teclado', onClick: () => $('menuOpenShortcuts')?.click() },
+  ]);
+});
+
 document.addEventListener('click', (e) => {
   if (!$('contextMenu')?.contains(e.target)) closeContextMenu();
 });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeContextMenu();
+});
+
+// Lightweight system resource usage indicator (% to the left of #saveStatus)
+let lastResourceTickMs = performance.now();
+let smoothedResourcePct = 0;
+
+function updateResourceUsageIndicator() {
+  const badge = $('resourceUsageBadge');
+  const pctEl = $('resourceUsagePct');
+  if (!badge || !pctEl || document.hidden) {
+    lastResourceTickMs = performance.now();
+    return;
+  }
+
+  const now = performance.now();
+  const elapsed = now - lastResourceTickMs;
+  lastResourceTickMs = now;
+
+  // Event-loop lag above the 2000ms interval reflects main-thread CPU pressure
+  const driftMs = Math.max(0, elapsed - 2000);
+  const cpuLagPct = Math.min(60, Math.round((driftMs / 400) * 35));
+
+  // Heap memory usage when supported (Chromium / WebView2 / Electron)
+  const mem = performance.memory;
+  let heapPct = 0;
+  let heapDetail = '';
+  if (mem && mem.jsHeapSizeLimit > 0) {
+    heapPct = Math.round((mem.usedJSHeapSize / mem.jsHeapSizeLimit) * 100);
+    const usedMb = Math.round(mem.usedJSHeapSize / 1048576);
+    const limitMb = Math.round(mem.jsHeapSizeLimit / 1048576);
+    heapDetail = ` · RAM app: ${usedMb}/${limitMb} MB`;
+  }
+
+  const activeDecoders = videoPool.size + (currentFile ? 1 : 0) + audioPlayers.size;
+  const activityBase =
+    (batchRunning ? 42 : 0) +
+    (masterPlaying ? 14 : 4) +
+    Math.min(24, activeDecoders * 5);
+
+  const rawPct = Math.max(
+    3,
+    Math.min(99, Math.round(Math.max(activityBase + cpuLagPct, heapPct * 0.85 + activityBase * 0.45)))
+  );
+  smoothedResourcePct = smoothedResourcePct === 0 ? rawPct : Math.round(smoothedResourcePct * 0.55 + rawPct * 0.45);
+
+  pctEl.textContent = `${smoothedResourcePct}%`;
+  badge.classList.remove('ok', 'warn', 'high');
+  if (smoothedResourcePct >= 85) {
+    badge.classList.add('high');
+  } else if (smoothedResourcePct >= 65) {
+    badge.classList.add('warn');
+  } else {
+    badge.classList.add('ok');
+  }
+
+  const cores = navigator.hardwareConcurrency || '?';
+  const modeLabel = batchRunning ? 'Exportando' : masterPlaying ? 'Reproduciendo' : 'En reposo';
+  badge.title = `Uso estimado del equipo: ${smoothedResourcePct}% (${modeLabel} · ${activeDecoders} decodificadores · ${cores} hilos${heapDetail}). Clic para abrir Diagnóstico.`;
+}
+
+$('resourceUsageBadge')?.addEventListener('click', () => switchView('resources'));
+updateResourceUsageIndicator();
+const resourceUsageTimer = setInterval(updateResourceUsageIndicator, 2000);
 
 let pendingAutosavePayload = null;
 

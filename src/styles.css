@@ -3416,3 +3416,46 @@ kbd {
 .timeline-clip.drop-trans-right {
   box-shadow: inset -6px 0 0 var(--brand);
 }
+
+/* Topbar system resource usage indicator */
+.resource-usage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--muted);
+  font: 600 10.5px var(--font-mono);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.resource-usage-pill:hover {
+  border-color: var(--brand);
+  color: var(--text);
+}
+
+.resource-usage-pill.ok svg {
+  color: #34d399;
+}
+
+.resource-usage-pill.warn {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fcd34d;
+}
+
+.resource-usage-pill.warn svg {
+  color: #fbbf24;
+}
+
+.resource-usage-pill.high {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.resource-usage-pill.high svg {
+  color: #f87171;
+}
