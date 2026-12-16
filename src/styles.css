@@ -1113,11 +1113,23 @@ select {
   color: #fde68a;
 }
 
+:root[data-theme='light'] .plan-pill-btn.promo-pro {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, #ffffff);
+  color: #b91c1c;
+}
+
 .plan-pill-btn.expiring-soon {
   border-color: rgba(245, 158, 11, 0.8);
   background: rgba(245, 158, 11, 0.16);
   color: #fbbf24;
   box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+}
+
+:root[data-theme='light'] .plan-pill-btn.expiring-soon {
+  border-color: #d97706;
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
 }
 
 .plan-pill-btn[data-season='christmas'] {
@@ -4012,4 +4024,106 @@ body.is-rendering #globalExportBar * {
 
 :root[data-theme='light'] .timeline-scroll::-webkit-scrollbar-corner {
   background: #ebe6e4;
+}
+
+/* Mobile desktop-recommended notice + responsive account/coupons modal */
+.mobile-notice-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(11, 9, 10, 0.94);
+  backdrop-filter: blur(10px);
+  padding: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-notice-overlay.dismissed {
+  display: none !important;
+}
+
+.mobile-notice-card {
+  width: 100%;
+  max-width: 390px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 24px 20px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.mobile-notice-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.mobile-notice-logo {
+  height: 22px;
+  width: auto;
+  object-fit: contain;
+}
+
+:root[data-theme='light'] .mobile-notice-logo {
+  filter: invert(1) hue-rotate(180deg) contrast(1.1);
+}
+
+.mobile-notice-version {
+  font: 700 10px var(--font-mono);
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+
+.mobile-notice-card h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.mobile-notice-card p {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.mobile-notice-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-continue-btn {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 768px) {
+  .mobile-notice-overlay:not(.dismissed) {
+    display: flex;
+  }
+
+  .modal-card.upgrade-modal-card {
+    width: calc(100vw - 20px);
+    max-width: 100%;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .pricing-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .admin-coupon-form {
+    grid-template-columns: 1fr !important;
+  }
 }

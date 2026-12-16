@@ -7329,7 +7329,36 @@ async function restoreWorkspaceAutosave() {
   }
 }
 
-const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
+// Mobile desktop-recommended notice actions
+$('mobileCopyLinkBtn')?.addEventListener('click', async () => {
+  const url = window.location.origin || 'https://pangeavideo.vercel.app';
+  try {
+    await navigator.clipboard.writeText(url);
+    $('mobileCopyLinkBtn').textContent = '✓ Enlace copiado';
+    toast('Enlace copiado: ábrelo en tu laptop o PC');
+    setTimeout(() => {
+      if ($('mobileCopyLinkBtn')) $('mobileCopyLinkBtn').textContent = 'Copiar enlace para abrir en tu PC';
+    }, 2500);
+  } catch {
+    toast(url);
+  }
+});
+
+$('mobileAccountBtn')?.addEventListener('click', () => {
+  $('mobileNoticeOverlay')?.classList.add('dismissed');
+  const st = billing.getState();
+  if (st.cloudEnabled && !st.user) {
+    openAuthModal();
+  } else {
+    openUpgradeModal();
+  }
+});
+
+$('mobileContinueBtn')?.addEventListener('click', () => {
+  $('mobileNoticeOverlay')?.classList.add('dismissed');
+});
+
+const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.1';
 if ($('appVersionBadge')) $('appVersionBadge').textContent = `v${appVersion}`;
 if ($('sidebarVersion')) $('sidebarVersion').textContent = `Pangea Studio · v${appVersion}`;
 loadProjectIntoEditor(currentProject);
