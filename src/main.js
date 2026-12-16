@@ -528,6 +528,7 @@ function resetEditorStageForFreshProject() {
     const p = $('emptyState').querySelector('p');
     if (h2) h2.textContent = 'Arrastra tu video aquí';
     if (p) p.textContent = 'o selecciona un archivo desde tu equipo';
+    if ($('chooseBtn')) $('chooseBtn').textContent = 'Seleccionar video';
   }
   const stageEl = $('canvasStage');
   if (stageEl) {
@@ -1553,7 +1554,8 @@ function renderMediaLibrary() {
     card.querySelector('[data-relink-asset]')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       pendingRelinkAssetId = asset.id;
-      $('relinkAssetInput')?.click();
+      toast('Selecciona la carpeta donde están tus archivos para re-vincularlos automáticamente');
+      $('relinkFolderInput')?.click();
     });
     list.appendChild(card);
   });
@@ -2321,6 +2323,82 @@ $('mediaAssetInput')?.addEventListener('change', async (e) => {
   }
 });
 
+$('relinkFolderInput')?.addEventListener('change', async (e) => {
+  const pickedFiles = Array.from(e.target.files || []).filter((f) => isVideoFile(f) || isAudioFile(f));
+  e.target.value = '';
+  if (!pickedFiles.length) {
+    pendingRelinkAssetId = null;
+    toast('No se encontraron archivos de video o audio en esa carpeta');
+    return;
+  }
+
+  const missingAssets = mediaAssets.filter((a) => a.status === 'missing');
+  const totalMissing = missingAssets.length;
+  if (!totalMissing) {
+    pendingRelinkAssetId = null;
+    return;
+  }
+
+  // Index folder files by lowercase filename for fast O(1) lookup (prefer exact size match)
+  const byName = new Map();
+  for (const f of pickedFiles) {
+    const key = String(f.name || '').toLowerCase();
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(f);
+  }
+
+  let linkedCount = 0;
+  let firstVideoAsset = null;
+
+  for (const missing of missingAssets) {
+    const key = String(missing.name || '').toLowerCase();
+    const candidates = byName.get(key);
+    if (!candidates || !candidates.length) continue;
+    const match =
+      (missing.size ? candidates.find((c) => c.size === missing.size) : null) || candidates[0];
+    try {
+      const probed = await probeMediaAsset(match, missing.id);
+      saveMediaBlobToDb(probed.id, match);
+      mediaAssets = mediaAssets.map((a) => (a.id === missing.id ? probed : a));
+      timelineClips = timelineClips.map((c) =>
+        c.mediaId === missing.id || (!c.url && String(c.name || '').toLowerCase() === key)
+          ? { ...c, file: probed.file, url: probed.url }
+          : c
+      );
+      linkedCount += 1;
+      if (probed.kind === 'video') {
+        if (!firstVideoAsset) firstVideoAsset = probed;
+        getVideoElementForClip({ url: probed.url });
+      }
+    } catch {
+      // Skip unreadable file and continue scanning remaining matches
+    }
+  }
+
+  pendingRelinkAssetId = null;
+
+  if (firstVideoAsset && (!currentFile || !currentVideoUrl)) {
+    activatePrimaryVideoForTimeline(firstVideoAsset);
+  } else if (linkedCount > 0) {
+    forceNextTextureUpload = true;
+    renderCurrentFrame();
+  }
+
+  renderMediaLibrary();
+  renderMultiTrackTimeline();
+  scheduleProjectSave();
+  scheduleWorkspaceAutosave();
+
+  const stillMissing = mediaAssets.filter((a) => a.status === 'missing').length;
+  if (linkedCount === 0) {
+    toast('No se encontraron coincidencias en esa carpeta · prueba con otra carpeta');
+  } else if (stillMissing === 0) {
+    toast(`${linkedCount}/${totalMissing} archivos re-vinculados automáticamente · listos para reproducir`);
+  } else {
+    toast(`${linkedCount}/${totalMissing} re-vinculados · selecciona otra carpeta para los ${stillMissing} restantes`);
+  }
+});
+
 $('relinkAssetInput')?.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   e.target.value = '';
@@ -2606,6 +2684,10 @@ function openPicker() {
 
 $('chooseBtn').addEventListener('click', (event) => {
   event.stopPropagation();
+  if (mediaAssets.some((m) => m.status === 'missing')) {
+    $('relinkFolderInput')?.click();
+    return;
+  }
   openPicker();
 });
 
@@ -5376,7 +5458,8 @@ async function applyRestoredAutosave(saved) {
     const h2 = $('emptyState').querySelector('h2');
     const p = $('emptyState').querySelector('p');
     if (h2) h2.textContent = `Proyecto restaurado (${missingTotal} medio${missingTotal === 1 ? '' : 's'} por re-vincular)`;
-    if (p) p.textContent = 'Pulsa Re-vincular en Medios o selecciona el video aquí para ver la previsualización';
+    if (p) p.textContent = 'Selecciona la carpeta donde están tus archivos y Pangea los buscará y vinculará automáticamente';
+    if ($('chooseBtn')) $('chooseBtn').textContent = 'Seleccionar carpeta para re-vincular';
   }
   renderMediaLibrary();
   renderMultiTrackTimeline();
