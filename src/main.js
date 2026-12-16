@@ -2186,6 +2186,7 @@ async function addMediaFiles(fileList) {
     }
   }
   renderMediaLibrary();
+  renderMultiTrackTimeline();
   scheduleProjectSave();
   scheduleWorkspaceAutosave();
 }
@@ -3576,24 +3577,36 @@ $('dropzone').addEventListener('dragleave', () => {
   $('dropzone').classList.remove('drag');
 });
 
-$('dropzone').addEventListener('drop', (event) => {
+$('dropzone').addEventListener('drop', async (event) => {
   event.preventDefault();
   $('dropzone').classList.remove('drag');
-  if (event.dataTransfer?.files?.[0]) {
-    loadFile(event.dataTransfer.files[0]);
+  const files = Array.from(event.dataTransfer?.files || []);
+  if (!files.length) return;
+  if (files.length === 1 && isVideoFile(files[0]) && !currentFile) {
+    loadFile(files[0]);
+  } else {
+    await addMediaFiles(files);
   }
 });
 
-$('fileInput').addEventListener('change', (event) => {
-  if (event.target.files?.[0]) {
-    loadFile(event.target.files[0]);
-    event.target.value = '';
+$('fileInput').addEventListener('change', async (event) => {
+  const files = Array.from(event.target.files || []);
+  event.target.value = '';
+  if (!files.length) return;
+  if (files.length === 1 && isVideoFile(files[0])) {
+    loadFile(files[0]);
+  } else {
+    await addMediaFiles(files);
   }
 });
 
 function loadFile(selected) {
-  if (!selected.type.startsWith('video/')) {
-    toast('Selecciona un archivo de video válido');
+  if (isAudioFile(selected)) {
+    addMediaFiles([selected]);
+    return;
+  }
+  if (!isVideoFile(selected)) {
+    toast('Selecciona un archivo de video o audio válido (.mp4, .mov, .mp3, .wav)');
     return;
   }
 
