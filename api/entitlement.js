@@ -25,7 +25,7 @@ export async function GET(request) {
 
     let { data: profile, error: dbErr } = await admin
       .from('profiles')
-      .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end, active_devices')
+      .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end, active_devices, updated_at, created_at')
       .eq('id', user.id)
       .maybeSingle();
 
@@ -43,13 +43,23 @@ export async function GET(request) {
           free_renders_remaining: 3,
           active_devices: [],
         })
-        .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end, active_devices')
+        .select('id, email, plan, subscription_status, free_renders_remaining, total_renders, current_period_end, active_devices, updated_at, created_at')
         .single();
       if (insertErr) throw insertErr;
       profile = created;
     }
 
     const isPro = profile.subscription_status === 'active';
+    let effectivePeriodEnd = profile.current_period_end;
+    if (isPro && !effectivePeriodEnd) {
+      const baseTime = new Date(profile.updated_at || profile.created_at || Date.now()).getTime();
+      const days = profile.plan === 'pro_annual' ? 365 : 30;
+      effectivePeriodEnd = new Date((Number.isFinite(baseTime) ? baseTime : Date.now()) + days * 86_400_000).toISOString();
+      await admin
+        .from('profiles')
+        .update({ current_period_end: effectivePeriodEnd })
+        .eq('id', user.id);
+    }
     const maxDevices = getMaxConcurrentDevices(profile.plan, isPro);
     const url = new URL(request.url);
     const register = url.searchParams.get('register') === '1';
@@ -96,7 +106,7 @@ export async function GET(request) {
         activeDeviceCount: deviceCheck.devices.length,
         freeRendersRemaining: profile.free_renders_remaining,
         totalRenders: profile.total_renders,
-        currentPeriodEnd: profile.current_period_end,
+        currentPeriodEnd: effectivePeriodEnd,
       },
       { headers }
     );

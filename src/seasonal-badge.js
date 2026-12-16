@@ -14,6 +14,18 @@ export function getActiveSeason(date = new Date()) {
   return null;
 }
 
+export function getSeasonGreetings(season, date = new Date()) {
+  if (!season) return [];
+  if (season === 'christmas') return ['Ho ho ho!', 'Feliz Navidad'];
+  if (season === 'newyear') {
+    const targetYear = date.getMonth() + 1 === 12 ? date.getFullYear() + 1 : date.getFullYear();
+    return [`¡Feliz ${targetYear}!`, 'Próspero año'];
+  }
+  if (season === 'valentine') return ['Feliz San Valentín'];
+  if (season === 'halloween') return ['¡Feliz Halloween!', 'Truco o trato'];
+  return [];
+}
+
 export function formatRemainingMembership(currentPeriodEnd, nowMs = Date.now()) {
   if (!currentPeriodEnd) return null;
   const endMs = new Date(currentPeriodEnd).getTime();

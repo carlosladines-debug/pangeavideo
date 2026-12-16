@@ -1,6 +1,6 @@
 [package]
 name = "pangea-video-studio"
-version = "1.0.0"
+version = "1.0.1"
 description = "Editor de video local de Pangea"
 authors = ["Pangea"]
 edition = "2021"

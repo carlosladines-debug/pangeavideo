@@ -63,6 +63,12 @@ export async function POST(request) {
 
     if (activeEvents.has(eventType)) {
       const status = data.status === 'canceled' ? 'canceled' : data.status === 'past_due' ? 'past_due' : 'active';
+      const fallbackDays = isAnnual ? 365 : 30;
+      const resolvedPeriodEnd =
+        data.current_period_end ||
+        data.subscription?.current_period_end ||
+        data.ends_at ||
+        (status === 'active' ? new Date(Date.now() + fallbackDays * 86_400_000).toISOString() : null);
       await admin
         .from('profiles')
         .update({
@@ -70,7 +76,7 @@ export async function POST(request) {
           subscription_status: status,
           polar_customer_id: data.customer_id || data.customer?.id || null,
           polar_subscription_id: data.subscription_id || data.id || null,
-          current_period_end: data.current_period_end || null,
+          current_period_end: resolvedPeriodEnd,
           updated_at: new Date().toISOString(),
         })
         .eq('id', targetId);

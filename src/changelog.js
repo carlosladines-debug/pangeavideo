@@ -1,35 +1,41 @@
 /**
- * Novedades de Pangea Video Studio v1.0.0 mostradas una vez al día al abrir.
+ * Novedades de Pangea Video Studio v1.0.1 (incluye v1.0.0) mostradas una vez al día al abrir.
  */
 
 export const RELEASE_CHANGELOG = {
-  version: '1.0.0',
+  version: '1.0.1',
   date: 'Diciembre 2026',
-  title: 'Pangea Video Studio v1.0.0',
+  title: 'Pangea Video Studio v1.0.1',
   thanksTitle: 'Privacidad 100% local · Gracias a la comunidad',
   thanksMessage:
     'Tus videos, audios y ediciones nunca se suben a la red: todo se procesa 100% en tu equipo para proteger tu privacidad. ¡Gracias por impulsar Pangea Video Studio!',
   items: [
     {
-      badge: 'Nuevo v1.0',
+      badge: 'Nuevo v1.0.1',
+      title: 'Exportación multiclip completa, transición Glitch y audio MP3/WAV',
+      description:
+        'Renderiza toda la línea de tiempo (capas, cortes, transiciones con nuevo efecto Glitch y audios MP3/WAV), cupones de 1 a 12 meses e indicador Pro con tiempo restante, aviso de renovación y detalles por época.',
+    },
+    {
+      badge: 'Nuevo v1.0.0',
       title: 'Línea de tiempo multiclip por canales (Video y Audio)',
       description:
         'Organiza múltiples videos y pistas de audio en canales independientes (V1, V2, A1, A2…) con controles para bloquear, ocultar y silenciar cada canal.',
     },
     {
-      badge: 'Medios',
+      badge: 'Medios v1.0.0',
       title: 'Galería de archivos adjuntos del proyecto',
       description:
         'Importa varios videos y audios al proyecto y añádelos directamente a cualquier canal de la línea de tiempo.',
     },
     {
-      badge: 'Proyectos',
+      badge: 'Proyectos v1.0.0',
       title: 'Archivo de proyecto local (.pangea)',
       description:
         'Guarda y vuelve a abrir tus proyectos con todos sus procesos, canales, cortes, ajustes de color y seguimiento de sujeto.',
     },
     {
-      badge: 'IA Local',
+      badge: 'IA Local v1.0.0',
       title: 'Seguimiento automático de sujeto en todos los formatos',
       description:
         'Señala al sujeto en Original, 16:9, 9:16, 4:5 o 1:1 y mantén el encuadre fluido en vista previa y exportación 4K.',

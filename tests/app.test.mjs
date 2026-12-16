@@ -73,7 +73,7 @@ import {
   toggleTrackFlag,
 } from '../src/timeline.js';
 import { encodeAnimatedGif } from '../src/gif-encoder.js';
-import { formatRemainingMembership, getActiveSeason } from '../src/seasonal-badge.js';
+import { formatRemainingMembership, getActiveSeason, getSeasonGreetings } from '../src/seasonal-badge.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -419,11 +419,11 @@ test('changelog.js tracks seen version and day in storage (once per day)', () =>
   const day1Later = new Date(2026, 11, 15, 22, 30, 0);
   const day2 = new Date(2026, 11, 16, 9, 0, 0);
 
-  assert.equal(RELEASE_CHANGELOG.version, '1.0.0');
-  assert.equal(shouldShowChangelog(storage, '1.0.0', day1), true);
-  markChangelogSeen(storage, '1.0.0', day1);
-  assert.equal(shouldShowChangelog(storage, '1.0.0', day1Later), false);
-  assert.equal(shouldShowChangelog(storage, '1.0.0', day2), true);
+  assert.equal(RELEASE_CHANGELOG.version, '1.0.1');
+  assert.equal(shouldShowChangelog(storage, '1.0.1', day1), true);
+  markChangelogSeen(storage, '1.0.1', day1);
+  assert.equal(shouldShowChangelog(storage, '1.0.1', day1Later), false);
+  assert.equal(shouldShowChangelog(storage, '1.0.1', day2), true);
 });
 
 test('snapVideoFps snaps raw frame rates to standard cinema/broadcast values', () => {
@@ -579,6 +579,9 @@ test('getActiveSeason returns celebration only on seasonal dates and null otherw
   assert.equal(getActiveSeason(new Date('2026-02-14T12:00:00')), 'valentine');
   assert.equal(getActiveSeason(new Date('2026-10-31T12:00:00')), 'halloween');
   assert.equal(getActiveSeason(new Date('2026-07-15T12:00:00')), null);
+  assert.deepEqual(getSeasonGreetings('christmas'), ['Ho ho ho!', 'Feliz Navidad']);
+  assert.equal(getSeasonGreetings('newyear', new Date('2026-12-30T12:00:00'))[0], '¡Feliz 2027!');
+  assert.deepEqual(getSeasonGreetings(null), []);
 });
 
 test('formatRemainingMembership formats remaining days and flags <= 3 days as expiring soon', () => {
