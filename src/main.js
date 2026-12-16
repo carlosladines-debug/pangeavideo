@@ -2130,6 +2130,9 @@ function addAssetToTimeline(asset) {
     );
     timelineTracks = pair.tracks;
     timelineClips = [...timelineClips, pair.videoClip, pair.audioClip];
+    if (!currentFile || !currentVideoUrl) {
+      activatePrimaryVideoForTimeline(asset);
+    }
     selectTimelineClip(pair.videoClip.id);
   }
   $('bottomStudioDock')?.classList.remove('hidden');
@@ -2143,7 +2146,8 @@ async function addMediaFiles(fileList) {
     toast('Selecciona archivos de video o audio válidos');
     return;
   }
-  let usedLoadFile = false;
+  let addedCount = 0;
+  let relinkedCount = 0;
   for (const f of files) {
     try {
       // If this file matches a missing asset in the current project, auto-relink it instead of duplicating
@@ -2166,27 +2170,34 @@ async function addMediaFiles(fileList) {
             getVideoElementForClip({ url: probed.url });
           }
         }
+        relinkedCount++;
         continue;
       }
 
-      if (!currentFile && !usedLoadFile && isVideoFile(f)) {
-        usedLoadFile = true;
-        loadFile(f);
-        continue;
-      }
       const asset = await probeMediaAsset(f);
       mediaAssets.push(asset);
       saveMediaBlobToDb(asset.id, f);
       if (asset.kind === 'video') {
         getVideoElementForClip({ url: asset.url });
       }
-      addAssetToTimeline(asset);
+      addedCount++;
     } catch (err) {
       toast(err?.message || `No se pudo cargar ${f.name}`);
     }
   }
   renderMediaLibrary();
-  renderMultiTrackTimeline();
+  if (relinkedCount > 0) {
+    renderMultiTrackTimeline();
+  }
+  if (addedCount > 0) {
+    toast(
+      addedCount === 1
+        ? `"${files[0].name}" añadido a Medios (arrástralo a la línea de tiempo)`
+        : `${addedCount} archivos añadidos a Medios (arrástralos a la línea de tiempo)`
+    );
+  } else if (relinkedCount > 0) {
+    toast(`${relinkedCount} archivo(s) revinculado(s)`);
+  }
   scheduleProjectSave();
   scheduleWorkspaceAutosave();
 }
