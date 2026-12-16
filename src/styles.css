@@ -132,9 +132,10 @@ select {
 }
 
 :root[data-theme='light'] .brand-logo-v1 {
-  background: #161314;
-  padding: 6px 10px;
-  border-radius: 7px;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  filter: invert(1) hue-rotate(180deg) saturate(1.15) contrast(1.08);
 }
 
 .brand-logo-custom {
