@@ -65,6 +65,7 @@ import {
   createLinkedVideoAudioPair,
   createTimelineClip,
   moveClipToTrack,
+  removeTimelineTrack,
   resolveActiveAudioClips,
   resolveMultiTrackPosition,
   syncLinkedAudioClip,
@@ -537,6 +538,13 @@ test('linked video+audio pairs match V1->A1 and V2->A2 automatically', () => {
   assert.equal(tracks.some((t) => t.id === 'A2'), true);
   assert.equal(clips.find((c) => c.id === p1.audioClip.id).trackId, 'A2');
   assert.equal(clips.find((c) => c.id === p1.audioClip.id).startSec, 3);
+
+  // Removing extra channel A2 succeeds, while last remaining audio channel A1 is protected
+  const rmA2 = removeTimelineTrack(tracks, clips, 'A2');
+  assert.equal(rmA2.removed, true);
+  assert.equal(rmA2.tracks.some((t) => t.id === 'A2'), false);
+  const rmA1 = removeTimelineTrack(rmA2.tracks, rmA2.clips, 'A1');
+  assert.equal(rmA1.removed, false);
 });
 
 test('encodeAnimatedGif produces valid GIF89a binary with trailer', () => {

@@ -217,12 +217,12 @@
             </div>
 
             <!-- Barra separadora redimensionable entre visor y línea de tiempo -->
-            <div id="workspaceSplitter" class="workspace-splitter hidden" title="Arrastra para ajustar el tamaño del visor y la línea de tiempo">
+            <div id="workspaceSplitter" class="workspace-splitter" title="Arrastra para ajustar el tamaño del visor y la línea de tiempo">
               <span class="workspace-splitter-grip"></span>
             </div>
 
-            <!-- Dock inferior: Galería cuadrada de adjuntos (izquierda) + Línea de tiempo multiclip (derecha) -->
-            <div id="bottomStudioDock" class="bottom-studio-dock hidden">
+            <!-- Dock inferior: Galería cuadrada de medios (izquierda) + Línea de tiempo multiclip (derecha) -->
+            <div id="bottomStudioDock" class="bottom-studio-dock">
               <div id="mediaLibraryBar" class="media-library-bar">
                 <div class="media-library-head">
                   <div class="media-library-title">
@@ -1091,6 +1091,29 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal: Continuar proyecto anterior o iniciar uno nuevo -->
+    <div id="resumeProjectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resumeProjectTitle">
+      <div class="modal-card startup-deps-card">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">SESIÓN LOCAL GUARDADA</p>
+            <h2 id="resumeProjectTitle">¿Continuar tu proyecto anterior?</h2>
+          </div>
+          <button id="closeResumeProjectModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <p id="resumeProjectMeta" class="modal-lead">
+          Tienes una línea de tiempo guardada localmente en este equipo.
+        </p>
+        <div class="startup-deps-actions">
+          <button id="startFreshProjectBtn" class="outline-btn" type="button">Nuevo proyecto desde cero</button>
+          <button id="resumeProjectBtn" class="primary-btn" type="button">Continuar proyecto anterior</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menú contextual rápido (clic derecho) -->
+    <div id="contextMenu" class="context-menu hidden" role="menu"></div>
 
     <input id="fileInput" type="file" accept="video/*" hidden />
     <input id="mediaAssetInput" type="file" accept="video/*,audio/*" multiple hidden />

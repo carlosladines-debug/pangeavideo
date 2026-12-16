@@ -442,6 +442,18 @@ export function toggleTrackFlag(tracks, trackId, flag) {
   return (tracks || []).map((t) => (t.id === trackId ? { ...t, [flag]: !t[flag] } : t));
 }
 
+export function removeTimelineTrack(tracks, clips, trackId) {
+  const target = (tracks || []).find((t) => t.id === trackId);
+  if (!target) return { tracks: tracks || [], clips: clips || [], removed: false };
+  const sameKindCount = (tracks || []).filter((t) => t.kind === target.kind).length;
+  if (sameKindCount <= 1) {
+    return { tracks: tracks || [], clips: clips || [], removed: false };
+  }
+  const nextTracks = (tracks || []).filter((t) => t.id !== trackId);
+  const nextClips = (clips || []).filter((c) => (c.trackId || 'V1') !== trackId);
+  return { tracks: nextTracks, clips: nextClips, removed: true };
+}
+
 export function isTrackLocked(tracks, trackId) {
   const t = (tracks || []).find((tr) => tr.id === trackId);
   return Boolean(t?.locked);
