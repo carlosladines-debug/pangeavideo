@@ -514,6 +514,28 @@ function pauseAllPoolVideos(activeSet = null) {
   }
 }
 
+function applyTransitionCssToCanvas(type, progress) {
+  if (!type || type === 'none' || progress >= 1) {
+    canvas.style.opacity = '';
+    canvas.style.transform = '';
+    canvas.style.clipPath = '';
+    canvas.style.filter = '';
+    return;
+  }
+  const p = Math.max(0, Math.min(1, progress));
+  if (type === 'fade') {
+    canvas.style.opacity = String(p.toFixed(3));
+  } else if (type === 'slide') {
+    canvas.style.transform = `translateX(${((1 - p) * 100).toFixed(1)}%)`;
+  } else if (type === 'zoom') {
+    canvas.style.transform = `scale(${(1 + (1 - p) * 0.22).toFixed(3)})`;
+  } else if (type === 'wipe') {
+    canvas.style.clipPath = `inset(0 ${Math.round((1 - p) * 100)}% 0 0)`;
+  } else if (type === 'flash') {
+    canvas.style.filter = `brightness(${(1 + Math.sin(p * Math.PI) * 1.4).toFixed(2)})`;
+  }
+}
+
 function renderCurrentFrame(forceExportMode = false) {
   const splitPos = !forceExportMode && compareEnabled ? compareSplit : -1;
   if (!forceExportMode && neuralPreviewCanvas) {
@@ -529,6 +551,7 @@ function renderCurrentFrame(forceExportMode = false) {
 
   const { vPos, clip, isGap } = getActivePlaybackClipAndSource();
   if (isGap) {
+    applyTransitionCssToCanvas('none', 1);
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.fillStyle = '#000';
@@ -540,6 +563,23 @@ function renderCurrentFrame(forceExportMode = false) {
   const activeClip = clip || getSelectedClip();
   const srcEl = activeClip ? getVideoElementForClip(activeClip) : video;
   if (!srcEl || !srcEl.videoWidth || srcEl.readyState < 2) return;
+
+  // Apply per-clip intro / outro transition strictly clipped inside #canvasStage
+  if (!transitionPreviewRaf && activeClip && vPos) {
+    const span = getClipSpan(activeClip);
+    const offset = vPos.offsetInClip ?? 0;
+    const trIn = activeClip.transitionIn || (activeClip.transition?.position === 'intro' ? activeClip.transition : null);
+    const trOut =
+      activeClip.transitionOut ||
+      (activeClip.transition && activeClip.transition.position !== 'intro' ? activeClip.transition : null);
+    if (trIn && trIn.type !== 'none' && offset < (trIn.duration || 0.8)) {
+      applyTransitionCssToCanvas(trIn.type, offset / Math.max(0.1, trIn.duration || 0.8));
+    } else if (trOut && trOut.type !== 'none' && span - offset < (trOut.duration || 0.8)) {
+      applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8));
+    } else {
+      applyTransitionCssToCanvas('none', 1);
+    }
+  }
 
   const clipSettings = activeClip?.settings ? { ...DEFAULT_SETTINGS, ...activeClip.settings } : readUiState();
   const forceUpload = forceNextTextureUpload || activeClip?.id !== activePlaybackClipId;
@@ -734,6 +774,14 @@ function positionOverlays() {
     sp.style.top = `${box.offsetY}px`;
     sp.style.width = `${box.width}px`;
     sp.style.height = `${box.height}px`;
+  }
+
+  const stage = $('canvasStage');
+  if (stage && $('dropzone').classList.contains('loaded')) {
+    stage.style.left = `${box.offsetX}px`;
+    stage.style.top = `${box.offsetY}px`;
+    stage.style.width = `${box.width}px`;
+    stage.style.height = `${box.height}px`;
   }
 }
 
@@ -1421,11 +1469,52 @@ function renderMultiTrackTimeline() {
       el.style.left = `${(clip.startSec || 0) * timelinePxPerSec}px`;
       el.style.width = `${Math.max(24, span * timelinePxPerSec)}px`;
       el.style.setProperty('--clip-color', clip.color || '#ed2f00');
+      const inBadge = clip.transitionIn && clip.transitionIn.type !== 'none'
+        ? `<span class="timeline-clip-trans" title="Transición inicio: ${clip.transitionIn.type}">IN</span>`
+        : '';
+      const outBadge = clip.transitionOut && clip.transitionOut.type !== 'none'
+        ? `<span class="timeline-clip-trans" title="Transición fin: ${clip.transitionOut.type}">OUT</span>`
+        : '';
       el.innerHTML = `
-        <span class="timeline-clip-handle left"></span>
+        <span class="timeline-clip-handle left" title="Arrastra para recortar/estirar inicio"></span>
+        ${inBadge}
         <span class="timeline-clip-label">${clip.name} (${span.toFixed(1)}s)</span>
-        <span class="timeline-clip-handle right"></span>
+        ${outBadge}
+        <span class="timeline-clip-handle right" title="Arrastra para recortar/estirar fin"></span>
       `;
+
+      // Accept dragged transitions onto start (left half) or end (right half) of this clip
+      el.addEventListener('dragover', (ev) => {
+        if (!ev.dataTransfer?.types?.includes('text/pangea-transition')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const r = el.getBoundingClientRect();
+        const isLeftHalf = ev.clientX < r.left + r.width * 0.5;
+        el.classList.toggle('drop-trans-left', isLeftHalf);
+        el.classList.toggle('drop-trans-right', !isLeftHalf);
+      });
+      el.addEventListener('dragleave', () => {
+        el.classList.remove('drop-trans-left', 'drop-trans-right');
+      });
+      el.addEventListener('drop', (ev) => {
+        const transType = ev.dataTransfer?.getData('text/pangea-transition');
+        if (!transType) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        el.classList.remove('drop-trans-left', 'drop-trans-right');
+        const r = el.getBoundingClientRect();
+        const isLeftHalf = ev.clientX < r.left + r.width * 0.5;
+        const dur = Number($('transitionDuration')?.value || 0.8);
+        pushTimelineHistory();
+        if (isLeftHalf) {
+          clip.transitionIn = { type: transType, duration: dur };
+        } else {
+          clip.transitionOut = { type: transType, duration: dur };
+        }
+        renderMultiTrackTimeline();
+        scheduleWorkspaceAutosave();
+        toast(`Transición "${transType}" aplicada al ${isLeftHalf ? 'inicio' : 'final'} de ${clip.name}`);
+      });
 
       el.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
@@ -1515,7 +1604,13 @@ function renderMultiTrackTimeline() {
             timelineClips = synced.clips;
             timelineTracks = synced.tracks;
           }
-          scheduleTimelineRender();
+          const updatedClip = timelineClips.find((c) => c.id === clip.id);
+          if (updatedClip && currentTargetTrackId === track.id) {
+            el.style.left = `${(updatedClip.startSec || 0) * timelinePxPerSec}px`;
+            el.style.width = `${Math.max(24, getClipSpan(updatedClip) * timelinePxPerSec)}px`;
+          } else {
+            scheduleTimelineRender();
+          }
         };
 
         const onUp = () => {
@@ -2201,6 +2296,14 @@ function togglePlay() {
     const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
     if (total > 0 && timelinePlayheadSec >= total - 0.05) {
       timelinePlayheadSec = 0;
+    }
+    const { clip } = getActivePlaybackClipAndSource();
+    const targetEl = clip ? getVideoElementForClip(clip) : video;
+    if (targetEl && typeof targetEl.play === 'function') {
+      targetEl.play().catch(() => {
+        targetEl.muted = true;
+        targetEl.play().catch(() => {});
+      });
     }
     startPlaybackLoop();
   } else {
@@ -3143,7 +3246,11 @@ $('googleAuthBtn').addEventListener('click', async () => {
   try {
     await billing.signInWithGoogle();
   } catch (err) {
-    $('authErrorMsg').textContent = err?.message || 'No se pudo iniciar con Google';
+    const rawMsg = err?.message || '';
+    const friendlyMsg = /provider is not enabled|Unsupported provider/i.test(rawMsg)
+      ? 'Google Login no está activado aún en Supabase (Authentication → Providers → Google). Inicia sesión con correo y contraseña.'
+      : rawMsg || 'No se pudo iniciar con Google';
+    $('authErrorMsg').textContent = friendlyMsg;
     $('authErrorMsg').classList.remove('hidden');
   }
 });
@@ -4053,6 +4160,15 @@ function playTransitionPreview(type, durationSec = 0.8) {
 }
 
 document.querySelectorAll('[data-transition]').forEach((btn) => {
+  btn.addEventListener('dragstart', (ev) => {
+    const t = btn.dataset.transition;
+    if (!t || t === 'none') {
+      ev.preventDefault();
+      return;
+    }
+    ev.dataTransfer?.setData('text/pangea-transition', t);
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy';
+  });
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-transition]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
@@ -4063,6 +4179,51 @@ document.querySelectorAll('[data-transition]').forEach((btn) => {
     }
   });
 });
+
+// Direct canvas pan & wheel-zoom to position/adjust active clip inside the clipped format stage
+$('canvasStage')?.addEventListener('pointerdown', (ev) => {
+  if (!$('dropzone')?.classList.contains('loaded') || compareEnabled || subjectPickMode) return;
+  if (ev.target !== canvas && ev.target !== $('canvasStage')) return;
+  const startX = ev.clientX;
+  const startY = ev.clientY;
+  const origX = Number($('reframeX')?.value || 0);
+  const origY = Number($('reframeY')?.value || 0);
+  const onMove = (moveEv) => {
+    const dx = moveEv.clientX - startX;
+    const dy = moveEv.clientY - startY;
+    const nx = Math.max(-100, Math.min(100, Math.round(origX + dx * 0.4)));
+    const ny = Math.max(-100, Math.min(100, Math.round(origY + dy * 0.4)));
+    if ($('reframeX')) {
+      $('reframeX').value = String(nx);
+      $('reframeXValue').textContent = String(nx);
+    }
+    if ($('reframeY')) {
+      $('reframeY').value = String(ny);
+      $('reframeYValue').textContent = String(ny);
+    }
+    requestRender();
+  };
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+});
+
+$('canvasStage')?.addEventListener(
+  'wheel',
+  (ev) => {
+    if (!$('dropzone')?.classList.contains('loaded') || !$('reframeZoom')) return;
+    ev.preventDefault();
+    const cur = Number($('reframeZoom').value || 100);
+    const next = Math.max(100, Math.min(220, Math.round(cur - Math.sign(ev.deltaY) * 6)));
+    $('reframeZoom').value = String(next);
+    if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${next}%`;
+    requestRender();
+  },
+  { passive: false }
+);
 
 $('transitionDuration')?.addEventListener('input', () => {
   const v = Number($('transitionDuration').value || 0.8).toFixed(1);

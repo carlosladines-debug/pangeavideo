@@ -35,6 +35,8 @@ export function createTimelineClip({
   subjectTrack = null,
   linkedClipId = null,
   isLinkedAudio = false,
+  transitionIn = null,
+  transitionOut = null,
 }) {
   const safeDur = Math.max(0.1, Number(duration) || 0.1);
   const safeIn = Math.max(0, Math.min(safeDur - 0.1, Number(inSec) || 0));
@@ -61,6 +63,8 @@ export function createTimelineClip({
     subjectTrack: subjectTrack || null,
     linkedClipId: linkedClipId || null,
     isLinkedAudio: Boolean(isLinkedAudio),
+    transitionIn: transitionIn ? { ...transitionIn } : null,
+    transitionOut: transitionOut ? { ...transitionOut } : null,
   };
 }
 

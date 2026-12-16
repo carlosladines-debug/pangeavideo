@@ -65,36 +65,68 @@ export async function probeMediaAsset(file, existingId = null) {
     const v = document.createElement('video');
     v.muted = true;
     v.playsInline = true;
-    v.preload = 'metadata';
+    v.preload = 'auto';
     v.src = url;
     let settled = false;
+    const captureFrame = () => {
+      let thumb = null;
+      try {
+        const w = 200;
+        const h = Math.max(2, Math.round((w * (v.videoHeight || 9)) / Math.max(1, v.videoWidth || 16)));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        thumb = c.toDataURL('image/jpeg', 0.78);
+      } catch {
+        thumb = null;
+      }
+      return thumb;
+    };
     const finish = (info) => {
       if (settled) return;
       settled = true;
       v.removeAttribute('src');
+      v.load();
       resolve(info);
     };
     v.addEventListener(
       'loadeddata',
       () => {
-        let thumb = null;
+        const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 5;
+        const targetT = Math.min(0.45, Math.max(0.06, dur * 0.08));
+        const fallbackTimer = setTimeout(() => {
+          finish({
+            duration: dur,
+            width: v.videoWidth || 0,
+            height: v.videoHeight || 0,
+            thumbnailDataUrl: captureFrame(),
+          });
+        }, 650);
+        v.addEventListener(
+          'seeked',
+          () => {
+            clearTimeout(fallbackTimer);
+            finish({
+              duration: dur,
+              width: v.videoWidth || 0,
+              height: v.videoHeight || 0,
+              thumbnailDataUrl: captureFrame(),
+            });
+          },
+          { once: true }
+        );
         try {
-          const w = 160;
-          const h = Math.max(2, Math.round((w * (v.videoHeight || 9)) / Math.max(1, v.videoWidth || 16)));
-          const c = document.createElement('canvas');
-          c.width = w;
-          c.height = h;
-          c.getContext('2d').drawImage(v, 0, 0, w, h);
-          thumb = c.toDataURL('image/jpeg', 0.72);
+          v.currentTime = targetT;
         } catch {
-          thumb = null;
+          clearTimeout(fallbackTimer);
+          finish({
+            duration: dur,
+            width: v.videoWidth || 0,
+            height: v.videoHeight || 0,
+            thumbnailDataUrl: captureFrame(),
+          });
         }
-        finish({
-          duration: Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 5,
-          width: v.videoWidth || 0,
-          height: v.videoHeight || 0,
-          thumbnailDataUrl: thumb,
-        });
       },
       { once: true }
     );

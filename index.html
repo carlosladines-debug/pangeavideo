@@ -143,7 +143,9 @@
                 </span>
               </div>
               <video id="video" playsinline></video>
-              <canvas id="canvas"></canvas>
+              <div id="canvasStage" class="canvas-stage">
+                <canvas id="canvas"></canvas>
+              </div>
 
               <!-- Márgenes seguros (TikTok, Instagram, YouTube) -->
               <div id="safeZoneOverlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
@@ -197,7 +199,8 @@
                 <span id="fileLabel">Ningún archivo seleccionado</span>
                 <button id="changeVideoBtn" class="mini-action-btn hidden" type="button">Cambiar video</button>
                 <button id="screenshotBtn" class="mini-action-btn hidden" type="button" title="Capturar fotograma actual a la Galería (S)">
-                  📷 Captura
+                  <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  Captura
                 </button>
                 <button id="neuralPreviewBtn" class="mini-action-btn neural-btn hidden" type="button" title="Ejecutar red neuronal Real-ESRGAN 4× con preservación natural de piel">
                   ✦ Real-ESRGAN 4×
@@ -578,11 +581,11 @@
               </div>
               <div class="lens-row" id="transitionsRow">
                 <button class="lens-choice active" data-transition="none" type="button">Ninguna</button>
-                <button class="lens-choice" data-transition="fade" type="button">Disolución</button>
-                <button class="lens-choice" data-transition="slide" type="button">Deslizamiento</button>
-                <button class="lens-choice" data-transition="zoom" type="button">Zoom suave</button>
-                <button class="lens-choice" data-transition="wipe" type="button">Barrido</button>
-                <button class="lens-choice" data-transition="flash" type="button">Flash</button>
+                <button class="lens-choice" data-transition="fade" type="button" draggable="true" title="Arrastra al inicio o fin de un clip">Disolución</button>
+                <button class="lens-choice" data-transition="slide" type="button" draggable="true" title="Arrastra al inicio o fin de un clip">Deslizamiento</button>
+                <button class="lens-choice" data-transition="zoom" type="button" draggable="true" title="Arrastra al inicio o fin de un clip">Zoom suave</button>
+                <button class="lens-choice" data-transition="wipe" type="button" draggable="true" title="Arrastra al inicio o fin de un clip">Barrido</button>
+                <button class="lens-choice" data-transition="flash" type="button" draggable="true" title="Arrastra al inicio o fin de un clip">Flash</button>
               </div>
               <div class="transition-controls">
                 <label class="select-row compact-select">
