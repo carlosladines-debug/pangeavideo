@@ -86,6 +86,7 @@ import {
   packTimelineClips,
   resolveActiveAudioClips,
   resolveMultiTrackPosition,
+  resolveTimelinePosition,
   splitClipAtTimelineTime,
   syncLinkedAudioClip,
   toggleTrackFlag,
