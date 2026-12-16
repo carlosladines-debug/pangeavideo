@@ -1263,7 +1263,9 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
 
   // Ensure the viewer stage is visible & properly sized whenever a video frame is ready
   const dropEl = $('dropzone');
-  if (dropEl && !dropEl.classList.contains('loaded')) {
+  const needsCanvasInit =
+    !dropEl?.classList.contains('loaded') || (canvas.width === 300 && canvas.height === 150);
+  if (dropEl && needsCanvasInit) {
     dropEl.classList.add('loaded');
     if ($('emptyState')) $('emptyState').style.display = 'none';
     const aspectKey = document.querySelector('[data-aspect].active')?.dataset.aspect || 'source';
@@ -1597,7 +1599,10 @@ function requestRender() {
   if (sel && !isClipTrackLocked(sel)) {
     sel.settings = readUiState();
   }
-  if (masterPlaying) return;
+  if (masterPlaying) {
+    forceNextTextureUpload = true;
+    return;
+  }
   if (pendingRenderRaf !== null) return;
   pendingRenderRaf = requestAnimationFrame(() => {
     pendingRenderRaf = null;
@@ -3929,7 +3934,10 @@ video.addEventListener('ended', () => {
 });
 
 video.addEventListener('seeked', () => {
-  if (masterPlaying) return;
+  if (masterPlaying) {
+    forceNextTextureUpload = true;
+    return;
+  }
   forceNextTextureUpload = true;
   clearNeuralPreview();
   requestRender();
@@ -6358,6 +6366,18 @@ async function loadMediaBlobFromDb(mediaId) {
 
 function activatePrimaryVideoForTimeline(asset) {
   if (!asset || !asset.url) return;
+  if (videoPool.has(asset.url)) {
+    const pooled = videoPool.get(asset.url);
+    videoPool.delete(asset.url);
+    try {
+      pooled.pause();
+      pooled.removeAttribute('src');
+      pooled.load();
+      pooled.remove();
+    } catch {
+      // ignore cleanup error
+    }
+  }
   currentFile = asset.file || currentFile || { name: asset.name || 'video' };
   currentVideoUrl = asset.url;
   $('dropzone')?.classList.add('loaded');
