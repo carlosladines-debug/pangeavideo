@@ -3736,6 +3736,40 @@ kbd {
   z-index: 16;
 }
 
+.preview-quality-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  border-radius: 5px;
+  padding: 1px;
+  gap: 1px;
+}
+
+.preview-quality-group.suggest-drop {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.4);
+}
+
+.preview-quality-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 700 9.5px var(--font-mono);
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.preview-quality-btn:hover {
+  color: var(--text);
+}
+
+.preview-quality-btn.active {
+  background: var(--brand);
+  color: #fff;
+}
+
 .timeline-drop-ghost {
   position: absolute;
   top: 4px;

@@ -547,13 +547,67 @@ function updateEffectDescription(effectKey) {
 }
 
 const MAX_PREVIEW_LONG_EDGE = 960;
+const PREVIEW_QUALITY_KEY = 'pangea_preview_quality_v1';
+let previewQualityScale = (() => {
+  try {
+    const v = Number(localStorage.getItem(PREVIEW_QUALITY_KEY) || 1);
+    return v === 0.5 || v === 0.25 ? v : 1;
+  } catch {
+    return 1;
+  }
+})();
+let heavyPreviewFrames = 0;
+let heavyPreviewWarned = false;
+
+function maybeWarnHeavyPreview(frameMs, layerCount) {
+  if (previewQualityScale < 1 || heavyPreviewWarned) return;
+  if (frameMs > 40 || layerCount >= 3 || (smoothedResourcePct >= 80 && masterPlaying)) {
+    heavyPreviewFrames += 1;
+  } else {
+    heavyPreviewFrames = Math.max(0, heavyPreviewFrames - 1);
+  }
+  if (heavyPreviewFrames >= 5 || layerCount >= 3) {
+    heavyPreviewWarned = true;
+    $('previewQualityGroup')?.classList.add('suggest-drop');
+    toast('Proyecto pesado detectado: puedes bajar el preview a 50% o 25% (no afecta la exportación)');
+  }
+}
+
+function setPreviewQualityScale(scale) {
+  const valid = scale === 0.5 || scale === 0.25 ? scale : 1;
+  previewQualityScale = valid;
+  try {
+    localStorage.setItem(PREVIEW_QUALITY_KEY, String(valid));
+  } catch {
+    // ignore storage errors
+  }
+  document.querySelectorAll('[data-preview-quality]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.previewQuality) === valid);
+  });
+  $('previewQualityGroup')?.classList.remove('suggest-drop');
+  if (valid === 1) heavyPreviewFrames = 0;
+  syncCanvasResolutionToAspect();
+  forceNextTextureUpload = true;
+  requestRender();
+}
+
+document.querySelectorAll('[data-preview-quality]').forEach((btn) => {
+  btn.classList.toggle('active', Number(btn.dataset.previewQuality) === previewQualityScale);
+  btn.addEventListener('click', () => {
+    const q = Number(btn.dataset.previewQuality) || 1;
+    setPreviewQualityScale(q);
+    toast(`Preview al ${Math.round(q * 100)}% (la exportación se mantiene al 100%)`);
+  });
+});
 
 function capPreviewDimensions(width, height, maxLongEdge = MAX_PREVIEW_LONG_EDGE) {
-  const longEdge = Math.max(width, height);
-  if (longEdge <= maxLongEdge) return { width, height };
-  const scale = maxLongEdge / longEdge;
-  const w = Math.max(2, Math.round((width * scale) / 2) * 2);
-  const h = Math.max(2, Math.round((height * scale) / 2) * 2);
+  const effectiveMax = Math.max(120, Math.round(maxLongEdge * previewQualityScale));
+  const targetW = width * previewQualityScale;
+  const targetH = height * previewQualityScale;
+  const longEdge = Math.max(targetW, targetH);
+  const scale = longEdge > effectiveMax ? effectiveMax / longEdge : 1;
+  const w = Math.max(16, Math.round((targetW * scale) / 2) * 2);
+  const h = Math.max(16, Math.round((targetH * scale) / 2) * 2);
   return { width: w, height: h };
 }
 
@@ -1213,6 +1267,7 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   activePlaybackClipId = activeClip?.id || null;
   lastPlayedVideoTime = srcEl.currentTime;
 
+  const frameStartMs = performance.now();
   // Multi-layer compositing: render ALL lower visible tracks bottom-to-top onto #transitionGhostCanvas behind top track
   let renderedUnderlay = false;
   if (hasUnderlayLayer) {
@@ -1297,6 +1352,9 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
     if (ghost) ghost.classList.remove('hidden');
   }
   positionStageSelectionBox();
+  if (!forceExportMode) {
+    maybeWarnHeavyPreview(performance.now() - frameStartMs, overlapping.length);
+  }
 }
 
 function forceUploadSafe() {
