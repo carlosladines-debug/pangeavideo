@@ -182,7 +182,7 @@ function setTimelineTool(tool) {
 
 function applyOverwriteOnTrack(trackId, movingClip, targetStartSec) {
   const tClips = getTrackClips(timelineClips, trackId);
-  const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
+  const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId && c.id !== movingClip.id);
   const res = overwritePlaceClipOnTrack(tClips, { ...movingClip, trackId }, targetStartSec);
   const removedLinkedIds = new Set();
   for (const rid of res.removedIds) {
