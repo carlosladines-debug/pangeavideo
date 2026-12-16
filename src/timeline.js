@@ -12,9 +12,16 @@ const CLIP_PALETTE = [
   '#d97706',
   '#9333ea',
   '#0891b2',
+  '#e11d48',
+  '#65a30d',
+  '#0284c7',
+  '#c026d3',
+  '#ea580c',
+  '#0d9488',
 ];
 
 let clipSeq = 1;
+let colorSeq = 0;
 
 export function createTimelineClip({
   file = null,
@@ -45,7 +52,15 @@ export function createTimelineClip({
   const rawOut = outSec === null || outSec === undefined ? safeDur : Number(outSec);
   const safeOut = Math.max(safeIn + 0.1, Math.min(safeDur, Number.isFinite(rawOut) ? rawOut : safeDur));
   const safeStart = Math.max(0, Number(startSec) || 0);
-  const assignedId = id || `clip_${clipSeq++}`;
+  if (id) {
+    const match = /^clip_(\d+)/.exec(String(id));
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (Number.isFinite(n)) clipSeq = Math.max(clipSeq, n + 1);
+    }
+  }
+  const assignedId = id || `clip_${clipSeq++}_${Math.random().toString(36).slice(2, 6)}`;
+  const assignedColor = color || CLIP_PALETTE[colorSeq++ % CLIP_PALETTE.length];
   return {
     id: assignedId,
     file,
@@ -55,7 +70,7 @@ export function createTimelineClip({
     inSec: Number(safeIn.toFixed(3)),
     outSec: Number(safeOut.toFixed(3)),
     startSec: Number(safeStart.toFixed(3)),
-    color: color || CLIP_PALETTE[(clipSeq - 1) % CLIP_PALETTE.length],
+    color: assignedColor,
     trackId: String(trackId || (mediaKind === 'audio' ? 'A1' : 'V1')),
     mediaId: mediaId || null,
     mediaKind: mediaKind === 'audio' ? 'audio' : 'video',
