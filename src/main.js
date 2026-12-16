@@ -2491,7 +2491,20 @@ function renderMultiTrackTimeline() {
       }
       const laneRect = lane.getBoundingClientRect();
       const rawDropSec = Math.max(0, (ev.clientX - laneRect.left) / timelinePxPerSec);
-      const dropSec = snapSecToTimelineTargets(rawDropSec, { spanSec: asset.duration || 5 }).sec;
+      const assetDur = Math.max(0.2, Number(asset.duration) || 5);
+      let dropSec = snapSecToTimelineTargets(rawDropSec, { spanSec: assetDur }).sec;
+      // Never delete/overwrite existing clips when importing a new asset from Medios:
+      // find the first non-overlapping slot at or after dropSec on this track.
+      const existingOnTrack = getTrackClips(timelineClips, track.id)
+        .slice()
+        .sort((a, b) => (a.startSec || 0) - (b.startSec || 0));
+      for (const existing of existingOnTrack) {
+        const exStart = existing.startSec || 0;
+        const exEnd = getClipEndSec(existing);
+        if (dropSec < exEnd - 0.01 && dropSec + assetDur > exStart + 0.01) {
+          dropSec = exEnd;
+        }
+      }
       pushTimelineHistory();
       if (asset.kind === 'audio') {
         const newClip = createTimelineClip({
@@ -2504,7 +2517,7 @@ function renderMultiTrackTimeline() {
           mediaId: asset.id,
           mediaKind: 'audio',
         });
-        applyOverwriteOnTrack(track.id, newClip, dropSec);
+        timelineClips = [...timelineClips, newClip];
         selectTimelineClip(newClip.id);
       } else {
         const pair = createLinkedVideoAudioPair(
@@ -2521,8 +2534,7 @@ function renderMultiTrackTimeline() {
           timelineTracks
         );
         timelineTracks = pair.tracks;
-        timelineClips = [...timelineClips, pair.audioClip];
-        applyOverwriteOnTrack(track.id, pair.videoClip, dropSec);
+        timelineClips = [...timelineClips, pair.videoClip, pair.audioClip];
         selectTimelineClip(pair.videoClip.id);
         if (!currentFile || !currentVideoUrl) {
           activatePrimaryVideoForTimeline(asset);
@@ -3664,7 +3676,6 @@ function loadFile(selected) {
     $('dropzone').classList.add('loaded');
     $('emptyState').style.display = 'none';
     syncCanvasResolutionToAspect();
-    $('changeVideoBtn').classList.remove('hidden');
     $('screenshotBtn').classList.remove('hidden');
     $('neuralPreviewBtn').classList.remove('hidden');
     $('workspaceSplitter')?.classList.remove('hidden');
@@ -6098,7 +6109,6 @@ function activatePrimaryVideoForTimeline(asset) {
   currentVideoUrl = asset.url;
   $('dropzone')?.classList.add('loaded');
   if ($('emptyState')) $('emptyState').style.display = 'none';
-  $('changeVideoBtn')?.classList.remove('hidden');
   $('screenshotBtn')?.classList.remove('hidden');
   $('neuralPreviewBtn')?.classList.remove('hidden');
   if ($('fileLabel')) $('fileLabel').textContent = asset.name || 'Línea de tiempo';
