@@ -73,6 +73,7 @@ import {
   toggleTrackFlag,
 } from '../src/timeline.js';
 import { encodeAnimatedGif } from '../src/gif-encoder.js';
+import { formatRemainingMembership, getActiveSeason } from '../src/seasonal-badge.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -570,4 +571,25 @@ test('overwritePlaceClipOnTrack trims overlapped clips and removes covered ones'
   assert.equal(res.clips[2].startSec, 7);
   assert.equal(res.clips[2].inSec, 7);
   assert.equal(res.clips[2].outSec, 10);
+});
+
+test('getActiveSeason returns celebration only on seasonal dates and null otherwise', () => {
+  assert.equal(getActiveSeason(new Date('2026-12-16T12:00:00')), 'christmas');
+  assert.equal(getActiveSeason(new Date('2026-12-31T12:00:00')), 'newyear');
+  assert.equal(getActiveSeason(new Date('2026-02-14T12:00:00')), 'valentine');
+  assert.equal(getActiveSeason(new Date('2026-10-31T12:00:00')), 'halloween');
+  assert.equal(getActiveSeason(new Date('2026-07-15T12:00:00')), null);
+});
+
+test('formatRemainingMembership formats remaining days and flags <= 3 days as expiring soon', () => {
+  const now = Date.parse('2026-12-16T00:00:00Z');
+  const twoDays = formatRemainingMembership('2026-12-18T00:00:00Z', now);
+  assert.equal(twoDays.daysLeft, 2);
+  assert.equal(twoDays.label, '2d');
+  assert.equal(twoDays.isExpiringSoon, true);
+
+  const fortyDays = formatRemainingMembership('2027-01-25T00:00:00Z', now);
+  assert.equal(fortyDays.daysLeft, 40);
+  assert.equal(fortyDays.label, '1m 10d');
+  assert.equal(fortyDays.isExpiringSoon, false);
 });

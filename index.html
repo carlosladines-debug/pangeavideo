@@ -78,7 +78,8 @@
           <div class="top-actions">
             <div id="toast" class="toast" role="status" aria-live="polite"></div>
             <button id="accountStatusBtn" class="plan-pill-btn" type="button" title="Cuenta y estado de prueba / membresía Pro">
-              Prueba: 3/3 renders
+              <canvas id="seasonPixelCanvas" class="season-pixel-canvas hidden" width="16" height="16" aria-hidden="true"></canvas>
+              <span id="accountStatusText">Prueba: 3/3 renders</span>
             </button>
             <div class="theme-switcher" role="group" aria-label="Tema de la interfaz">
               <button class="theme-btn active" data-theme-choice="original" type="button" title="Tema original Pangea">
@@ -1016,8 +1017,18 @@
             <input id="adminCouponPercent" type="number" min="5" max="100" value="25" placeholder="%" title="Porcentaje de descuento (5% a 100%)" />
             <select id="adminCouponDuration" title="Duración del descuento en Polar">
               <option value="once">1er cobro</option>
+              <option value="repeating_1">1 mes</option>
+              <option value="repeating_2">2 meses</option>
               <option value="repeating_3">3 meses</option>
+              <option value="repeating_4">4 meses</option>
+              <option value="repeating_5">5 meses</option>
               <option value="repeating_6">6 meses</option>
+              <option value="repeating_7">7 meses</option>
+              <option value="repeating_8">8 meses</option>
+              <option value="repeating_9">9 meses</option>
+              <option value="repeating_10">10 meses</option>
+              <option value="repeating_11">11 meses</option>
+              <option value="repeating_12">12 meses (1 año)</option>
               <option value="forever">Para siempre</option>
             </select>
             <input id="adminCouponMax" type="number" min="1" max="10000" placeholder="Usos máx." title="Cantidad máxima de personas que pueden usarlo (vacío = ilimitado)" />

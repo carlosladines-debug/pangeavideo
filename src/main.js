@@ -96,6 +96,11 @@ import {
   trimTimelineClip,
 } from './timeline.js';
 import {
+  formatRemainingMembership,
+  getActiveSeason,
+  renderSeasonalPixelFrame,
+} from './seasonal-badge.js';
+import {
   createMissingMediaAsset,
   formatBytes,
   isAudioFile,
@@ -5103,13 +5108,21 @@ function syncAdminCouponsUi(st = billing.getState()) {
 
 function openUpgradeModal() {
   const st = billing.getState();
-  $('upgradeLead').textContent =
-    st.freeRendersRemaining <= 0 && !st.isPro
-      ? 'Has usado tus 3 renders gratuitos de prueba. Suscríbete a Pangea Pro para exportar sin límites y apoyar el desarrollo continuo de la interfaz.'
-      : 'Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.';
+  const rem = st.isPro ? formatRemainingMembership(st.currentPeriodEnd) : null;
+  if (st.isPro && rem?.isExpiringSoon) {
+    $('upgradeLead').textContent = `Aviso de renovación: tu membresía Pro vence en ${rem.label}. Renueva ahora para evitar interrupciones en tus exportaciones y marca personalizada.`;
+  } else {
+    $('upgradeLead').textContent =
+      st.freeRendersRemaining <= 0 && !st.isPro
+        ? 'Has usado tus 3 renders gratuitos de prueba. Suscríbete a Pangea Pro para exportar sin límites y apoyar el desarrollo continuo de la interfaz.'
+        : 'Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.';
+  }
   $('accountFooterRow').classList.toggle('hidden', !st.user);
   if (st.user) {
-    $('accountEmailLabel').textContent = `Conectado como ${st.user.email} · ${st.isPro ? (st.plan === 'pro_annual' ? 'Plan PRO Anual' : 'Plan PRO activo') : `${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders de prueba`}`;
+    const planText = st.isPro
+      ? `${st.plan === 'pro_annual' ? 'Plan PRO Anual' : 'Plan PRO activo'}${rem ? ` · ${rem.label} restantes` : ''}`
+      : `${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders de prueba`;
+    $('accountEmailLabel').textContent = `Conectado como ${st.user.email} · ${planText}`;
   }
   syncCustomBrandUi(st);
   syncAdminCouponsUi(st);
@@ -5120,20 +5133,119 @@ function closeUpgradeModal() {
   $('upgradeModal').classList.add('hidden');
 }
 
-const billing = createBillingManager({
-  onChange(st) {
-    const pill = $('accountStatusBtn');
-    if (st.isPro) {
-      pill.textContent = st.plan === 'pro_annual' ? '★ PRO ANUAL' : '★ PRO';
-      pill.classList.add('pro');
-    } else if (st.cloudEnabled && !st.user) {
-      pill.textContent = `Cuenta · ${TRIAL_RENDER_LIMIT} gratis`;
-      pill.classList.remove('pro');
+let promoTogglePhase = false;
+let promoToggleTimer = null;
+let seasonAnimTimer = null;
+let seasonAnimTick = 0;
+let notifiedExpirySoon = false;
+
+function syncSeasonalPixelIndicator() {
+  const pill = $('accountStatusBtn');
+  const pxCanvas = $('seasonPixelCanvas');
+  if (!pill || !pxCanvas) return;
+
+  const season = getActiveSeason();
+  if (!season) {
+    pxCanvas.classList.add('hidden');
+    delete pill.dataset.season;
+    if (seasonAnimTimer) {
+      clearInterval(seasonAnimTimer);
+      seasonAnimTimer = null;
+    }
+    return;
+  }
+
+  pill.dataset.season = season;
+  pxCanvas.classList.remove('hidden');
+  const ctx = pxCanvas.getContext('2d');
+  if (ctx) {
+    renderSeasonalPixelFrame(ctx, season, seasonAnimTick);
+  }
+  if (!seasonAnimTimer) {
+    seasonAnimTimer = setInterval(() => {
+      if (document.hidden) return;
+      const active = getActiveSeason();
+      if (!active) {
+        syncSeasonalPixelIndicator();
+        return;
+      }
+      seasonAnimTick = (seasonAnimTick + 1) % 60;
+      const c = $('seasonPixelCanvas')?.getContext('2d');
+      if (c) renderSeasonalPixelFrame(c, active, seasonAnimTick);
+    }, 420);
+  }
+}
+
+function renderAccountStatusPill(st) {
+  const pill = $('accountStatusBtn');
+  const textEl = $('accountStatusText');
+  if (!pill || !textEl) return;
+
+  syncSeasonalPixelIndicator();
+
+  if (st.isPro) {
+    if (promoToggleTimer) {
+      clearInterval(promoToggleTimer);
+      promoToggleTimer = null;
+    }
+    promoTogglePhase = false;
+    pill.classList.remove('promo-pro');
+    pill.classList.add('pro');
+
+    const basePlan = st.plan === 'pro_annual' ? '★ PRO ANUAL' : '★ PRO';
+    const rem = formatRemainingMembership(st.currentPeriodEnd);
+    if (rem) {
+      if (rem.isExpiringSoon) {
+        pill.classList.add('expiring-soon');
+        textEl.textContent = `${basePlan} · ${rem.label} · Renovar`;
+        pill.title = `Tu membresía vence en ${rem.label}. Haz clic para renovar.`;
+        if (!notifiedExpirySoon) {
+          notifiedExpirySoon = true;
+          toast(`Aviso: tu membresía Pro vence en ${rem.label}. Renueva para no perder tus beneficios.`);
+        }
+      } else {
+        pill.classList.remove('expiring-soon');
+        textEl.textContent = `${basePlan} · ${rem.label}`;
+        pill.title = `Membresía activa · ${rem.label} restantes`;
+      }
+    } else {
+      pill.classList.remove('expiring-soon');
+      textEl.textContent = basePlan;
+      pill.title = 'Membresía Pro activa';
+    }
+    return;
+  }
+
+  pill.classList.remove('pro', 'expiring-soon');
+  if (!promoToggleTimer) {
+    promoToggleTimer = setInterval(() => {
+      if (document.hidden) return;
+      const cur = billing.getState();
+      if (cur.isPro) return;
+      promoTogglePhase = !promoTogglePhase;
+      renderAccountStatusPill(cur);
+    }, 4500);
+  }
+
+  if (promoTogglePhase) {
+    pill.classList.add('promo-pro');
+    textEl.textContent = '★ Membresía Pro';
+    pill.title = 'Hazte Pro y exporta sin límites';
+  } else {
+    pill.classList.remove('promo-pro');
+    if (st.cloudEnabled && !st.user) {
+      textEl.textContent = `Cuenta · ${TRIAL_RENDER_LIMIT} gratis`;
     } else {
       const label = st.cloudEnabled ? 'Prueba' : 'Demo';
-      pill.textContent = `${label}: ${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders`;
-      pill.classList.remove('pro');
+      textEl.textContent = `${label}: ${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders`;
     }
+    pill.title = 'Cuenta y estado de prueba / membresía Pro';
+  }
+}
+
+const billing = createBillingManager({
+  onChange(st) {
+    renderAccountStatusPill(st);
     syncCustomBrandUi(st);
     syncAdminCouponsUi(st);
   },

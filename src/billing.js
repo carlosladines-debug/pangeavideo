@@ -108,6 +108,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     isAdmin: false,
     plan: 'free',
     subscriptionStatus: 'inactive',
+    currentPeriodEnd: null,
     freeRendersRemaining: cloudEnabled ? TRIAL_RENDER_LIMIT : getLocalDemoRemaining(),
     totalRenders: 0,
   };
@@ -130,6 +131,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     state.isAdmin = false;
     state.plan = 'free';
     state.subscriptionStatus = 'inactive';
+    state.currentPeriodEnd = null;
     state.loading = false;
     emit();
     if (onToast) {
@@ -170,6 +172,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
       state.isAdmin = Boolean(data.isAdmin);
       state.plan = data.plan || 'free';
       state.subscriptionStatus = data.subscriptionStatus || 'inactive';
+      state.currentPeriodEnd = data.currentPeriodEnd || null;
       state.freeRendersRemaining = Number(data.freeRendersRemaining ?? 0);
       state.totalRenders = Number(data.totalRenders ?? 0);
     } catch (err) {
@@ -179,13 +182,14 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
         try {
           const { data: profile } = await supabase
             .from('profiles')
-            .select('plan, subscription_status, free_renders_remaining, total_renders')
+            .select('plan, subscription_status, free_renders_remaining, total_renders, current_period_end')
             .eq('id', state.user.id)
             .maybeSingle();
           if (profile) {
             state.isPro = profile.subscription_status === 'active';
             state.plan = profile.plan || 'free';
             state.subscriptionStatus = profile.subscription_status || 'inactive';
+            state.currentPeriodEnd = profile.current_period_end || null;
             state.freeRendersRemaining = Number(profile.free_renders_remaining ?? 0);
             state.totalRenders = Number(profile.total_renders ?? 0);
           }
