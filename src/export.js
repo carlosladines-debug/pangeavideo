@@ -195,6 +195,14 @@ export async function runVideoExport({
     throw new DOMException('Exportación cancelada', 'AbortError');
   }
 
+  const rawDur = Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0 ? sourceVideo.duration : 0;
+  const safeStart = Math.max(0, Math.min(rawDur, Number(trimStart) || 0));
+  const safeEnd =
+    trimEnd !== null && Number.isFinite(trimEnd) && trimEnd > safeStart + 0.1
+      ? Math.min(rawDur || trimEnd, trimEnd)
+      : rawDur;
+  const clipSpan = Math.max(0.1, safeEnd - safeStart);
+
   // PATH 1.5: Genuine animated .gif export in browser (when native FFmpeg isn't running)
   if (format === 'gif' && !nativeFfmpeg) {
     const gifScale = Math.min(1, 480 / Math.max(width, height));
@@ -218,7 +226,7 @@ export async function runVideoExport({
     const readCtx = readCanvas.getContext('2d', { willReadFrequently: true });
 
     const frames = [];
-    const clipDur = Math.max(0.2, effectiveEnd - effectiveStart);
+    const clipDur = Math.max(0.2, safeEnd - safeStart);
     const totalFrames = Math.max(2, Math.min(240, Math.round(clipDur * gifFps)));
 
     for (let i = 0; i < totalFrames; i++) {
@@ -226,7 +234,7 @@ export async function runVideoExport({
         gifRenderer.dispose();
         throw new DOMException('Exportación cancelada', 'AbortError');
       }
-      const t = Math.min(effectiveEnd, effectiveStart + i * stepSec);
+      const t = Math.min(safeEnd, safeStart + i * stepSec);
       await new Promise((resolve) => {
         const onSeeked = () => resolve();
         sourceVideo.addEventListener('seeked', onSeeked, { once: true });
@@ -309,17 +317,10 @@ export async function runVideoExport({
     }
   }
 
-  const duration = Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0 ? sourceVideo.duration : 0;
-  const safeStart = Math.max(0, Math.min(duration, Number(trimStart) || 0));
-  const safeEnd =
-    trimEnd !== null && Number.isFinite(trimEnd) && trimEnd > safeStart + 0.1
-      ? Math.min(duration || trimEnd, trimEnd)
-      : duration;
-  const clipSpan = Math.max(0.1, safeEnd - safeStart);
-
   return new Promise((resolve, reject) => {
     const chunks = [];
     let copyRaf = null;
+    let copyTimer = null;
     let stopTimer = null;
     let finished = false;
     let aborted = false;
@@ -343,6 +344,7 @@ export async function runVideoExport({
 
     const cleanupMedia = () => {
       cancelAnimationFrame(copyRaf);
+      clearTimeout(copyTimer);
       clearTimeout(stopTimer);
       if (signal) signal.removeEventListener('abort', onAbort);
       sourceVideo.onended = prevEnded;
@@ -367,9 +369,14 @@ export async function runVideoExport({
     };
 
     const copyFrame = () => {
+      if (finished || aborted) return;
       if (safeEnd > 0 && sourceVideo.currentTime >= safeEnd - 0.03) {
         stopRecording();
         return;
+      }
+
+      if (sourceVideo.paused && recorder.state === 'recording') {
+        sourceVideo.play().catch(() => {});
       }
 
       dedicatedRenderer.render(sourceVideo, state, sourceVideo.currentTime || 0, {
@@ -389,7 +396,11 @@ export async function runVideoExport({
       }
 
       if (recorder.state === 'recording' && !finished) {
-        copyRaf = requestAnimationFrame(copyFrame);
+        if (typeof document !== 'undefined' && document.hidden) {
+          copyTimer = setTimeout(copyFrame, 33);
+        } else {
+          copyRaf = requestAnimationFrame(copyFrame);
+        }
       }
     };
 

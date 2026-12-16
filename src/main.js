@@ -1990,6 +1990,7 @@ function syncAudioTracksAtTime(timelineSec, isPlaying) {
 }
 
 function seekTimelineTo(sec) {
+  if (isExportRendering) return;
   const total = getEffectiveTimelineDuration();
   timelinePlayheadSec = Math.max(0, Math.min(total, Number(sec) || 0));
   const overlapping = getOverlappingVideoClipsAtTime(timelinePlayheadSec);
@@ -3808,6 +3809,10 @@ function updateAudioIcons() {
 }
 
 function togglePlay() {
+  if (isExportRendering) {
+    toast('Render en curso: espera a que termine o cancélalo');
+    return;
+  }
   if (!currentFile && timelineClips.length === 0) return;
   if (!masterPlaying) {
     const total = getEffectiveTimelineDuration();
@@ -4086,6 +4091,10 @@ $('resetBtn').addEventListener('click', resetAdjustments);
 // Tabs
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => {
+    if (isExportRendering) {
+      toast('Render en curso: espera a que termine o cancélalo');
+      return;
+    }
     document.querySelectorAll('.tab').forEach((item) => item.classList.remove('active'));
     tab.classList.add('active');
     document.querySelectorAll('.tab-content').forEach((content) => content.classList.add('hidden'));
@@ -4502,6 +4511,8 @@ function syncGlobalExportBar({ active, percent, label, canCancel = true }) {
 $('projectTitle').addEventListener('input', scheduleProjectSave);
 
 // Export controller
+let isExportRendering = false;
+
 const exporter = createExportController({
   video,
   canvas,
@@ -4509,6 +4520,11 @@ const exporter = createExportController({
   getActiveLut: () => activeLut,
   renderCurrentFrame: () => renderCurrentFrame(true),
   onStatus({ exporting, percent, label }) {
+    isExportRendering = Boolean(exporting);
+    document.body.classList.toggle('is-rendering', isExportRendering);
+    if (isExportRendering && masterPlaying) {
+      stopPlaybackLoop();
+    }
     const btn = $('exportBtn');
     const cancelBtn = $('cancelExportBtn');
     const topBtn = $('exportTop');
@@ -4519,6 +4535,12 @@ const exporter = createExportController({
     btn.disabled = exporting;
     topBtn.disabled = exporting;
     cancelBtn.classList.toggle('hidden', !exporting);
+    ['format', 'resolution', 'quality', 'aiUpscale', 'upscaleMode', 'neuralFps', 'neuralFidelity', 'muteExportAudio'].forEach(
+      (id) => {
+        const el = $(id);
+        if (el) el.disabled = Boolean(exporting);
+      }
+    );
     syncGlobalExportBar({ active: exporting, percent, label, canCancel: true });
 
     if (exporting) {
@@ -4557,6 +4579,12 @@ const exporter = createExportController({
     }
   },
   onToast: toast,
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (!isExportRendering) return;
+  event.preventDefault();
+  event.returnValue = '';
 });
 
 // Billing, Supabase Auth & 3-Render Trial Gate ($4.99/mo & $39.99/yr via Polar)
@@ -4742,6 +4770,12 @@ const billing = createBillingManager({
   onRequireAuth: openAuthModal,
   onRequireUpgrade: openUpgradeModal,
   onToast: toast,
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (!isExportRendering) return;
+  event.preventDefault();
+  event.returnValue = '';
 });
 billingReady = true;
 
@@ -5369,6 +5403,10 @@ function renderProjectsList() {
 }
 
 function switchView(view) {
+  if (isExportRendering && view !== activeView) {
+    toast('Render en curso: espera a que termine o cancélalo');
+    return;
+  }
   activeView = view;
   $('editorView').classList.toggle('hidden', view !== 'editor');
   $('projectsPanel').classList.toggle('hidden', view !== 'projects');
@@ -5639,7 +5677,7 @@ document.addEventListener(
       return;
     }
 
-    if (modalOpen) return;
+    if (modalOpen || isExportRendering) return;
 
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === 'z') {

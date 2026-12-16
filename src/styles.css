@@ -3873,3 +3873,23 @@ kbd {
   color: #fff;
   letter-spacing: 0.4px;
 }
+
+/* Render lock: prevent editing, tab switching, or view navigation while exporting */
+body.is-rendering .sidebar-nav,
+body.is-rendering .topbar-actions,
+body.is-rendering .player-bar,
+body.is-rendering .preview-footer,
+body.is-rendering .bottom-studio-dock,
+body.is-rendering .workspace-splitter,
+body.is-rendering .tabs,
+body.is-rendering #canvasStage {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+body.is-rendering #cancelExportBtn,
+body.is-rendering #globalExportBar,
+body.is-rendering #globalExportBar * {
+  pointer-events: auto;
+  opacity: 1;
+}
