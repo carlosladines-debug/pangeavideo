@@ -2708,7 +2708,8 @@ function renderMultiTrackTimeline() {
           ev.preventDefault();
           ev.stopPropagation();
           const side = tHandle.dataset.transResize;
-          const trObj = side === 'in' ? clip.transitionIn : clip.transitionOut;
+          const realClip = timelineClips.find((c) => c.id === clip.id);
+          const trObj = realClip ? (side === 'in' ? realClip.transitionIn : realClip.transitionOut) : null;
           if (!trObj) return;
           const startX = ev.clientX;
           const origDur = Math.max(0.15, Number(trObj.duration) || 0.8);
@@ -2727,7 +2728,7 @@ function renderMultiTrackTimeline() {
             nextDur = Math.max(0.15, Math.min(maxDur, Number((origDur + (side === 'in' ? dxSec : -dxSec)).toFixed(2))));
             trObj.duration = nextDur;
             if (zoneEl) {
-              const wPx = Math.min(clipWidthPx * 0.65, Math.max(18, nextDur * timelinePxPerSec));
+              const wPx = Math.min(clipWidthPx * 0.48, Math.max(46, nextDur * timelinePxPerSec));
               zoneEl.style.width = `${wPx.toFixed(1)}px`;
             }
             if (labelSpan) labelSpan.textContent = `${trObj.type} ${nextDur.toFixed(1)}s`;
@@ -2742,16 +2743,19 @@ function renderMultiTrackTimeline() {
               const idx = tClips.findIndex((c) => c.id === clip.id);
               if (side === 'in' && idx > 0) {
                 const prev = tClips[idx - 1];
-                if (prev.transitionOut && Math.abs(getClipEndSec(prev) - (clip.startSec || 0)) < 0.35) {
-                  prev.transitionOut.duration = nextDur;
+                const realPrev = timelineClips.find((c) => c.id === prev.id);
+                if (realPrev?.transitionOut && Math.abs(getClipEndSec(prev) - (clip.startSec || 0)) < 0.35) {
+                  realPrev.transitionOut.duration = nextDur;
                 }
               } else if (side === 'out' && idx >= 0 && idx < tClips.length - 1) {
                 const next = tClips[idx + 1];
-                if (next.transitionIn && Math.abs(getClipEndSec(clip) - (next.startSec || 0)) < 0.35) {
-                  next.transitionIn.duration = nextDur;
+                const realNext = timelineClips.find((c) => c.id === next.id);
+                if (realNext?.transitionIn && Math.abs(getClipEndSec(clip) - (next.startSec || 0)) < 0.35) {
+                  realNext.transitionIn.duration = nextDur;
                 }
               }
               renderMultiTrackTimeline();
+              renderCurrentFrame();
               scheduleProjectSave();
               scheduleWorkspaceAutosave();
               toast(`Duración de transición: ${nextDur.toFixed(1)}s`);
@@ -2808,10 +2812,13 @@ function renderMultiTrackTimeline() {
         }
 
         pushTimelineHistory();
-        if (isLeftHalf) {
-          clip.transitionIn = { type: transType, duration: dur };
-        } else {
-          clip.transitionOut = { type: transType, duration: dur };
+        const realClip = timelineClips.find((c) => c.id === clip.id);
+        if (realClip) {
+          if (isLeftHalf) {
+            realClip.transitionIn = { type: transType, duration: dur };
+          } else {
+            realClip.transitionOut = { type: transType, duration: dur };
+          }
         }
         renderMultiTrackTimeline();
         renderCurrentFrame();
@@ -6533,20 +6540,30 @@ async function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
   const half = Number(Math.max(0.15, dur / 2).toFixed(2));
   const spanA = getClipSpan(clipA);
   const spanB = getClipSpan(clipB);
-  const alreadyTrimmed = Boolean(
+
+  // Check if both clips already have available media handles (margin) at the seam:
+  // if they do, apply transition cleanly WITHOUT cutting/trimming either clip.
+  const handleA = Math.max(0, Number(clipA.duration || clipA.outSec || 0) - Number(clipA.outSec || 0));
+  const handleB = Math.max(0, Number(clipB.inSec || 0));
+  const hasAvailableMargin = handleA >= half - 0.02 && handleB >= half - 0.02;
+  const alreadyHasTransition = Boolean(
     clipA.seamTrimmedOut ||
       clipB.seamTrimmedIn ||
       (clipA.transitionOut && clipA.transitionOut.type !== 'none') ||
       (clipB.transitionIn && clipB.transitionIn.type !== 'none')
   );
-  const needsTrim = !alreadyTrimmed && spanA > half + 0.3 && spanB > half + 0.3;
+  const skipCut = hasAvailableMargin || alreadyHasTransition;
+  const trimA = skipCut ? 0 : Number(Math.max(0, half - handleA).toFixed(2));
+  const trimB = skipCut ? 0 : Number(Math.max(0, half - handleB).toFixed(2));
+  const canTrim = !skipCut && spanA > trimA + 0.25 && spanB > trimB + 0.25;
+  const needsTrim = !skipCut && canTrim && (trimA > 0.02 || trimB > 0.02);
 
-  if (!alreadyTrimmed) {
+  if (!skipCut) {
     const approved = await openAppConfirmModal({
       eyebrow: 'TRANSICIÓN ENTRE CLIPS',
       title: needsTrim ? '¿Aprobar recorte sincronizado?' : '¿Aplicar transición ajustada?',
       message: needsTrim
-        ? `Para unir "${clipA.name}" y "${clipB.name}" con "${transType}" (${dur.toFixed(1)}s), se recortará ${half}s en la unión (video y audio juntos) una sola vez para generar el margen del efecto.`
+        ? `Los clips "${clipA.name}" y "${clipB.name}" no tienen suficiente margen disponible para "${transType}" (${dur.toFixed(1)}s). ¿Recortar ${Math.max(trimA, trimB)}s en la unión (video y audio juntos) para generar el espacio del efecto?`
         : `Los clips "${clipA.name}" y "${clipB.name}" son muy cortos para ${dur.toFixed(1)}s. ¿Aplicar una transición más corta (${Math.min(spanA, spanB, dur).toFixed(1)}s) entre ambos?`,
       confirmLabel: needsTrim ? 'Aprobar recorte y aplicar' : 'Aplicar transición',
       cancelLabel: 'Cancelar',
@@ -6558,7 +6575,7 @@ async function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
   }
 
   pushTimelineHistory();
-  const effectiveHalf = alreadyTrimmed
+  const effectiveHalf = skipCut
     ? half
     : needsTrim
       ? half
@@ -6566,8 +6583,12 @@ async function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
   if (needsTrim) {
     const trackId = clipA.trackId || 'V1';
     let tClips = getTrackClips(timelineClips, trackId);
-    tClips = trimTimelineClip(tClips, clipA.id, { outSec: clipA.outSec - effectiveHalf });
-    tClips = trimTimelineClip(tClips, clipB.id, { inSec: clipB.inSec + effectiveHalf });
+    if (trimA > 0.02) {
+      tClips = trimTimelineClip(tClips, clipA.id, { outSec: clipA.outSec - trimA });
+    }
+    if (trimB > 0.02) {
+      tClips = trimTimelineClip(tClips, clipB.id, { inSec: clipB.inSec + trimB });
+    }
     tClips = packTimelineClips(tClips);
     const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
     timelineClips = [...others, ...tClips];
