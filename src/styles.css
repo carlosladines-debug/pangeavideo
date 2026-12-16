@@ -3430,6 +3430,8 @@ kbd {
   position: absolute;
   overflow: hidden;
   pointer-events: auto;
+  touch-action: none;
+  user-select: none;
 }
 
 .dropzone.loaded .canvas-stage {
@@ -3465,6 +3467,7 @@ kbd {
   background: var(--brand);
   border: 2px solid #fff;
   pointer-events: auto;
+  touch-action: none;
   opacity: 0.95;
   z-index: 7;
 }

@@ -1313,7 +1313,8 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
   const needsCanvasInit =
     !dropEl?.classList.contains('loaded') ||
     (canvas.width === 300 && canvas.height === 150) ||
-    !stageEl?.style.width;
+    !stageEl?.style.width ||
+    parseFloat(stageEl.style.width) <= 0;
   if (dropEl && needsCanvasInit) {
     dropEl.classList.add('loaded');
     if ($('emptyState')) $('emptyState').style.display = 'none';
@@ -6118,8 +6119,13 @@ function findClipAtStagePoint(clientX, clientY) {
 $('canvasStage')?.addEventListener('pointerdown', (ev) => {
   if (ev.button !== 0 || isExportRendering) return;
   if (!$('dropzone')?.classList.contains('loaded') || compareEnabled || subjectPickMode) return;
-  if (ev.target !== canvas && ev.target !== $('canvasStage') && ev.target !== $('stageSelectionBox')) return;
+  if (ev.target?.closest?.('[data-stage-handle]')) return;
   ev.preventDefault();
+  try {
+    ev.currentTarget?.setPointerCapture?.(ev.pointerId);
+  } catch {
+    // ignore pointer capture error
+  }
   const stageClip = findClipAtStagePoint(ev.clientX, ev.clientY);
   if (isClipTrackLocked(stageClip)) {
     toast('Canal bloqueado: desbloquea el canal para mover en la mesa de trabajo');
@@ -6152,8 +6158,13 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
     requestRender();
     positionStageSelectionBox();
   };
-  const onUp = () => {
+  const onUp = (upEv) => {
     $('canvasStage')?.classList.remove('is-adjusting');
+    try {
+      if (upEv?.pointerId != null) $('canvasStage')?.releasePointerCapture?.(upEv.pointerId);
+    } catch {
+      // ignore
+    }
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
