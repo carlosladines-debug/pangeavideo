@@ -382,24 +382,28 @@ vec2 mapReframeUv(vec2 outUv, out bool isBackground) {
     return uv;
   }
 
-  // Cover crop with subject X/Y pan and zoom
+  // Cover crop with free X/Y pan and 30%..250% zoom inside the format frame
   float baseW = (u_srcAspect > u_aspect) ? (u_aspect / u_srcAspect) : 1.0;
   float baseH = (u_srcAspect > u_aspect) ? 1.0 : (u_srcAspect / u_aspect);
-  float zoom = max(1.0, u_reframeZoom);
+  float zoom = max(0.3, u_reframeZoom);
   float visW = baseW / zoom;
   float visH = baseH / zoom;
-  float maxPanX = max(0.0, (1.0 - visW) * 0.5);
-  float maxPanY = max(0.0, (1.0 - visH) * 0.5);
+  float panRangeX = max(0.5, abs(1.0 - visW) * 0.5);
+  float panRangeY = max(0.5, abs(1.0 - visH) * 0.5);
 
   vec2 uv;
-  uv.x = (outUv.x - 0.5) * visW + 0.5 + u_reframeX * maxPanX;
-  uv.y = (outUv.y - 0.5) * visH + 0.5 + u_reframeY * maxPanY;
-  return clamp(uv, 0.0, 1.0);
+  uv.x = (outUv.x - 0.5) * visW + 0.5 - u_reframeX * panRangeX;
+  uv.y = (outUv.y - 0.5) * visH + 0.5 - u_reframeY * panRangeY;
+  return uv;
 }
 
 void main() {
   bool isBlurBg = false;
   vec2 reframedUv = mapReframeUv(v_uv, isBlurBg);
+  if (!isBlurBg && (reframedUv.x < 0.0 || reframedUv.x > 1.0 || reframedUv.y < 0.0 || reframedUv.y > 1.0)) {
+    outColor = vec4(0.0, 0.0, 0.0, 1.0);
+    return;
+  }
 
   // Live Before / After split-screen comparison
   if (u_splitPos >= 0.0) {
@@ -1037,7 +1041,7 @@ function createWebGL2Engine(canvas) {
         gl.uniform1i(uniforms.u_fitMode, effective.fitMode === 'blur' ? 1 : 0);
         gl.uniform1f(uniforms.u_reframeX, activeReframeX / 100);
         gl.uniform1f(uniforms.u_reframeY, activeReframeY / 100);
-        gl.uniform1f(uniforms.u_reframeZoom, Math.max(1.0, activeReframeZoom / 100));
+        gl.uniform1f(uniforms.u_reframeZoom, Math.max(0.3, activeReframeZoom / 100));
         gl.uniform1f(uniforms.u_time, timeSec);
         gl.uniform1f(uniforms.u_splitPos, splitPos);
 

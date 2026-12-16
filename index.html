@@ -145,6 +145,10 @@
               <video id="video" playsinline></video>
               <div id="canvasStage" class="canvas-stage">
                 <canvas id="canvas"></canvas>
+                <span class="stage-resize-handle nw" data-stage-handle="nw" title="Arrastra para escalar el video"></span>
+                <span class="stage-resize-handle ne" data-stage-handle="ne" title="Arrastra para escalar el video"></span>
+                <span class="stage-resize-handle sw" data-stage-handle="sw" title="Arrastra para escalar el video"></span>
+                <span class="stage-resize-handle se" data-stage-handle="se" title="Arrastra para escalar el video"></span>
               </div>
 
               <!-- Márgenes seguros (TikTok, Instagram, YouTube) -->
@@ -382,8 +386,8 @@
                   <input id="reframeY" type="range" min="-100" max="100" value="0" />
                 </label>
                 <label id="reframeZoomWrap" class="control-row compact-row">
-                  <span>Zoom del sujeto <b id="reframeZoomValue">100%</b></span>
-                  <input id="reframeZoom" type="range" min="100" max="220" value="100" />
+                  <span>Escala / Zoom <b id="reframeZoomValue">100%</b></span>
+                  <input id="reframeZoom" type="range" min="30" max="250" value="100" />
                 </label>
               </div>
               <button id="quickReelCenterBtn" class="mini-action-btn reel-shortcut-btn" type="button">

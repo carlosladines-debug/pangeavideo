@@ -76,6 +76,7 @@ import {
   deleteTimelineClip,
   duplicateTimelineClip,
   ensureAudioTrackForVideoTrack,
+  getClipEndSec,
   getClipSpan,
   getMatchingAudioTrackId,
   getTimelineDuration,
@@ -712,10 +713,7 @@ function startPlaybackLoop() {
           }
         }
         if (srcEl.paused) {
-          srcEl.play().catch(() => {
-            srcEl.muted = true;
-            srcEl.play().catch(() => {});
-          });
+          srcEl.play().catch(() => {});
         }
       }
       activeClipSet = nextActiveSet;
@@ -1552,6 +1550,20 @@ function renderMultiTrackTimeline() {
         const r = el.getBoundingClientRect();
         const isLeftHalf = ev.clientX < r.left + r.width * 0.5;
         const dur = Number($('transitionDuration')?.value || 0.8);
+        const tClips = getTrackClips(timelineClips, track.id);
+        const idx = tClips.findIndex((c) => c.id === clip.id);
+        const prevClip = idx > 0 ? tClips[idx - 1] : null;
+        const nextClip = idx >= 0 && idx < tClips.length - 1 ? tClips[idx + 1] : null;
+
+        if (isLeftHalf && prevClip && Math.abs(getClipEndSec(prevClip) - (clip.startSec || 0)) < 0.35) {
+          applyTransitionBetweenPair(prevClip, clip, transType, dur);
+          return;
+        }
+        if (!isLeftHalf && nextClip && Math.abs(getClipEndSec(clip) - (nextClip.startSec || 0)) < 0.35) {
+          applyTransitionBetweenPair(clip, nextClip, transType, dur);
+          return;
+        }
+
         pushTimelineHistory();
         if (isLeftHalf) {
           clip.transitionIn = { type: transType, duration: dur };
@@ -2344,13 +2356,33 @@ function togglePlay() {
     if (total > 0 && timelinePlayheadSec >= total - 0.05) {
       timelinePlayheadSec = 0;
     }
-    const { clip } = getActivePlaybackClipAndSource();
-    const targetEl = clip ? getVideoElementForClip(clip) : video;
-    if (targetEl && typeof targetEl.play === 'function') {
-      targetEl.play().catch(() => {
-        targetEl.muted = true;
-        targetEl.play().catch(() => {});
-      });
+    // Synchronously unlock & play ALL overlapping video & audio elements inside the user click gesture
+    // so both stacked video clips and audio tracks play simultaneously with sound.
+    const startedEls = new Set();
+    for (const track of timelineTracks) {
+      if (track.kind !== 'video' || track.hidden) continue;
+      const tClips = getTrackClips(timelineClips, track.id);
+      const pos = resolveTimelinePosition(tClips, timelinePlayheadSec);
+      if (pos && !pos.isGap && pos.clip) {
+        const el = getVideoElementForClip(pos.clip);
+        if (!startedEls.has(el)) {
+          startedEls.add(el);
+          el.play().catch(() => {});
+        }
+      }
+    }
+    if (!startedEls.size && video.src) {
+      video.play().catch(() => {});
+    }
+    // Also unlock any preloaded pool videos for upcoming clips in the same gesture
+    for (const el of videoPool.values()) {
+      if (!startedEls.has(el) && el.paused) {
+        el.play()
+          .then(() => {
+            if (!masterPlaying) el.pause();
+          })
+          .catch(() => {});
+      }
     }
     startPlaybackLoop();
   } else {
@@ -4260,13 +4292,42 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
   window.addEventListener('pointerup', onUp);
 });
 
+// Interactive corner resize handles inside #canvasStage (30%..250% scale, strictly clipped inside format)
+document.querySelectorAll('[data-stage-handle]').forEach((handle) => {
+  handle.addEventListener('pointerdown', (ev) => {
+    if (!$('dropzone')?.classList.contains('loaded') || !$('reframeZoom')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const corner = handle.dataset.stageHandle;
+    const startX = ev.clientX;
+    const startY = ev.clientY;
+    const origZoom = Number($('reframeZoom').value || 100);
+    const signX = corner.includes('e') ? 1 : -1;
+    const signY = corner.includes('s') ? 1 : -1;
+
+    const onMove = (moveEv) => {
+      const delta = ((moveEv.clientX - startX) * signX + (moveEv.clientY - startY) * signY) * 0.45;
+      const next = Math.max(30, Math.min(250, Math.round(origZoom + delta)));
+      $('reframeZoom').value = String(next);
+      if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${next}%`;
+      requestRender();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+});
+
 $('canvasStage')?.addEventListener(
   'wheel',
   (ev) => {
     if (!$('dropzone')?.classList.contains('loaded') || !$('reframeZoom')) return;
     ev.preventDefault();
     const cur = Number($('reframeZoom').value || 100);
-    const next = Math.max(100, Math.min(220, Math.round(cur - Math.sign(ev.deltaY) * 6)));
+    const next = Math.max(30, Math.min(250, Math.round(cur - Math.sign(ev.deltaY) * 6)));
     $('reframeZoom').value = String(next);
     if ($('reframeZoomValue')) $('reframeZoomValue').textContent = `${next}%`;
     requestRender();
@@ -4287,18 +4348,75 @@ $('previewTransitionBtn')?.addEventListener('click', () => {
   playTransitionPreview(activeTransitionDraft, Number($('transitionDuration')?.value || 0.8));
 });
 
+function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
+  const half = Number(Math.max(0.15, dur / 2).toFixed(2));
+  const spanA = getClipSpan(clipA);
+  const spanB = getClipSpan(clipB);
+  const needsTrim = spanA > half + 0.3 && spanB > half + 0.3;
+  const approved = window.confirm(
+    needsTrim
+      ? `Para aplicar la transición "${transType}" (${dur.toFixed(1)}s) entre "${clipA.name}" y "${clipB.name}", se recortarán ${half}s en la unión para suavizar el cambio. ¿Apruebas este recorte?`
+      : `Los clips "${clipA.name}" y "${clipB.name}" son muy cortos para ${dur.toFixed(1)}s. ¿Aplicar una transición más corta (${Math.min(spanA, spanB, dur).toFixed(1)}s) entre ambos?`
+  );
+  if (!approved) {
+    toast('Transición cancelada');
+    return;
+  }
+  pushTimelineHistory();
+  const effectiveHalf = needsTrim ? half : Number((Math.min(spanA, spanB, dur) / 2).toFixed(2));
+  if (needsTrim) {
+    const trackId = clipA.trackId || 'V1';
+    let tClips = getTrackClips(timelineClips, trackId);
+    tClips = trimTimelineClip(tClips, clipA.id, { outSec: clipA.outSec - effectiveHalf });
+    tClips = trimTimelineClip(tClips, clipB.id, { inSec: clipB.inSec + effectiveHalf });
+    tClips = packTimelineClips(tClips);
+    const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
+    timelineClips = [...others, ...tClips];
+  }
+  const updatedA = timelineClips.find((c) => c.id === clipA.id);
+  const updatedB = timelineClips.find((c) => c.id === clipB.id);
+  if (updatedA) updatedA.transitionOut = { type: transType, duration: effectiveHalf };
+  if (updatedB) updatedB.transitionIn = { type: transType, duration: effectiveHalf };
+  renderMultiTrackTimeline();
+  scheduleWorkspaceAutosave();
+  toast(`Transición "${transType}" aplicada entre ${clipA.name} y ${clipB.name}`);
+}
+
 $('applyTransitionBtn')?.addEventListener('click', () => {
   const clip = getSelectedClip();
   if (!clip) {
     toast('Selecciona un clip en la línea de tiempo');
     return;
   }
+  const pos = $('transitionPosition')?.value || 'between';
+  const dur = Number($('transitionDuration')?.value || 0.8);
+  if (pos === 'between' && activeTransitionDraft !== 'none') {
+    const tClips = getTrackClips(timelineClips, clip.trackId || 'V1');
+    const idx = tClips.findIndex((c) => c.id === clip.id);
+    const nextClip = idx >= 0 && idx < tClips.length - 1 ? tClips[idx + 1] : null;
+    if (nextClip) {
+      applyTransitionBetweenPair(clip, nextClip, activeTransitionDraft, dur);
+      return;
+    }
+    const prevClip = idx > 0 ? tClips[idx - 1] : null;
+    if (prevClip) {
+      applyTransitionBetweenPair(prevClip, clip, activeTransitionDraft, dur);
+      return;
+    }
+    toast('Coloca dos clips juntos en el mismo canal para aplicar una transición entre clips');
+    return;
+  }
+
   pushTimelineHistory();
-  clip.transition = {
-    type: activeTransitionDraft,
-    position: $('transitionPosition')?.value || 'between',
-    duration: Number($('transitionDuration')?.value || 0.8),
-  };
+  if (activeTransitionDraft === 'none') {
+    clip.transitionIn = null;
+    clip.transitionOut = null;
+  } else if (pos === 'intro') {
+    clip.transitionIn = { type: activeTransitionDraft, duration: dur };
+  } else {
+    clip.transitionOut = { type: activeTransitionDraft, duration: dur };
+  }
+  renderMultiTrackTimeline();
   scheduleWorkspaceAutosave();
   toast(
     activeTransitionDraft === 'none'

@@ -3289,7 +3289,30 @@ kbd {
 .dropzone.loaded .canvas-stage {
   position: absolute;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: move;
 }
+
+.stage-resize-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--brand);
+  border: 2px solid #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 5;
+}
+
+.dropzone.loaded .canvas-stage:hover .stage-resize-handle {
+  opacity: 0.9;
+}
+
+.stage-resize-handle.nw { top: 6px; left: 6px; cursor: nwse-resize; }
+.stage-resize-handle.ne { top: 6px; right: 6px; cursor: nesw-resize; }
+.stage-resize-handle.sw { bottom: 6px; left: 6px; cursor: nesw-resize; }
+.stage-resize-handle.se { bottom: 6px; right: 6px; cursor: nwse-resize; }
 
 .dropzone.loaded .canvas-stage canvas {
   width: 100% !important;
