@@ -425,21 +425,146 @@ function applyStateToUi(settings) {
   invalidateUiStateCache();
 }
 
+const projectRuntimeCache = new Map();
+
+function isObjectUrlReferencedElsewhere(url, ignoreProjectId = null) {
+  if (!url) return false;
+  if (mediaAssets.some((m) => m.url === url)) return true;
+  for (const [pid, snap] of projectRuntimeCache.entries()) {
+    if (pid === ignoreProjectId) continue;
+    if (snap.currentVideoUrl === url) return true;
+    if (snap.mediaAssets?.some((m) => m.url === url)) return true;
+  }
+  return false;
+}
+
+function serializeProjectWorkspaceMeta() {
+  return {
+    tracks: timelineTracks.map((t) => ({ ...t })),
+    clips: timelineClips.map((c) => ({
+      id: c.id,
+      trackId: c.trackId || (c.mediaKind === 'audio' ? 'A1' : 'V1'),
+      mediaId: c.mediaId || null,
+      mediaKind: c.mediaKind === 'audio' ? 'audio' : 'video',
+      name: c.name,
+      duration: c.duration,
+      inSec: c.inSec,
+      outSec: c.outSec,
+      startSec: c.startSec,
+      color: c.color,
+      settings: c.settings ? { ...c.settings } : null,
+      volume: c.volume ?? 100,
+      muted: Boolean(c.muted),
+      linkedClipId: c.linkedClipId || null,
+      isLinkedAudio: Boolean(c.isLinkedAudio),
+      transitionIn: c.transitionIn ? { ...c.transitionIn } : null,
+      transitionOut: c.transitionOut ? { ...c.transitionOut } : null,
+    })),
+    mediaAssets: mediaAssets.map((m) => ({
+      id: m.id,
+      kind: m.kind,
+      name: m.name,
+      size: m.size || 0,
+      type: m.type || '',
+      duration: m.duration || 0,
+      width: m.width || 0,
+      height: m.height || 0,
+      thumbnailDataUrl: m.thumbnailDataUrl || null,
+    })),
+  };
+}
+
+function snapshotCurrentProjectRuntime() {
+  if (!currentProject?.id) return;
+  projectRuntimeCache.set(currentProject.id, {
+    currentFile,
+    currentVideoUrl,
+    timelineTracks: timelineTracks.map((t) => ({ ...t })),
+    timelineClips: timelineClips.map((c) => ({ ...c, settings: c.settings ? { ...c.settings } : null })),
+    mediaAssets: [...mediaAssets],
+    selectedClipId,
+    timelinePlayheadSec,
+    activeSubjectTrack,
+  });
+}
+
+function resetEditorStageForFreshProject() {
+  stopPlaybackLoop();
+  clearNeuralPreview();
+  forceNextTextureUpload = true;
+  detectedVideoFps = null;
+  if (stopFpsDetector) {
+    stopFpsDetector();
+    stopFpsDetector = null;
+  }
+  suppressMainVideoEvents = true;
+  try {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  } finally {
+    suppressMainVideoEvents = false;
+  }
+  currentFile = null;
+  currentVideoUrl = null;
+  activePlaybackClipId = null;
+  activeSubjectTrack = null;
+  selectedClipId = null;
+  timelinePlayheadSec = 0;
+  trimStart = 0;
+  trimEnd = 0;
+  undoStack.length = 0;
+  redoStack.length = 0;
+  updateUndoRedoButtons();
+
+  timelineTracks = createDefaultTracks();
+  timelineClips = [];
+  mediaAssets = [];
+
+  $('dropzone')?.classList.remove('loaded');
+  if ($('emptyState')) $('emptyState').style.display = '';
+  $('changeVideoBtn')?.classList.add('hidden');
+  $('screenshotBtn')?.classList.add('hidden');
+  $('neuralPreviewBtn')?.classList.add('hidden');
+  $('subjectTrackStatus')?.classList.add('hidden');
+  if ($('fileLabel')) $('fileLabel').textContent = 'Ningún archivo seleccionado';
+  if ($('resolutionLabel')) $('resolutionLabel').textContent = '—';
+  if ($('playBtn')) $('playBtn').textContent = '▶';
+  if ($('timeLabel')) $('timeLabel').textContent = '00:00 / 00:00';
+  if ($('timeline')) $('timeline').value = '0';
+
+  // Keep workspace (Medios + Línea de tiempo) visible and ready to attach media
+  $('workspaceSplitter')?.classList.remove('hidden');
+  $('bottomStudioDock')?.classList.remove('hidden');
+
+  applyTransitionCssToCanvas('none', 1);
+  renderer.clear?.();
+  renderMediaLibrary();
+  renderMultiTrackTimeline();
+  updateCompareUi();
+  updateExportPreviewInfo();
+}
+
 function scheduleProjectSave() {
   $('saveStatus').textContent = 'Guardando…';
   clearTimeout(saveDebounce);
   saveDebounce = setTimeout(() => {
+    const wsMeta = serializeProjectWorkspaceMeta();
     currentProject = upsertProject({
       ...currentProject,
       name: $('projectTitle').value.trim() || 'Proyecto sin título',
-      fileName: currentFile ? currentFile.name : currentProject.fileName,
+      fileName: currentFile ? currentFile.name : null,
       settings: readUiState(),
       exportOptions: {
         resolution: $('resolution').value,
         format: $('format').value,
         quality: $('quality').value,
       },
+      tracks: wsMeta.tracks,
+      clips: wsMeta.clips,
+      mediaAssets: wsMeta.mediaAssets,
     });
+    snapshotCurrentProjectRuntime();
     const hhmm = new Date(currentProject.updatedAt).toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -448,7 +573,12 @@ function scheduleProjectSave() {
   }, 250);
 }
 
-function loadProjectIntoEditor(project) {
+function loadProjectIntoEditor(project, { skipSnapshot = false } = {}) {
+  const switchingProjects = Boolean(currentProject?.id && currentProject.id !== project.id);
+  if (!skipSnapshot && switchingProjects) {
+    snapshotCurrentProjectRuntime();
+  }
+
   currentProject = project;
   $('projectTitle').value = (project.name || 'Proyecto sin título').toUpperCase();
   applyStateToUi(project.settings || DEFAULT_SETTINGS);
@@ -457,6 +587,62 @@ function loadProjectIntoEditor(project) {
     $('format').value = project.exportOptions.format || 'mp4';
     $('quality').value = project.exportOptions.quality || 'high';
   }
+
+  const cached = projectRuntimeCache.get(project.id);
+  if (cached && switchingProjects) {
+    stopPlaybackLoop();
+    clearNeuralPreview();
+    forceNextTextureUpload = true;
+    currentFile = cached.currentFile;
+    currentVideoUrl = cached.currentVideoUrl;
+    timelineTracks = cached.timelineTracks.length ? cached.timelineTracks.map((t) => ({ ...t })) : createDefaultTracks();
+    timelineClips = cached.timelineClips.map((c) => ({ ...c }));
+    mediaAssets = [...cached.mediaAssets];
+    selectedClipId = cached.selectedClipId;
+    timelinePlayheadSec = cached.timelinePlayheadSec || 0;
+    activeSubjectTrack = cached.activeSubjectTrack || null;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    updateUndoRedoButtons();
+
+    if (currentVideoUrl) {
+      suppressMainVideoEvents = true;
+      try {
+        video.src = currentVideoUrl;
+        video.load();
+      } finally {
+        suppressMainVideoEvents = false;
+      }
+      $('dropzone')?.classList.add('loaded');
+      if ($('emptyState')) $('emptyState').style.display = 'none';
+      $('changeVideoBtn')?.classList.remove('hidden');
+      $('screenshotBtn')?.classList.remove('hidden');
+      $('neuralPreviewBtn')?.classList.remove('hidden');
+      if ($('fileLabel')) $('fileLabel').textContent = currentFile?.name || project.fileName || 'Proyecto activo';
+    } else {
+      $('dropzone')?.classList.remove('loaded');
+      if ($('emptyState')) $('emptyState').style.display = '';
+      $('changeVideoBtn')?.classList.add('hidden');
+      $('screenshotBtn')?.classList.add('hidden');
+      $('neuralPreviewBtn')?.classList.add('hidden');
+      if ($('fileLabel')) $('fileLabel').textContent = 'Ningún archivo seleccionado';
+      if ($('resolutionLabel')) $('resolutionLabel').textContent = '—';
+      renderer.clear?.();
+    }
+    renderMediaLibrary();
+    renderMultiTrackTimeline();
+  } else if (switchingProjects || skipSnapshot) {
+    resetEditorStageForFreshProject();
+    if ((project.mediaAssets?.length || project.clips?.length) && !skipSnapshot) {
+      timelineTracks = project.tracks?.length ? project.tracks.map((t) => ({ ...t })) : createDefaultTracks();
+      mediaAssets = (project.mediaAssets || []).map((m) => createMissingMediaAsset(m));
+      timelineClips = (project.clips || []).map((c) => createTimelineClip({ ...c, file: null, url: '' }));
+      selectedClipId = timelineClips[0]?.id || null;
+      renderMediaLibrary();
+      renderMultiTrackTimeline();
+    }
+  }
+
   updateExportPreviewInfo();
   requestRender();
 }
@@ -1338,21 +1524,27 @@ async function addMediaFiles(fileList) {
     toast('Selecciona archivos de video o audio válidos');
     return;
   }
+  let usedLoadFile = false;
   for (const f of files) {
     try {
+      if (!currentFile && !usedLoadFile && isVideoFile(f)) {
+        usedLoadFile = true;
+        loadFile(f);
+        continue;
+      }
       const asset = await probeMediaAsset(f);
       mediaAssets.push(asset);
       if (asset.kind === 'video') {
         getVideoElementForClip({ url: asset.url });
       }
-      if (timelineClips.length > 0 || asset.kind === 'audio') {
-        addAssetToTimeline(asset);
-      }
+      addAssetToTimeline(asset);
     } catch (err) {
       toast(err?.message || `No se pudo cargar ${f.name}`);
     }
   }
   renderMediaLibrary();
+  scheduleProjectSave();
+  scheduleWorkspaceAutosave();
 }
 
 function renderMultiTrackTimeline() {
@@ -2330,10 +2522,10 @@ function loadFile(selected) {
     stopFpsDetector();
     stopFpsDetector = null;
   }
-  if (currentVideoUrl) {
+  if (currentVideoUrl && !isObjectUrlReferencedElsewhere(currentVideoUrl, currentProject?.id)) {
     URL.revokeObjectURL(currentVideoUrl);
-    currentVideoUrl = null;
   }
+  currentVideoUrl = null;
 
   currentFile = selected;
   // Every newly imported video starts ready to use the current sequential Pangeast<N> index
@@ -2392,10 +2584,12 @@ function loadFile(selected) {
         }
         renderMediaLibrary();
         renderMultiTrackTimeline();
+        scheduleProjectSave();
       })
       .catch(() => {
         renderMediaLibrary();
         renderMultiTrackTimeline();
+        scheduleProjectSave();
       });
 
     updateCompareUi();
@@ -3932,7 +4126,11 @@ function renderProjectsList() {
 
     const dateLine = document.createElement('small');
     const updated = new Date(proj.updatedAt).toLocaleString();
-    dateLine.textContent = `${proj.fileName ? `${proj.fileName} · ` : ''}${updated}`;
+    const cachedSnap = projectRuntimeCache.get(proj.id);
+    const mediaCount = cachedSnap ? cachedSnap.mediaAssets.length : proj.mediaAssets?.length || 0;
+    const clipCount = cachedSnap ? cachedSnap.timelineClips.length : proj.clips?.length || 0;
+    const countsPart = mediaCount || clipCount ? `${mediaCount} medios · ${clipCount} clips · ` : '';
+    dateLine.textContent = `${countsPart}${proj.fileName ? `${proj.fileName} · ` : ''}${updated}`;
 
     const actions = document.createElement('div');
     actions.className = 'project-card-actions';
@@ -3952,10 +4150,11 @@ function renderProjectsList() {
     delBtn.className = 'outline-btn';
     delBtn.textContent = 'Eliminar';
     delBtn.addEventListener('click', () => {
+      projectRuntimeCache.delete(proj.id);
       const remaining = deleteProject(proj.id);
       if (proj.id === currentProject.id) {
         const next = remaining[0] || upsertProject(createEmptyProject());
-        loadProjectIntoEditor(next);
+        loadProjectIntoEditor(next, { skipSnapshot: true });
       }
       renderProjectsList();
       toast('Proyecto eliminado');
@@ -4019,10 +4218,11 @@ $('backFromBatch').addEventListener('click', () => switchView('editor'));
 $('backFromGallery').addEventListener('click', () => switchView('editor'));
 
 function createAndOpenNewProject() {
+  snapshotCurrentProjectRuntime();
   const proj = upsertProject(createEmptyProject(`Proyecto ${loadProjects().length + 1}`));
-  loadProjectIntoEditor(proj);
+  loadProjectIntoEditor(proj, { skipSnapshot: true });
   switchView('editor');
-  toast('Nuevo proyecto creado');
+  toast('Nuevo proyecto creado · mesa de trabajo lista para adjuntar medios');
 }
 
 $('newProjectBtn').addEventListener('click', createAndOpenNewProject);
@@ -4863,14 +5063,9 @@ async function clearWorkspaceAutosave() {
 }
 
 function initFreshTimelineWorkspace() {
-  timelineTracks = createDefaultTracks();
-  timelineClips = [];
-  mediaAssets = [];
-  selectedClipId = null;
-  timelinePlayheadSec = 0;
+  resetEditorStageForFreshProject();
   if ($('projectTitle')) $('projectTitle').value = 'LÍNEA DE TIEMPO 1';
-  renderMediaLibrary();
-  renderMultiTrackTimeline();
+  scheduleProjectSave();
 }
 
 $('resumeProjectBtn')?.addEventListener('click', () => {

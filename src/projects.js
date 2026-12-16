@@ -22,6 +22,9 @@ export function createEmptyProject(name = 'Proyecto sin título') {
       format: 'mp4',
       quality: 'high',
     },
+    tracks: [],
+    clips: [],
+    mediaAssets: [],
   };
 }
 
@@ -116,6 +119,10 @@ export function serializePangeaProject({
     volume: c.volume ?? 100,
     muted: Boolean(c.muted),
     subjectTrack: c.subjectTrack || null,
+    linkedClipId: c.linkedClipId || null,
+    isLinkedAudio: Boolean(c.isLinkedAudio),
+    transitionIn: c.transitionIn || null,
+    transitionOut: c.transitionOut || null,
   }));
 
   return JSON.stringify(
