@@ -798,9 +798,76 @@ select {
   flex-direction: column;
 }
 
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes proAnnualGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(237, 47, 0, 0.28), 0 8px 24px rgba(237, 47, 0, 0.12);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px rgba(237, 47, 0, 0.55), 0 12px 30px rgba(237, 47, 0, 0.24);
+  }
+}
+
+@keyframes proCtaSheen {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  38%,
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
 .pricing-card.featured {
+  position: relative;
+  overflow: hidden;
   border-color: var(--brand);
-  box-shadow: 0 0 0 1px rgba(237, 47, 0, 0.25);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 9%, var(--panel)), var(--panel));
+  animation: proAnnualGlow 3.2s ease-in-out infinite;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.pricing-card.featured:hover {
+  transform: translateY(-2px);
+}
+
+.pricing-card.featured .primary-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.pricing-card.featured .primary-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: proCtaSheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.pro-inline-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font: 800 8.5px var(--font-mono);
+  background: var(--note-bg);
+  border: 1px solid var(--note-border);
+  color: var(--brand);
+  vertical-align: middle;
 }
 
 .pricing-tag {
@@ -2366,6 +2433,9 @@ input[type='range']::-webkit-slider-thumb {
   border-radius: 10px;
   padding: 20px 22px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  user-select: none;
+  -webkit-user-select: none;
+  animation: modalPopIn 0.22s ease-out;
 }
 
 .modal-head {
@@ -2693,7 +2763,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
   margin-bottom: 6px;
   flex-shrink: 0;
 }
@@ -2701,8 +2771,25 @@ kbd {
 .media-library-title {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: 11px;
+  min-width: 0;
+}
+
+.media-library-head .inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.media-library-head .mini-action-btn {
+  padding: 3px 5px;
+  min-width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .media-assets-list {
