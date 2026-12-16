@@ -851,6 +851,27 @@ function resetEditorStageForFreshProject() {
   } finally {
     suppressMainVideoEvents = false;
   }
+  for (const el of videoPool.values()) {
+    try {
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+      el.remove();
+    } catch {
+      // ignore cleanup error
+    }
+  }
+  videoPool.clear();
+  for (const el of audioPlayers.values()) {
+    try {
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    } catch {
+      // ignore cleanup error
+    }
+  }
+  audioPlayers.clear();
   currentFile = null;
   currentVideoUrl = null;
   activePlaybackClipId = null;
@@ -1257,7 +1278,8 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
 
   const clipSettings = activeClip?.settings ? { ...DEFAULT_SETTINGS, ...activeClip.settings } : readUiState();
   const srcTime = vPos ? vPos.sourceTime : srcEl.currentTime || 0;
-  const forceUpload = forceNextTextureUpload || activeClip?.id !== activePlaybackClipId;
+  const clipChanged = activeClip?.id !== activePlaybackClipId;
+  const forceUpload = forceNextTextureUpload || clipChanged;
   const overlapping = !forceExportMode ? getOverlappingVideoClipsAtTime(timelinePlayheadSec) : [];
   const hasUnderlayLayer = overlapping.length > 1;
   if (masterPlaying && !forceUpload && !hasUnderlayLayer && srcEl.currentTime === lastPlayedVideoTime) {
@@ -1338,7 +1360,16 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
         applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8), 'out', renderedUnderlay);
       }
     } else {
-      if (!renderedUnderlay) {
+      const tClips = getTrackClips(timelineClips, activeClip.trackId || 'V1');
+      const cIdx = tClips.findIndex((c) => c.id === activeClip.id);
+      const nextClip = cIdx >= 0 && cIdx < tClips.length - 1 ? tClips[cIdx + 1] : null;
+      const nearNextTransition = Boolean(
+        nextClip &&
+          span - offset <= 1.0 &&
+          nextClip.transitionIn &&
+          nextClip.transitionIn.type !== 'none'
+      );
+      if (!renderedUnderlay && nearNextTransition) {
         captureTransitionGhostFrame(activeClip.id, true);
       }
       applyTransitionCssToCanvas('none', 1);
@@ -1351,7 +1382,9 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
     const ghost = $('transitionGhostCanvas');
     if (ghost) ghost.classList.remove('hidden');
   }
-  positionStageSelectionBox();
+  if (!masterPlaying || clipChanged) {
+    positionStageSelectionBox();
+  }
   if (!forceExportMode) {
     maybeWarnHeavyPreview(performance.now() - frameStartMs, overlapping.length);
   }
