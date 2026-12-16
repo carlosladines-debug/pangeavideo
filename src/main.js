@@ -180,6 +180,48 @@ function setTimelineTool(tool) {
   }
 }
 
+function moveClipWithoutDeleting(trackId, movingClip, targetStartSec) {
+  if (!movingClip) return;
+  const start = Number(Math.max(0, Number(targetStartSec) || 0).toFixed(3));
+  const movingSpan = getClipSpan(movingClip);
+  const placed = { ...movingClip, trackId, startSec: start };
+
+  const otherTrackClips = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId && c.id !== movingClip.id);
+  const sameTrackClips = getTrackClips(timelineClips, trackId)
+    .filter((c) => c.id !== movingClip.id)
+    .map((c) => ({ ...c }))
+    .sort((a, b) => (a.startSec || 0) - (b.startSec || 0));
+
+  // Push any overlapping clips on the target track to the right so nothing is ever deleted
+  let cursorEnd = start + movingSpan;
+  const shiftedIds = [];
+  for (const c of sameTrackClips) {
+    const cStart = Number(c.startSec) || 0;
+    const cSpan = getClipSpan(c);
+    const cEnd = cStart + cSpan;
+    if (cEnd <= start + 0.005) continue;
+    if (cStart < cursorEnd - 0.005) {
+      c.startSec = Number(cursorEnd.toFixed(3));
+      cursorEnd = c.startSec + cSpan;
+      shiftedIds.push(c.id);
+    } else {
+      cursorEnd = Math.max(cursorEnd, cEnd);
+    }
+  }
+
+  timelineClips = [...otherTrackClips, ...sameTrackClips, placed];
+
+  const syncIds = [placed.id, ...shiftedIds];
+  for (const id of syncIds) {
+    const target = timelineClips.find((c) => c.id === id);
+    if (target?.mediaKind === 'video' && target.linkedClipId) {
+      const synced = syncLinkedAudioClip(timelineClips, timelineTracks, target.id);
+      timelineClips = synced.clips;
+      timelineTracks = synced.tracks;
+    }
+  }
+}
+
 function applyOverwriteOnTrack(trackId, movingClip, targetStartSec) {
   const tClips = getTrackClips(timelineClips, trackId);
   const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId && c.id !== movingClip.id);
@@ -2875,6 +2917,7 @@ function renderMultiTrackTimeline() {
         let currentTargetTrackId = track.id;
         let createNewTrackOnDrop = false;
         let lastDragStartSec = origStart;
+        let didDrag = false;
         const spanSec = getClipSpan(clip);
         const newTrackZone = document.querySelector(`.timeline-new-track-drop[data-new-track-kind="${track.kind}"]`);
         let dropGhost = null;
@@ -2890,6 +2933,9 @@ function renderMultiTrackTimeline() {
         const snapTargetSec = (rawSec) => snapSecToTimelineTargets(rawSec, { spanSec, ignoreClipId: clip.id });
 
         const onMove = (moveEv) => {
+          if (Math.abs(moveEv.clientX - startX) >= 4 || Math.abs(moveEv.clientY - startY) >= 4) {
+            didDrag = true;
+          }
           const dt = (moveEv.clientX - startX) / timelinePxPerSec;
 
           if (groupOrigStarts && groupOrigStarts.length > 1) {
@@ -2985,13 +3031,13 @@ function renderMultiTrackTimeline() {
             z.classList.add('hidden');
             z.classList.remove('drop-target');
           });
-          if (createNewTrackOnDrop && !isLeft && !isRight) {
+          if (didDrag && createNewTrackOnDrop && !isLeft && !isRight) {
             const added = addTimelineTrack(timelineTracks, track.kind);
             timelineTracks = added.tracks;
-            applyOverwriteOnTrack(added.track.id, clip, lastDragStartSec);
+            moveClipWithoutDeleting(added.track.id, clip, lastDragStartSec);
             toast(`Canal ${added.track.name} creado`);
-          } else if (!isLeft && !isRight && !groupOrigStarts) {
-            applyOverwriteOnTrack(currentTargetTrackId, clip, lastDragStartSec);
+          } else if (didDrag && !isLeft && !isRight && !groupOrigStarts) {
+            moveClipWithoutDeleting(currentTargetTrackId, clip, lastDragStartSec);
           }
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);

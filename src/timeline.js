@@ -125,13 +125,26 @@ export function getTimelineDuration(clips) {
 export function resolveTimelinePosition(clips, timelineSec = 0) {
   if (!Array.isArray(clips) || clips.length === 0) return null;
   const total = getTimelineDuration(clips);
-  const t = Math.max(0, Math.min(total, Number(timelineSec) || 0));
+  const rawT = Math.max(0, Number(timelineSec) || 0);
+  if (rawT > total + 0.0005) {
+    return {
+      isGap: true,
+      clip: null,
+      clipIndex: -1,
+      nextClipIndex: -1,
+      nextClipStart: total,
+      sourceTime: 0,
+    };
+  }
+  const t = Math.min(total, rawT);
 
   for (let i = 0; i < clips.length; i++) {
     const clip = clips[i];
     const start = Number(clip.startSec) || 0;
     const end = start + getClipSpan(clip);
-    if (t >= start - 0.0005 && t <= end + 0.0005) {
+    const hasNextSameTrack = i < clips.length - 1;
+    const withinEnd = hasNextSameTrack ? t < end - 0.0005 : t <= end + 0.0005;
+    if (t >= start - 0.0005 && withinEnd) {
       const offsetInClip = Math.max(0, Math.min(getClipSpan(clip), t - start));
       return {
         isGap: false,
@@ -155,17 +168,13 @@ export function resolveTimelinePosition(clips, timelineSec = 0) {
     }
   }
 
-  // Fallback to end of last clip
-  const lastIdx = clips.length - 1;
-  const last = clips[lastIdx];
   return {
-    isGap: false,
-    clip: last,
-    clipIndex: lastIdx,
-    clipStartOnTimeline: Number(last.startSec) || 0,
-    clipEndOnTimeline: getClipEndSec(last),
-    offsetInClip: getClipSpan(last),
-    sourceTime: last.outSec,
+    isGap: true,
+    clip: null,
+    clipIndex: -1,
+    nextClipIndex: -1,
+    nextClipStart: total,
+    sourceTime: 0,
   };
 }
 
