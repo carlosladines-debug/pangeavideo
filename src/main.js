@@ -2680,7 +2680,7 @@ function renderMultiTrackTimeline() {
       const buildTransZone = (side, tr) => {
         if (!tr || tr.type === 'none') return '';
         const dur = Math.max(0.15, Number(tr.duration) || 0.8);
-        const wPx = Math.min(clipWidthPx * 0.65, Math.max(18, dur * timelinePxPerSec));
+        const wPx = Math.min(clipWidthPx * 0.48, Math.max(46, dur * timelinePxPerSec));
         const col = TRANSITION_COLORS[tr.type] || '#8b5cf6';
         return `<div class="timeline-trans-zone ${side}" style="width:${wPx.toFixed(1)}px;--trans-color:${col}" title="Transición ${tr.type} (${dur.toFixed(1)}s) · Arrastra el borde para ajustar duración">
           <span>${tr.type} ${dur.toFixed(1)}s</span>
@@ -2764,8 +2764,15 @@ function renderMultiTrackTimeline() {
       });
 
       // Accept dragged transitions onto start (left half) or end (right half) of this clip
+      const isTransitionDrag = (ev) =>
+        Boolean(draggingTransitionType) || Array.from(ev.dataTransfer?.types || []).includes('text/pangea-transition');
+      el.addEventListener('dragenter', (ev) => {
+        if (!isTransitionDrag(ev)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+      });
       el.addEventListener('dragover', (ev) => {
-        if (!ev.dataTransfer?.types?.includes('text/pangea-transition')) return;
+        if (!isTransitionDrag(ev)) return;
         ev.preventDefault();
         ev.stopPropagation();
         const r = el.getBoundingClientRect();
@@ -2777,7 +2784,8 @@ function renderMultiTrackTimeline() {
         el.classList.remove('drop-trans-left', 'drop-trans-right');
       });
       el.addEventListener('drop', (ev) => {
-        const transType = ev.dataTransfer?.getData('text/pangea-transition');
+        const transType = ev.dataTransfer?.getData('text/pangea-transition') || draggingTransitionType;
+        draggingTransitionType = null;
         if (!transType) return;
         ev.preventDefault();
         ev.stopPropagation();
@@ -6308,6 +6316,8 @@ function playTransitionPreview(type, durationSec = 0.8) {
   transitionPreviewRaf = requestAnimationFrame(step);
 }
 
+let draggingTransitionType = null;
+
 document.querySelectorAll('[data-transition]').forEach((btn) => {
   btn.addEventListener('dragstart', (ev) => {
     const t = btn.dataset.transition;
@@ -6315,8 +6325,12 @@ document.querySelectorAll('[data-transition]').forEach((btn) => {
       ev.preventDefault();
       return;
     }
+    draggingTransitionType = t;
     ev.dataTransfer?.setData('text/pangea-transition', t);
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copy';
+  });
+  btn.addEventListener('dragend', () => {
+    draggingTransitionType = null;
   });
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-transition]').forEach((b) => b.classList.remove('active'));

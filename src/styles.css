@@ -3938,57 +3938,78 @@ body.is-rendering #globalExportBar * {
   opacity: 1;
 }
 
-/* Custom Pangea-styled scrollbars for timeline & media dock */
-.timeline-tracks-scroll,
-.media-assets-list {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+/* Custom Pangea-styled scrollbars for timeline & media dock (no scrollbar-width so Windows Chrome uses ::-webkit-scrollbar) */
+.trans-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--trans-color, #8b5cf6);
+  margin-right: 5px;
+  vertical-align: middle;
 }
 
 .timeline-tracks-scroll::-webkit-scrollbar,
-.media-assets-list::-webkit-scrollbar {
+.media-assets-list::-webkit-scrollbar,
+.panel-body::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
+.timeline-tracks-scroll::-webkit-scrollbar-button,
+.media-assets-list::-webkit-scrollbar-button,
+.panel-body::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .timeline-tracks-scroll::-webkit-scrollbar-track,
-.media-assets-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
+.media-assets-list::-webkit-scrollbar-track,
+.panel-body::-webkit-scrollbar-track {
+  background: #121011;
   border-radius: 99px;
 }
 
 .timeline-tracks-scroll::-webkit-scrollbar-thumb,
-.media-assets-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+.media-assets-list::-webkit-scrollbar-thumb,
+.panel-body::-webkit-scrollbar-thumb {
+  background: #362f31;
   border-radius: 99px;
-  border: 2px solid transparent;
-  background-clip: content-box;
+  border: 2px solid #121011;
 }
 
 .timeline-tracks-scroll::-webkit-scrollbar-thumb:hover,
-.media-assets-list::-webkit-scrollbar-thumb:hover {
+.media-assets-list::-webkit-scrollbar-thumb:hover,
+.panel-body::-webkit-scrollbar-thumb:hover {
   background: var(--brand);
-  border: 2px solid transparent;
-  background-clip: content-box;
 }
 
-.timeline-tracks-scroll::-webkit-scrollbar-corner {
-  background: transparent;
+.timeline-tracks-scroll::-webkit-scrollbar-corner,
+.media-assets-list::-webkit-scrollbar-corner,
+.panel-body::-webkit-scrollbar-corner {
+  background: #121011;
 }
 
-:root[data-theme='light'] .timeline-tracks-scroll,
-:root[data-theme='light'] .media-assets-list {
-  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+:root[data-theme='light'] .timeline-tracks-scroll::-webkit-scrollbar-track,
+:root[data-theme='light'] .media-assets-list::-webkit-scrollbar-track,
+:root[data-theme='light'] .panel-body::-webkit-scrollbar-track {
+  background: #ebe6e4;
 }
 
 :root[data-theme='light'] .timeline-tracks-scroll::-webkit-scrollbar-thumb,
-:root[data-theme='light'] .media-assets-list::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.22);
-  border: 2px solid transparent;
-  background-clip: content-box;
+:root[data-theme='light'] .media-assets-list::-webkit-scrollbar-thumb,
+:root[data-theme='light'] .panel-body::-webkit-scrollbar-thumb {
+  background: #c5bcbc;
+  border-color: #ebe6e4;
 }
 
 :root[data-theme='light'] .timeline-tracks-scroll::-webkit-scrollbar-thumb:hover,
-:root[data-theme='light'] .media-assets-list::-webkit-scrollbar-thumb:hover {
+:root[data-theme='light'] .media-assets-list::-webkit-scrollbar-thumb:hover,
+:root[data-theme='light'] .panel-body::-webkit-scrollbar-thumb:hover {
   background: var(--brand);
+}
+
+:root[data-theme='light'] .timeline-tracks-scroll::-webkit-scrollbar-corner {
+  background: #ebe6e4;
 }
