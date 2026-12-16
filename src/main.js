@@ -1375,6 +1375,10 @@ function stopPlaybackLoop() {
   }
   lastPlayedVideoTime = -1;
   $('playBtn').textContent = '▶';
+  const totalDur = getEffectiveTimelineDuration();
+  if ($('timeline')) $('timeline').value = totalDur ? String((timelinePlayheadSec / totalDur) * 100) : '0';
+  if ($('timeLabel')) $('timeLabel').textContent = `${formatTime(timelinePlayheadSec)} / ${formatTime(totalDur)}`;
+  updateTimelinePlayheadUi();
 }
 
 function startPlaybackLoop() {
@@ -1412,7 +1416,7 @@ function startPlaybackLoop() {
       const justEnteredPrimary = !activeClipSet.has(primary.clip.id);
 
       if (justEnteredPrimary) {
-        if (Math.abs((primaryEl.currentTime || 0) - primary.sourceTime) > 0.12) {
+        if (Math.abs((primaryEl.currentTime || 0) - primary.sourceTime) > 0.04) {
           try {
             primaryEl.currentTime = primary.sourceTime;
           } catch {
@@ -1420,10 +1424,17 @@ function startPlaybackLoop() {
           }
         }
       } else if (!primaryEl.paused && !primaryEl.seeking && primaryEl.readyState >= 2) {
-        // Let native hardware <video> clock drive timelinePlayheadSec smoothly (zero re-seeking!)
+        // Let native hardware <video> clock drive timelinePlayheadSec smoothly only when synced
         const mapped = (primary.clip.startSec || 0) + Math.max(0, primaryEl.currentTime - primary.clip.inSec);
-        if (mapped > timelinePlayheadSec - 0.05) {
+        const maxStep = Math.max(0.25, dt * 4);
+        if (
+          Math.abs((primaryEl.currentTime || 0) - primary.sourceTime) <= 0.35 &&
+          mapped >= timelinePlayheadSec - 0.05 &&
+          mapped <= timelinePlayheadSec + maxStep
+        ) {
           timelinePlayheadSec = mapped;
+        } else {
+          timelinePlayheadSec += dt;
         }
       } else {
         timelinePlayheadSec += dt;
@@ -3745,7 +3756,7 @@ function togglePlay() {
         }
       }
     }
-    if (!startedEls.size && video.src) {
+    if (!startedEls.size && timelineClips.length === 0 && video.src) {
       video.play().catch(() => {});
     }
     // Also silently unlock any preloaded pool videos for upcoming clips in the same gesture
@@ -3755,7 +3766,12 @@ function togglePlay() {
         el.muted = true;
         el.play()
           .then(() => {
-            el.pause();
+            const activeNow = getOverlappingVideoClipsAtTime(timelinePlayheadSec).some(
+              (layer) => getVideoElementForClip(layer.clip) === el
+            );
+            if (!masterPlaying || !activeNow) {
+              el.pause();
+            }
             el.muted = prevMuted;
           })
           .catch(() => {
@@ -3763,6 +3779,7 @@ function togglePlay() {
           });
       }
     }
+    syncAudioTracksAtTime(timelinePlayheadSec, true);
     startPlaybackLoop();
   } else {
     stopPlaybackLoop();
@@ -3837,7 +3854,7 @@ video.addEventListener('seeked', () => {
 });
 
 video.addEventListener('timeupdate', () => {
-  if (masterPlaying) return;
+  if (masterPlaying || timelineClips.length > 0) return;
   const now = performance.now();
   if (!video.paused && now - lastTimeUiUpdateMs < 80) return;
   lastTimeUiUpdateMs = now;
