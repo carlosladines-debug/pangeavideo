@@ -4513,11 +4513,215 @@ $('projectTitle').addEventListener('input', scheduleProjectSave);
 // Export controller
 let isExportRendering = false;
 
+async function seekExportVideoElement(el, timeSec) {
+  if (!el || !el.src) return;
+  if (el.readyState < 1) {
+    await new Promise((resolve) => {
+      const done = () => resolve();
+      el.addEventListener('loadeddata', done, { once: true });
+      el.addEventListener('error', done, { once: true });
+      setTimeout(done, 1200);
+    });
+  }
+  const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+  const clamped = Math.max(0, dur ? Math.min(Math.max(0, dur - 0.005), timeSec) : timeSec);
+  if (Math.abs((el.currentTime || 0) - clamped) < 0.005 && el.readyState >= 2) return;
+  await new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      el.removeEventListener('seeked', done);
+      resolve();
+    };
+    el.addEventListener('seeked', done, { once: true });
+    try {
+      el.currentTime = clamped;
+    } catch {
+      done();
+    }
+    setTimeout(done, 350);
+  });
+}
+
+let exportCompositeCanvas = null;
+function getTimelineExportHooks() {
+  if (timelineClips.length === 0) return null;
+  const totalDuration = getEffectiveTimelineDuration();
+  if (!totalDuration || totalDuration <= 0) return null;
+
+  const firstVideoClip = timelineClips.find((c) => c.mediaKind !== 'audio' && c.url);
+  const firstEl = firstVideoClip ? getVideoElementForClip(firstVideoClip) : video;
+  const sourceWidth = (firstEl && firstEl.videoWidth) || video.videoWidth || 1920;
+  const sourceHeight = (firstEl && firstEl.videoHeight) || video.videoHeight || 1080;
+
+  return {
+    totalDuration,
+    sourceWidth,
+    sourceHeight,
+    async renderFrameAt(outCanvas, outRenderer, tSec, { useNeural = false, neuralFidelity = 0.55, aiUpscale = false, signal = null } = {}) {
+      const overlapping = getOverlappingVideoClipsAtTime(tSec);
+      if (!exportCompositeCanvas) exportCompositeCanvas = document.createElement('canvas');
+      if (exportCompositeCanvas.width !== outCanvas.width || exportCompositeCanvas.height !== outCanvas.height) {
+        exportCompositeCanvas.width = outCanvas.width;
+        exportCompositeCanvas.height = outCanvas.height;
+      }
+      const compCtx = exportCompositeCanvas.getContext('2d');
+
+      if (!overlapping.length) {
+        if (compCtx) {
+          compCtx.fillStyle = '#000';
+          compCtx.fillRect(0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
+        }
+        return exportCompositeCanvas;
+      }
+
+      if (overlapping.length > 1 && compCtx) {
+        compCtx.fillStyle = '#000';
+        compCtx.fillRect(0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
+      }
+
+      for (let i = overlapping.length - 1; i >= 0; i--) {
+        const layer = overlapping[i];
+        const el = getVideoElementForClip(layer.clip);
+        if (!el) continue;
+        await seekExportVideoElement(el, layer.sourceTime);
+        if (!el.videoWidth || el.readyState < 2) continue;
+
+        const layerSettings = layer.clip.settings ? { ...DEFAULT_SETTINGS, ...layer.clip.settings } : readUiState();
+        if (useNeural) {
+          const raw4xW = el.videoWidth * 4;
+          const raw4xH = el.videoHeight * 4;
+          const maxEdge = Math.max(outCanvas.width, outCanvas.height, 3840);
+          const scaleCap = Math.min(1, maxEdge / Math.max(raw4xW, raw4xH));
+          const neuralW = Math.max(2, Math.round((raw4xW * scaleCap) / 2) * 2);
+          const neuralH = Math.max(2, Math.round((raw4xH * scaleCap) / 2) * 2);
+          const upscaledCanvas = await neuralUpscaleFrame(el, {
+            targetWidth: neuralW,
+            targetHeight: neuralH,
+            fidelity: neuralFidelity,
+            signal,
+          });
+          outRenderer.render(upscaledCanvas, layerSettings, layer.sourceTime, {
+            splitPos: -1,
+            aiUpscale: false,
+            skipAiEnhance: true,
+            subjectTrack: layer.clip.subjectTrack || null,
+          });
+        } else {
+          outRenderer.render(el, layerSettings, layer.sourceTime, {
+            splitPos: -1,
+            aiUpscale: Boolean(aiUpscale),
+            subjectTrack: layer.clip.subjectTrack || null,
+          });
+        }
+
+        if (overlapping.length > 1 && compCtx) {
+          compCtx.drawImage(outCanvas, 0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
+        }
+      }
+
+      return overlapping.length > 1 ? exportCompositeCanvas : outCanvas;
+    },
+    async mixAudio(totalDur, muteAudio) {
+      if (muteAudio) return null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!AudioCtx || !OfflineCtx || typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') {
+        return null;
+      }
+
+      const sampleRate = 44100;
+      const totalFrames = Math.max(256, Math.ceil(totalDur * sampleRate));
+      const segments = [];
+
+      for (const clip of timelineClips) {
+        if (!clip.url) continue;
+        if (clip.mediaKind === 'audio' && !clip.isLinkedAudio) {
+          const track = timelineTracks.find((t) => t.id === clip.trackId);
+          if (track?.muted || clip.muted) continue;
+          const vol = Math.max(0, Math.min(1, (clip.volume ?? 100) / 100));
+          if (vol <= 0) continue;
+          segments.push({ clip, vol });
+        } else if (clip.mediaKind !== 'audio') {
+          const vTrack = timelineTracks.find((t) => t.id === clip.trackId);
+          const linkedAudio = clip.linkedClipId ? timelineClips.find((c) => c.id === clip.linkedClipId) : null;
+          const aTrack = timelineTracks.find((t) => t.id === (linkedAudio?.trackId || getMatchingAudioTrackId(clip.trackId || 'V1')));
+          if (vTrack?.muted || aTrack?.muted || clip.muted || linkedAudio?.muted) continue;
+          const vol = Math.max(0, Math.min(1, ((linkedAudio ? linkedAudio.volume : clip.volume) ?? 100) / 100));
+          if (vol <= 0) continue;
+          segments.push({ clip, vol });
+        }
+      }
+
+      if (!segments.length) return null;
+
+      const decodeCtx = new AudioCtx();
+      const decodedMap = new Map();
+      try {
+        for (const seg of segments) {
+          if (decodedMap.has(seg.clip.url)) continue;
+          try {
+            const resp = await fetch(seg.clip.url);
+            const buf = await resp.arrayBuffer();
+            const audioBuf = await decodeCtx.decodeAudioData(buf);
+            decodedMap.set(seg.clip.url, audioBuf);
+          } catch {
+            decodedMap.set(seg.clip.url, null);
+          }
+        }
+      } finally {
+        await decodeCtx.close().catch(() => {});
+      }
+
+      const offline = new OfflineCtx(2, totalFrames, sampleRate);
+      let scheduledAny = false;
+      for (const { clip, vol } of segments) {
+        const audioBuf = decodedMap.get(clip.url);
+        if (!audioBuf) continue;
+        const src = offline.createBufferSource();
+        src.buffer = audioBuf;
+        const gain = offline.createGain();
+        gain.gain.value = vol;
+        src.connect(gain);
+        gain.connect(offline.destination);
+        const startAt = Math.max(0, clip.startSec || 0);
+        const offsetIn = Math.max(0, clip.inSec || 0);
+        const span = Math.max(0.05, getClipSpan(clip));
+        try {
+          src.start(startAt, offsetIn, span);
+          scheduledAny = true;
+        } catch {
+          // ignore out-of-bounds audio segment
+        }
+      }
+
+      if (!scheduledAny) return null;
+      const rendered = await offline.startRendering();
+      const support = await AudioEncoder.isConfigSupported({
+        codec: 'mp4a.40.2',
+        sampleRate,
+        numberOfChannels: 2,
+        bitrate: 192_000,
+      }).catch(() => null);
+      if (!support?.supported) return null;
+
+      return {
+        sampleRate,
+        channels: 2,
+        length: rendered.length,
+        channelData: [rendered.getChannelData(0), rendered.getChannelData(1)],
+      };
+    },
+  };
+}
+
 const exporter = createExportController({
   video,
   canvas,
   getCurrentState: readUiState,
   getActiveLut: () => activeLut,
+  getTimelineHooks: getTimelineExportHooks,
   renderCurrentFrame: () => renderCurrentFrame(true),
   onStatus({ exporting, percent, label }) {
     isExportRendering = Boolean(exporting);
@@ -4945,8 +5149,8 @@ $('createCouponBtn')?.addEventListener('click', async () => {
 });
 
 $('exportBtn').addEventListener('click', async () => {
-  if (!currentFile) {
-    toast('Primero carga un video');
+  if (!currentFile && timelineClips.length === 0) {
+    toast('Primero carga un video o añade clips a la línea de tiempo');
     return;
   }
   try {
@@ -4958,7 +5162,7 @@ $('exportBtn').addEventListener('click', async () => {
   }
 
   exporter.exportVideo({
-    file: currentFile,
+    file: currentFile || timelineClips.find((c) => c.file)?.file || null,
     format: $('format').value,
     resolution: $('resolution').value,
     quality: $('quality').value,

@@ -2,7 +2,11 @@ import { invoke } from '@tauri-apps/api/core';
 import { QUALITY_BITRATES } from './presets.js';
 import { createVideoRenderer } from './renderer.js';
 import { encodeAnimatedGif } from './gif-encoder.js';
-import { exportWithNeuralSuperRes, isWebCodecsSupported } from './webcodecs-export.js';
+import {
+  exportTimelineWithWebCodecs,
+  exportWithNeuralSuperRes,
+  isWebCodecsSupported,
+} from './webcodecs-export.js';
 import {
   ASPECT_RATIOS,
   buildExportBaseName,
@@ -116,14 +120,12 @@ export async function runVideoExport({
   signal = null,
   onProgress,
   renderPreviewMirror = null,
+  timelineHooks = null,
 }) {
   const aspectKey = state?.aspectRatio || 'source';
-  const upscaleInfo = computeUpscaleInfo(
-    sourceVideo.videoWidth,
-    sourceVideo.videoHeight,
-    resolution,
-    aspectKey
-  );
+  const baseW = timelineHooks?.sourceWidth || sourceVideo?.videoWidth || 1920;
+  const baseH = timelineHooks?.sourceHeight || sourceVideo?.videoHeight || 1080;
+  const upscaleInfo = computeUpscaleInfo(baseW, baseH, resolution, aspectKey);
   const { width, height } = upscaleInfo;
   const useAiUpscale = Boolean(aiUpscale) && upscaleInfo.needsUpscale;
   const baseName = buildExportBaseName({
@@ -135,24 +137,69 @@ export async function runVideoExport({
   });
   const nativeFfmpeg = await canUseNativeFfmpeg();
 
-  // PATH 1: TRUE NEURAL AI SUPER-RESOLUTION (Real-ESRGAN 4x ONNX + WebCodecs MP4 H.264)
-  if (useAiUpscale && upscaleMode === 'neural' && file && isWebCodecsSupported()) {
-    const neuralBitrate = Math.max(computeEffectiveBitrate(quality, width, height, true), 18_000_000);
-    const mp4Blob = await exportWithNeuralSuperRes({
-      file,
-      state,
-      activeLut,
-      width,
-      height,
-      bitrate: neuralBitrate,
-      fps: Number(neuralFps) || 24,
-      neuralFidelity,
-      muteAudio,
-      trimStart,
-      trimEnd,
-      signal,
-      onProgress,
-    });
+  const useTimeline = Boolean(timelineHooks && Number(timelineHooks.totalDuration) > 0);
+  const useNeural = useAiUpscale && upscaleMode === 'neural';
+  const movNativelySupported =
+    format === 'mov' &&
+    typeof MediaRecorder !== 'undefined' &&
+    Boolean(MediaRecorder.isTypeSupported?.('video/quicktime'));
+
+  // PATH 1: Frame-accurate WebCodecs MP4 (H.264 + AAC) — used for:
+  //   a) Multi-track timeline MP4 / MOV (when browser lacks QuickTime MediaRecorder) / AI Upscale / native FFmpeg source
+  //   b) Single-file Real-ESRGAN 4x AI Upscale
+  if (
+    isWebCodecsSupported() &&
+    ((useTimeline && (format === 'mp4' || (format === 'mov' && !movNativelySupported) || useNeural || nativeFfmpeg)) ||
+      (useNeural && file))
+  ) {
+    const targetBitrate = useNeural
+      ? Math.max(computeEffectiveBitrate(quality, width, height, true), 18_000_000)
+      : computeEffectiveBitrate(quality, width, height, useAiUpscale);
+    const targetFps = useNeural ? Number(neuralFps) || 24 : 30;
+
+    let mp4Blob;
+    if (useTimeline) {
+      if (onProgress) onProgress(1, 'Preparando audio y pistas de la línea de tiempo…');
+      const mixedAudio =
+        typeof timelineHooks.mixAudio === 'function'
+          ? await timelineHooks.mixAudio(timelineHooks.totalDuration, muteAudio)
+          : null;
+      mp4Blob = await exportTimelineWithWebCodecs({
+        width,
+        height,
+        bitrate: targetBitrate,
+        fps: targetFps,
+        totalDuration: timelineHooks.totalDuration,
+        useNeural,
+        activeLut,
+        renderTimelineFrame: (outCanvas, outRenderer, tSec) =>
+          timelineHooks.renderFrameAt(outCanvas, outRenderer, tSec, {
+            useNeural,
+            neuralFidelity,
+            aiUpscale: useAiUpscale && !useNeural,
+            signal,
+          }),
+        mixedAudio,
+        signal,
+        onProgress,
+      });
+    } else {
+      mp4Blob = await exportWithNeuralSuperRes({
+        file,
+        state,
+        activeLut,
+        width,
+        height,
+        bitrate: targetBitrate,
+        fps: Number(neuralFps) || 24,
+        neuralFidelity,
+        muteAudio,
+        trimStart,
+        trimEnd,
+        signal,
+        onProgress,
+      });
+    }
 
     if (nativeFfmpeg) {
       if (onProgress) onProgress(95, `Finalizando ${format.toUpperCase()} con FFmpeg…`);
@@ -162,7 +209,7 @@ export async function runVideoExport({
         quality,
         width,
         height,
-        aiUpscale: false, // Already neural-reconstructed at native resolution
+        aiUpscale: false,
         onProgress,
       });
       return {
@@ -171,8 +218,8 @@ export async function runVideoExport({
         sizeBytes: nativeResult.sizeBytes,
         filename: `${baseName}.${format}`,
         format,
-        aiUpscaled: true,
-        neuralUsed: true,
+        aiUpscaled: useAiUpscale,
+        neuralUsed: useNeural,
         upscaleFactor: upscaleInfo.factor,
       };
     }
@@ -184,8 +231,8 @@ export async function runVideoExport({
       filename: `${baseName}.mp4`,
       extension: 'mp4',
       fellBack: format !== 'mp4',
-      aiUpscaled: true,
-      neuralUsed: true,
+      aiUpscaled: useAiUpscale,
+      neuralUsed: useNeural,
       upscaleFactor: upscaleInfo.factor,
       sizeBytes: mp4Blob.size,
     };
@@ -195,10 +242,16 @@ export async function runVideoExport({
     throw new DOMException('Exportación cancelada', 'AbortError');
   }
 
-  const rawDur = Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0 ? sourceVideo.duration : 0;
-  const safeStart = Math.max(0, Math.min(rawDur, Number(trimStart) || 0));
-  const safeEnd =
-    trimEnd !== null && Number.isFinite(trimEnd) && trimEnd > safeStart + 0.1
+  const rawDur =
+    useTimeline
+      ? Number(timelineHooks.totalDuration)
+      : Number.isFinite(sourceVideo.duration) && sourceVideo.duration > 0
+        ? sourceVideo.duration
+        : 0;
+  const safeStart = useTimeline ? 0 : Math.max(0, Math.min(rawDur, Number(trimStart) || 0));
+  const safeEnd = useTimeline
+    ? rawDur
+    : trimEnd !== null && Number.isFinite(trimEnd) && trimEnd > safeStart + 0.1
       ? Math.min(rawDur || trimEnd, trimEnd)
       : rawDur;
   const clipSpan = Math.max(0.1, safeEnd - safeStart);
@@ -235,18 +288,28 @@ export async function runVideoExport({
         throw new DOMException('Exportación cancelada', 'AbortError');
       }
       const t = Math.min(safeEnd, safeStart + i * stepSec);
-      await new Promise((resolve) => {
-        const onSeeked = () => resolve();
-        sourceVideo.addEventListener('seeked', onSeeked, { once: true });
-        try {
-          sourceVideo.currentTime = t;
-        } catch {
-          resolve();
-        }
-        setTimeout(resolve, 250);
-      });
-      gifRenderer.render(sourceVideo, state, t, { aiUpscale: false });
-      readCtx.drawImage(outCanvas, 0, 0, gifW, gifH);
+      let drawnCanvas = outCanvas;
+      if (useTimeline) {
+        drawnCanvas =
+          (await timelineHooks.renderFrameAt(outCanvas, gifRenderer, t, {
+            useNeural: false,
+            aiUpscale: false,
+            signal,
+          })) || outCanvas;
+      } else {
+        await new Promise((resolve) => {
+          const onSeeked = () => resolve();
+          sourceVideo.addEventListener('seeked', onSeeked, { once: true });
+          try {
+            sourceVideo.currentTime = t;
+          } catch {
+            resolve();
+          }
+          setTimeout(resolve, 250);
+        });
+        gifRenderer.render(sourceVideo, state, t, { aiUpscale: false });
+      }
+      readCtx.drawImage(drawnCanvas, 0, 0, gifW, gifH);
       frames.push(new Uint8ClampedArray(readCtx.getImageData(0, 0, gifW, gifH).data));
       if (onProgress) onProgress(Math.round(((i + 1) / totalFrames) * 90));
     }
@@ -504,6 +567,7 @@ export function createExportController({
   canvas,
   getCurrentState,
   getActiveLut,
+  getTimelineHooks = null,
   renderCurrentFrame,
   onStatus,
   onComplete,
@@ -544,7 +608,8 @@ export function createExportController({
       onToast('Ya hay una exportación en curso');
       return null;
     }
-    if (!file) {
+    const timelineHooks = typeof getTimelineHooks === 'function' ? getTimelineHooks() : null;
+    if (!file && !timelineHooks) {
       onToast('Primero carga un video');
       return null;
     }
@@ -572,6 +637,7 @@ export function createExportController({
         signal: activeAbortController.signal,
         onProgress: (percent, label) => onStatus({ exporting: true, percent, label }),
         renderPreviewMirror: renderCurrentFrame,
+        timelineHooks,
       });
 
       if (!result.native) {
