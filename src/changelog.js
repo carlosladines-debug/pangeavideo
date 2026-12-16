@@ -14,7 +14,7 @@ export const RELEASE_CHANGELOG = {
       badge: 'Nuevo v1.0',
       title: 'Línea de tiempo multiclip por canales (Video y Audio)',
       description:
-        'Organiza múltiples videos y pistas de audio en canales independientes (V1, V2, A1, A2…) con controles para bloquear 🔒, ocultar 👁 y silenciar 🔇 cada canal.',
+        'Organiza múltiples videos y pistas de audio en canales independientes (V1, V2, A1, A2…) con controles para bloquear, ocultar y silenciar cada canal.',
     },
     {
       badge: 'Medios',

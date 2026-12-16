@@ -459,6 +459,8 @@ function serializeProjectWorkspaceMeta() {
       isLinkedAudio: Boolean(c.isLinkedAudio),
       transitionIn: c.transitionIn ? { ...c.transitionIn } : null,
       transitionOut: c.transitionOut ? { ...c.transitionOut } : null,
+      seamTrimmedIn: Boolean(c.seamTrimmedIn),
+      seamTrimmedOut: Boolean(c.seamTrimmedOut),
     })),
     mediaAssets: mediaAssets.map((m) => ({
       id: m.id,
@@ -760,9 +762,41 @@ function pauseAllPoolVideos(activeSet = null) {
 }
 
 let hasTransitionCssApplied = false;
+let lastGhostClipId = null;
 
-function applyTransitionCssToCanvas(type, progress) {
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function hideTransitionGhost() {
+  const ghost = $('transitionGhostCanvas');
+  if (ghost && !ghost.classList.contains('hidden')) {
+    ghost.classList.add('hidden');
+  }
+}
+
+function captureTransitionGhostFrame(clipId) {
+  const ghost = $('transitionGhostCanvas');
+  if (!ghost || !canvas.width || !canvas.height) return;
+  if (lastGhostClipId === clipId && !ghost.classList.contains('hidden')) return;
+  if (ghost.width !== canvas.width || ghost.height !== canvas.height) {
+    ghost.width = canvas.width;
+    ghost.height = canvas.height;
+  }
+  const gCtx = ghost.getContext('2d');
+  if (!gCtx) return;
+  gCtx.clearRect(0, 0, ghost.width, ghost.height);
+  gCtx.drawImage(canvas, 0, 0, ghost.width, ghost.height);
+  lastGhostClipId = clipId;
+}
+
+function applyTransitionCssToCanvas(type, progress, phase = 'in', showGhost = false) {
   if (!type || type === 'none' || progress >= 1) {
+    hideTransitionGhost();
     if (!hasTransitionCssApplied) return;
     canvas.style.opacity = '';
     canvas.style.transform = '';
@@ -773,16 +807,51 @@ function applyTransitionCssToCanvas(type, progress) {
   }
   hasTransitionCssApplied = true;
   const p = Math.max(0, Math.min(1, progress));
+  const e = easeInOutCubic(p);
+  const eo = easeOutCubic(p);
+
+  const ghost = $('transitionGhostCanvas');
+  if (ghost) {
+    ghost.classList.toggle('hidden', !showGhost);
+  }
+
   if (type === 'fade') {
-    canvas.style.opacity = String(p.toFixed(3));
+    canvas.style.opacity = String(e.toFixed(3));
+    canvas.style.transform = `scale(${(0.985 + e * 0.015).toFixed(3)})`;
+    canvas.style.clipPath = '';
+    canvas.style.filter = '';
   } else if (type === 'slide') {
-    canvas.style.transform = `translateX(${((1 - p) * 100).toFixed(1)}%)`;
+    const dir = phase === 'out' ? -1 : 1;
+    const shift = (1 - eo) * 100 * dir;
+    const blurPx = (1 - eo) * 3.5;
+    canvas.style.opacity = String(Math.min(1, 0.35 + eo * 0.65).toFixed(3));
+    canvas.style.transform = `translateX(${shift.toFixed(1)}%) scale(${(0.96 + eo * 0.04).toFixed(3)})`;
+    canvas.style.clipPath = '';
+    canvas.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : '';
   } else if (type === 'zoom') {
-    canvas.style.transform = `scale(${(1 + (1 - p) * 0.22).toFixed(3)})`;
+    const scale = phase === 'out' ? 1 + (1 - e) * 0.28 : 1.24 - e * 0.24;
+    const blurPx = (1 - e) * 4;
+    const bright = 1 + (1 - e) * 0.18;
+    canvas.style.opacity = String(Math.min(1, 0.2 + e * 0.8).toFixed(3));
+    canvas.style.transform = `scale(${scale.toFixed(3)})`;
+    canvas.style.clipPath = '';
+    canvas.style.filter = `blur(${blurPx.toFixed(1)}px) brightness(${bright.toFixed(2)})`;
   } else if (type === 'wipe') {
-    canvas.style.clipPath = `inset(0 ${Math.round((1 - p) * 100)}% 0 0)`;
+    const edge = eo * 116;
+    const slant = Math.max(0, edge - 14);
+    canvas.style.opacity = '';
+    canvas.style.transform = '';
+    canvas.style.clipPath =
+      phase === 'out'
+        ? `polygon(0% 0%, ${edge.toFixed(1)}% 0%, ${slant.toFixed(1)}% 100%, 0% 100%)`
+        : `polygon(${(100 - edge).toFixed(1)}% 0%, 100% 0%, 100% 100%, ${(100 - slant).toFixed(1)}% 100%)`;
+    canvas.style.filter = '';
   } else if (type === 'flash') {
-    canvas.style.filter = `brightness(${(1 + Math.sin(p * Math.PI) * 1.4).toFixed(2)})`;
+    const peak = Math.sin(p * Math.PI);
+    canvas.style.opacity = String(Math.min(1, 0.25 + e * 0.75).toFixed(3));
+    canvas.style.transform = `scale(${(1 + peak * 0.03).toFixed(3)})`;
+    canvas.style.clipPath = '';
+    canvas.style.filter = `brightness(${(1 + peak * 1.65).toFixed(2)}) saturate(${(1 - peak * 0.55).toFixed(2)})`;
   }
 }
 
@@ -835,10 +904,13 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
       activeClip.transitionOut ||
       (activeClip.transition && activeClip.transition.position !== 'intro' ? activeClip.transition : null);
     if (trIn && trIn.type !== 'none' && offset < (trIn.duration || 0.8)) {
-      applyTransitionCssToCanvas(trIn.type, offset / Math.max(0.1, trIn.duration || 0.8));
+      const hasGhost = Boolean(lastGhostClipId && lastGhostClipId !== activeClip.id);
+      applyTransitionCssToCanvas(trIn.type, offset / Math.max(0.1, trIn.duration || 0.8), 'in', hasGhost);
     } else if (trOut && trOut.type !== 'none' && span - offset < (trOut.duration || 0.8)) {
-      applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8));
+      captureTransitionGhostFrame(activeClip.id);
+      applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8), 'out', false);
     } else {
+      lastGhostClipId = activeClip.id;
       applyTransitionCssToCanvas('none', 1);
     }
   }
@@ -3207,7 +3279,7 @@ async function renderGalleryView() {
       const empty = document.createElement('p');
       empty.className = 'muted-note';
       empty.textContent =
-        'Aún no has tomado capturas. Pulsa "📷 Captura" debajo del video en el Editor para guardar fotogramas aquí.';
+        'Aún no has tomado capturas. Pulsa "Captura" debajo del video en el Editor para guardar fotogramas aquí.';
       grid.replaceChildren(empty);
       return;
     }
@@ -4561,7 +4633,7 @@ function renderStartupDepsReport(report) {
         <strong>${item.label}</strong>
         <small>${item.detail || ''}</small>
       </div>
-      <span class="startup-dep-state ${item.ok ? 'ok' : 'missing'}">${item.ok ? '✓ Listo' : '⚠ Falta'}</span>
+      <span class="startup-dep-state ${item.ok ? 'ok' : 'missing'}">${item.ok ? 'Listo' : 'Falta'}</span>
     `;
     list.appendChild(li);
   });
@@ -4743,27 +4815,18 @@ function playTransitionPreview(type, durationSec = 0.8) {
   if (!type || type === 'none') return;
   if (transitionPreviewRaf) cancelAnimationFrame(transitionPreviewRaf);
   const start = performance.now();
-  const durMs = Math.max(300, durationSec * 1000);
+  const durMs = Math.max(350, durationSec * 1000);
   const step = (now) => {
     const p = Math.min(1, (now - start) / durMs);
-    if (type === 'fade') {
-      canvas.style.opacity = String(p < 0.5 ? 1 - p * 1.6 : (p - 0.5) * 2);
-    } else if (type === 'slide') {
-      canvas.style.transform = `translateX(${((1 - p) * 24).toFixed(1)}%)`;
-    } else if (type === 'zoom') {
-      canvas.style.transform = `scale(${(1 + Math.sin(p * Math.PI) * 0.16).toFixed(3)})`;
-    } else if (type === 'wipe') {
-      canvas.style.clipPath = `inset(0 ${Math.round((1 - p) * 100)}% 0 0)`;
-    } else if (type === 'flash') {
-      canvas.style.filter = `brightness(${(1 + Math.sin(p * Math.PI) * 1.4).toFixed(2)})`;
+    if (p < 0.5) {
+      applyTransitionCssToCanvas(type, 1 - p * 2, 'out', false);
+    } else {
+      applyTransitionCssToCanvas(type, (p - 0.5) * 2, 'in', false);
     }
     if (p < 1) {
       transitionPreviewRaf = requestAnimationFrame(step);
     } else {
-      canvas.style.opacity = '';
-      canvas.style.transform = '';
-      canvas.style.clipPath = '';
-      canvas.style.filter = '';
+      applyTransitionCssToCanvas('none', 1);
       transitionPreviewRaf = null;
     }
   };
@@ -4921,22 +4984,36 @@ async function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
   const half = Number(Math.max(0.15, dur / 2).toFixed(2));
   const spanA = getClipSpan(clipA);
   const spanB = getClipSpan(clipB);
-  const needsTrim = spanA > half + 0.3 && spanB > half + 0.3;
-  const approved = await openAppConfirmModal({
-    eyebrow: 'TRANSICIÓN ENTRE CLIPS',
-    title: needsTrim ? '¿Aprobar recorte sincronizado?' : '¿Aplicar transición ajustada?',
-    message: needsTrim
-      ? `Para aplicar "${transType}" (${dur.toFixed(1)}s) entre "${clipA.name}" y "${clipB.name}", se recortarán ${half}s en la unión (video y audio vinculados juntos) para suavizar el cambio.`
-      : `Los clips "${clipA.name}" y "${clipB.name}" son muy cortos para ${dur.toFixed(1)}s. ¿Aplicar una transición más corta (${Math.min(spanA, spanB, dur).toFixed(1)}s) entre ambos?`,
-    confirmLabel: needsTrim ? 'Aprobar recorte y aplicar' : 'Aplicar transición',
-    cancelLabel: 'Cancelar',
-  });
-  if (!approved) {
-    toast('Transición cancelada');
-    return;
+  const alreadyTrimmed = Boolean(
+    clipA.seamTrimmedOut ||
+      clipB.seamTrimmedIn ||
+      (clipA.transitionOut && clipA.transitionOut.type !== 'none') ||
+      (clipB.transitionIn && clipB.transitionIn.type !== 'none')
+  );
+  const needsTrim = !alreadyTrimmed && spanA > half + 0.3 && spanB > half + 0.3;
+
+  if (!alreadyTrimmed) {
+    const approved = await openAppConfirmModal({
+      eyebrow: 'TRANSICIÓN ENTRE CLIPS',
+      title: needsTrim ? '¿Aprobar recorte sincronizado?' : '¿Aplicar transición ajustada?',
+      message: needsTrim
+        ? `Para unir "${clipA.name}" y "${clipB.name}" con "${transType}" (${dur.toFixed(1)}s), se recortará ${half}s en la unión (video y audio juntos) una sola vez para generar el margen del efecto.`
+        : `Los clips "${clipA.name}" y "${clipB.name}" son muy cortos para ${dur.toFixed(1)}s. ¿Aplicar una transición más corta (${Math.min(spanA, spanB, dur).toFixed(1)}s) entre ambos?`,
+      confirmLabel: needsTrim ? 'Aprobar recorte y aplicar' : 'Aplicar transición',
+      cancelLabel: 'Cancelar',
+    });
+    if (!approved) {
+      toast('Transición cancelada');
+      return;
+    }
   }
+
   pushTimelineHistory();
-  const effectiveHalf = needsTrim ? half : Number((Math.min(spanA, spanB, dur) / 2).toFixed(2));
+  const effectiveHalf = alreadyTrimmed
+    ? half
+    : needsTrim
+      ? half
+      : Number((Math.min(spanA, spanB, dur) / 2).toFixed(2));
   if (needsTrim) {
     const trackId = clipA.trackId || 'V1';
     let tClips = getTrackClips(timelineClips, trackId);
@@ -4956,12 +5033,22 @@ async function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
   }
   const updatedA = timelineClips.find((c) => c.id === clipA.id);
   const updatedB = timelineClips.find((c) => c.id === clipB.id);
-  if (updatedA) updatedA.transitionOut = { type: transType, duration: effectiveHalf };
-  if (updatedB) updatedB.transitionIn = { type: transType, duration: effectiveHalf };
+  if (updatedA) {
+    updatedA.transitionOut = { type: transType, duration: effectiveHalf };
+    updatedA.seamTrimmedOut = true;
+  }
+  if (updatedB) {
+    updatedB.transitionIn = { type: transType, duration: effectiveHalf };
+    updatedB.seamTrimmedIn = true;
+  }
   renderMultiTrackTimeline();
   scheduleProjectSave();
   scheduleWorkspaceAutosave();
-  toast(`Transición "${transType}" aplicada (video y audio sincronizados)`);
+  toast(
+    alreadyTrimmed
+      ? `Transición "${transType}" actualizada entre ${clipA.name} y ${clipB.name} (sin volver a recortar)`
+      : `Transición "${transType}" aplicada (video y audio sincronizados)`
+  );
 }
 
 $('applyTransitionBtn')?.addEventListener('click', () => {

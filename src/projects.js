@@ -123,6 +123,8 @@ export function serializePangeaProject({
     isLinkedAudio: Boolean(c.isLinkedAudio),
     transitionIn: c.transitionIn || null,
     transitionOut: c.transitionOut || null,
+    seamTrimmedIn: Boolean(c.seamTrimmedIn),
+    seamTrimmedOut: Boolean(c.seamTrimmedOut),
   }));
 
   return JSON.stringify(

@@ -37,6 +37,8 @@ export function createTimelineClip({
   isLinkedAudio = false,
   transitionIn = null,
   transitionOut = null,
+  seamTrimmedIn = false,
+  seamTrimmedOut = false,
 }) {
   const safeDur = Math.max(0.1, Number(duration) || 0.1);
   const safeIn = Math.max(0, Math.min(safeDur - 0.1, Number(inSec) || 0));
@@ -65,6 +67,8 @@ export function createTimelineClip({
     isLinkedAudio: Boolean(isLinkedAudio),
     transitionIn: transitionIn ? { ...transitionIn } : null,
     transitionOut: transitionOut ? { ...transitionOut } : null,
+    seamTrimmedIn: Boolean(seamTrimmedIn),
+    seamTrimmedOut: Boolean(seamTrimmedOut),
   };
 }
 
