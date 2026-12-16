@@ -5550,69 +5550,111 @@ $('helpModal').addEventListener('click', (event) => {
   if (event.target === $('helpModal')) toggleHelpModal(false);
 });
 
-document.addEventListener('keydown', (event) => {
-  const tag = event.target?.tagName;
-  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+document.addEventListener(
+  'keydown',
+  (event) => {
+    const target = event.target;
+    const tag = target?.tagName;
+    const inputType = tag === 'INPUT' ? String(target.type || 'text').toLowerCase() : '';
+    const typing =
+      Boolean(target?.isContentEditable) ||
+      tag === 'TEXTAREA' ||
+      (tag === 'INPUT' &&
+        !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color'].includes(inputType));
 
-  if (event.key === 'Escape') {
-    toggleHelpModal(false);
-    closeLightbox();
-    closeAuthModal();
-    closeUpgradeModal();
-    closeChangelogModal();
-    $('startupDepsModal')?.classList.add('hidden');
-    closeMoreMenu();
-    return;
-  }
+    if (event.key === 'Escape') {
+      toggleHelpModal(false);
+      closeLightbox();
+      closeAuthModal();
+      closeUpgradeModal();
+      closeChangelogModal();
+      $('startupDepsModal')?.classList.add('hidden');
+      closeMoreMenu();
+      closeContextMenu();
+      return;
+    }
 
-  if (typing) return;
+    if (typing) return;
 
-  const mod = event.metaKey || event.ctrlKey;
-  if (mod && event.key.toLowerCase() === 'z') {
-    event.preventDefault();
-    if (event.shiftKey) redoTimeline();
-    else undoTimeline();
-    return;
-  }
-  if (mod && event.key.toLowerCase() === 'y') {
-    event.preventDefault();
-    redoTimeline();
-    return;
-  }
+    const modalOpen = [
+      'helpModal',
+      'authModal',
+      'upgradeModal',
+      'changelogModal',
+      'appConfirmModal',
+      'startupDepsModal',
+      'lightbox',
+    ].some((id) => {
+      const el = $(id);
+      return el && !el.classList.contains('hidden');
+    });
 
-  if (event.key === '?' || (event.key === '/' && event.shiftKey)) {
-    event.preventDefault();
-    toggleHelpModal();
-  } else if (event.code === 'Space' && activeView === 'editor') {
-    event.preventDefault();
-    togglePlay();
-  } else if (event.code === 'KeyV' && activeView === 'editor') {
-    event.preventDefault();
-    setTimelineTool('select');
-    toast('Herramienta Selector (V)');
-  } else if (event.code === 'KeyS' && activeView === 'editor') {
-    event.preventDefault();
-    captureFrameScreenshot();
-  } else if (event.code === 'KeyC' && activeView === 'editor') {
-    event.preventDefault();
-    toggleCompare();
-  } else if (event.code === 'KeyM' && activeView === 'editor') {
-    event.preventDefault();
-    toggleMute();
-  } else if (event.code === 'KeyR' && activeView === 'editor') {
-    event.preventDefault();
-    resetAdjustments();
-  } else if (event.code === 'KeyE' && activeView === 'editor') {
-    event.preventDefault();
-    document.querySelector('[data-tab="export"]').click();
-  } else if (event.key === 'ArrowLeft' && activeView === 'editor' && video.duration) {
-    event.preventDefault();
-    video.currentTime = Math.max(0, video.currentTime - 5);
-  } else if (event.key === 'ArrowRight' && activeView === 'editor' && video.duration) {
-    event.preventDefault();
-    video.currentTime = Math.min(video.duration, video.currentTime + 5);
-  }
-});
+    if (event.key === '?' || (event.key === '/' && event.shiftKey)) {
+      event.preventDefault();
+      toggleHelpModal();
+      return;
+    }
+
+    if (modalOpen) return;
+
+    const mod = event.metaKey || event.ctrlKey;
+    if (mod && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) redoTimeline();
+      else undoTimeline();
+      return;
+    }
+    if (mod && event.key.toLowerCase() === 'y') {
+      event.preventDefault();
+      redoTimeline();
+      return;
+    }
+
+    if (activeView !== 'editor') return;
+
+    if (event.code === 'Space' && !mod && !event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      togglePlay();
+    } else if (event.code === 'KeyV' && !mod && !event.altKey) {
+      event.preventDefault();
+      setTimelineTool('select');
+      toast('Herramienta Selector (V)');
+    } else if (event.code === 'KeyS' && !mod && !event.altKey) {
+      event.preventDefault();
+      captureFrameScreenshot();
+    } else if (event.code === 'KeyC' && !mod && !event.altKey) {
+      event.preventDefault();
+      toggleCompare();
+    } else if (event.code === 'KeyM' && !mod && !event.altKey) {
+      event.preventDefault();
+      toggleMute();
+    } else if (event.code === 'KeyR' && !mod && !event.altKey) {
+      event.preventDefault();
+      resetAdjustments();
+    } else if (event.code === 'KeyE' && !mod && !event.altKey) {
+      event.preventDefault();
+      document.querySelector('[data-tab="export"]')?.click();
+    } else if (event.key === 'ArrowLeft' && !mod && !event.altKey) {
+      const adjustingSlider = tag === 'SELECT' || (tag === 'INPUT' && inputType === 'range' && target?.id !== 'timeline');
+      if (adjustingSlider) return;
+      const total = getEffectiveTimelineDuration();
+      if (total > 0) {
+        event.preventDefault();
+        seekTimelineTo(timelinePlayheadSec - 5);
+      }
+    } else if (event.key === 'ArrowRight' && !mod && !event.altKey) {
+      const adjustingSlider = tag === 'SELECT' || (tag === 'INPUT' && inputType === 'range' && target?.id !== 'timeline');
+      if (adjustingSlider) return;
+      const total = getEffectiveTimelineDuration();
+      if (total > 0) {
+        event.preventDefault();
+        seekTimelineTo(timelinePlayheadSec + 5);
+      }
+    }
+  },
+  true
+);
 
 // Cleanup object URLs & record gallery heartbeat on unload / visibility change
 const galleryHeartbeatTimer = setInterval(() => touchGalleryHeartbeat(), 30_000);
