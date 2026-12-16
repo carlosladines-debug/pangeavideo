@@ -3403,6 +3403,7 @@ kbd {
 .dropzone.loaded .canvas-stage {
   display: block;
   position: absolute;
+  z-index: 2;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);
   cursor: move;
@@ -3410,14 +3411,14 @@ kbd {
 
 .stage-resize-handle {
   position: absolute;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 3px;
   background: var(--brand);
   border: 2px solid #fff;
   opacity: 0;
   transition: opacity 0.15s;
-  z-index: 5;
+  z-index: 6;
 }
 
 .dropzone.loaded .canvas-stage:hover .stage-resize-handle {
@@ -3459,6 +3460,8 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .context-menu-item {
@@ -3475,6 +3478,8 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .context-menu-item:hover {
