@@ -3719,6 +3719,23 @@ kbd {
   z-index: 60;
 }
 
+.timeline-tracks-wrap.tool-razor,
+.timeline-tracks-wrap.tool-razor .timeline-clip,
+.timeline-tracks-wrap.tool-razor .timeline-track-lane {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23ff5731' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cline x1='20' y1='4' x2='8.12' y2='15.88'/%3E%3Cline x1='14.47' y1='14.48' x2='20' y2='20'/%3E%3Cline x1='8.12' y1='8.12' x2='12' y2='12'/%3E%3C/svg%3E") 10 10, crosshair !important;
+}
+
+.timeline-razor-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ff5731;
+  box-shadow: 0 0 6px rgba(255, 87, 49, 0.85);
+  pointer-events: none;
+  z-index: 16;
+}
+
 .timeline-drop-ghost {
   position: absolute;
   top: 4px;

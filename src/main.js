@@ -167,7 +167,58 @@ let suppressNextContextMenu = false;
 let multiSelectedClipIds = new Set();
 let selectionAnchorClipId = null;
 let timelineSnapEnabled = true;
-let cursorSelectMode = false;
+let timelineTool = 'select'; // 'select' (V) | 'razor' (Dividir)
+
+function setTimelineTool(tool) {
+  timelineTool = tool === 'razor' ? 'razor' : 'select';
+  $('cursorSelectBtn')?.classList.toggle('active', timelineTool === 'select');
+  $('splitClipBtn')?.classList.toggle('active', timelineTool === 'razor');
+  $('timelineTracksWrap')?.classList.toggle('tool-razor', timelineTool === 'razor');
+  if (timelineTool !== 'razor') {
+    $('timelineCanvasWrap')?.querySelector('.timeline-razor-guide')?.remove();
+  }
+}
+
+function splitSpecificClipAtSec(clipId, trackId, cutSec) {
+  if (isTrackLocked(timelineTracks, trackId)) {
+    toast(`El canal ${trackId} está bloqueado`);
+    return false;
+  }
+  const tClips = getTrackClips(timelineClips, trackId);
+  const res = splitClipAtTimelineTime(tClips, cutSec);
+  if (!res) {
+    toast('Haz clic más al centro del clip para dividirlo');
+    return false;
+  }
+  pushTimelineHistory();
+  const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
+  timelineClips = [...others, ...res.clips];
+
+  const leftVideo = timelineClips.find((c) => c.id === res.leftId);
+  const rightVideo = timelineClips.find((c) => c.id === res.rightId);
+  if (leftVideo?.linkedClipId) {
+    const aClip = timelineClips.find((c) => c.id === leftVideo.linkedClipId);
+    if (aClip) {
+      const aRes = splitClipAtTimelineTime(getTrackClips(timelineClips, aClip.trackId), cutSec);
+      if (aRes) {
+        const aOthers = timelineClips.filter((c) => (c.trackId || 'A1') !== aClip.trackId);
+        timelineClips = [...aOthers, ...aRes.clips];
+        if (rightVideo) {
+          const rightAudio = timelineClips.find((c) => c.id === aRes.rightId);
+          if (rightAudio) {
+            rightVideo.linkedClipId = rightAudio.id;
+            rightAudio.linkedClipId = rightVideo.id;
+          }
+        }
+      }
+    }
+  }
+  selectTimelineClip(res.rightId);
+  scheduleProjectSave();
+  scheduleWorkspaceAutosave();
+  toast(`Clip dividido en ${formatTime(cutSec)}`);
+  return true;
+}
 
 function getEffectiveTimelineDuration(minFloor = 0) {
   const tlDur = getTimelineDuration(timelineClips);
@@ -1283,7 +1334,7 @@ function startPlaybackLoop() {
             // ignore seek error
           }
         }
-      } else if (!primaryEl.paused && primaryEl.readyState >= 2) {
+      } else if (!primaryEl.paused && !primaryEl.seeking && primaryEl.readyState >= 2) {
         // Let native hardware <video> clock drive timelinePlayheadSec smoothly (zero re-seeking!)
         const mapped = (primary.clip.startSec || 0) + Math.max(0, primaryEl.currentTime - primary.clip.inSec);
         if (mapped > timelinePlayheadSec - 0.05) {
@@ -1953,7 +2004,7 @@ function addAssetToTimeline(asset) {
     return;
   }
   const trackClips = getTrackClips(timelineClips, track.id);
-  const startSec = trackClips.length > 0 ? getTimelineDuration(trackClips) : timelinePlayheadSec;
+  const startSec = trackClips.length > 0 ? getTimelineDuration(trackClips) : 0;
   if (asset.kind === 'audio') {
     const clip = createTimelineClip({
       file: asset.file,
@@ -2323,7 +2374,8 @@ function renderMultiTrackTimeline() {
         return;
       }
       const laneRect = lane.getBoundingClientRect();
-      const dropSec = Math.max(0, (ev.clientX - laneRect.left) / timelinePxPerSec);
+      const rawDropSec = Math.max(0, (ev.clientX - laneRect.left) / timelinePxPerSec);
+      const dropSec = snapSecToTimelineTargets(rawDropSec, { spanSec: asset.duration || 5 }).sec;
       pushTimelineHistory();
       if (asset.kind === 'audio') {
         const newClip = createTimelineClip({
@@ -2588,15 +2640,10 @@ function renderMultiTrackTimeline() {
         ev.preventDefault();
         ev.stopPropagation();
 
-        if (cursorSelectMode) {
-          if (multiSelectedClipIds.has(clip.id)) {
-            multiSelectedClipIds.delete(clip.id);
-            if (clip.linkedClipId) multiSelectedClipIds.delete(clip.linkedClipId);
-          } else {
-            addClipWithLinkedToSelection(clip.id, multiSelectedClipIds);
-          }
-          selectTimelineClip(clip.id, { skipRender: true, preserveMulti: true });
-          syncMultiSelectionClasses();
+        if (timelineTool === 'razor') {
+          const laneRect = lane.getBoundingClientRect();
+          const cutSec = Math.max(0, (ev.clientX - laneRect.left) / timelinePxPerSec);
+          splitSpecificClipAtSec(clip.id, track.id, cutSec);
           return;
         }
 
@@ -2926,11 +2973,35 @@ function startPlayheadScrub(ev) {
 $('timelineRuler')?.addEventListener('pointerdown', startPlayheadScrub);
 $('timelinePlayhead')?.addEventListener('pointerdown', startPlayheadScrub);
 
-// Marquee drag-selection on empty timeline lanes (or anywhere when Cursor mode is active)
+// Marquee drag-selection on empty timeline lanes + live scissors cut guide in razor mode
+$('timelineTracksWrap')?.addEventListener('pointermove', (ev) => {
+  if (timelineTool !== 'razor') return;
+  const wrap = $('timelineCanvasWrap');
+  const laneEl = ev.target.closest('.timeline-track-lane');
+  if (!wrap || !laneEl) {
+    wrap?.querySelector('.timeline-razor-guide')?.remove();
+    return;
+  }
+  const lRect = laneEl.getBoundingClientRect();
+  const sec = Math.max(0, (ev.clientX - lRect.left) / timelinePxPerSec);
+  let guide = wrap.querySelector('.timeline-razor-guide');
+  if (!guide) {
+    guide = document.createElement('div');
+    guide.className = 'timeline-razor-guide';
+    wrap.appendChild(guide);
+  }
+  guide.style.left = `${142 + sec * timelinePxPerSec}px`;
+});
+
+$('timelineTracksWrap')?.addEventListener('pointerleave', () => {
+  $('timelineCanvasWrap')?.querySelector('.timeline-razor-guide')?.remove();
+});
+
 $('timelineTracksWrap')?.addEventListener('pointerdown', (ev) => {
   if (ev.button !== 0) return;
+  if (timelineTool === 'razor') return;
   const onClip = ev.target.closest('.timeline-clip');
-  if (onClip && !cursorSelectMode) return;
+  if (onClip) return;
   if (ev.target.closest('.timeline-track-header') || ev.target.closest('.timeline-new-track-drop')) return;
   ev.preventDefault();
 
@@ -2996,55 +3067,18 @@ $('timelineTracksWrap')?.addEventListener('pointerdown', (ev) => {
 });
 
 $('cursorSelectBtn')?.addEventListener('click', () => {
-  cursorSelectMode = !cursorSelectMode;
-  $('cursorSelectBtn')?.classList.toggle('active', cursorSelectMode);
-  if (!cursorSelectMode && multiSelectedClipIds.size > 0) {
-    toast('Modo Cursor desactivado · clic en espacio vacío para desmarcar');
-  } else if (cursorSelectMode) {
-    toast('Modo Cursor activo: haz clic o arrastra un recuadro para marcar/desmarcar clips');
-  }
+  setTimelineTool('select');
+  toast('Herramienta Selector (V): selecciona, mueve o arrastra un recuadro');
 });
 
 $('splitClipBtn')?.addEventListener('click', () => {
-  const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
-  const targetTrack = vPos?.track || timelineTracks.find((t) => t.kind === 'video');
-  if (!targetTrack) return;
-  if (targetTrack.locked) {
-    toast(`El canal ${targetTrack.name} está bloqueado`);
-    return;
-  }
-  const tClips = getTrackClips(timelineClips, targetTrack.id);
-  const res = splitClipAtTimelineTime(tClips, timelinePlayheadSec);
-  if (!res) {
-    toast('Mueve el cabezal dentro de un clip para dividirlo');
-    return;
-  }
-  pushTimelineHistory();
-  const vClip = tClips.find((c) => c.id === res.leftId || c.linkedClipId);
-  const others = timelineClips.filter((c) => (c.trackId || 'V1') !== targetTrack.id);
-  timelineClips = [...others, ...res.clips];
-  // Also split linked audio clip if present
-  const leftVideo = timelineClips.find((c) => c.id === res.leftId);
-  const rightVideo = timelineClips.find((c) => c.id === res.rightId);
-  if (leftVideo?.linkedClipId) {
-    const aClip = timelineClips.find((c) => c.id === leftVideo.linkedClipId);
-    if (aClip) {
-      const aRes = splitClipAtTimelineTime(getTrackClips(timelineClips, aClip.trackId), timelinePlayheadSec);
-      if (aRes) {
-        const aOthers = timelineClips.filter((c) => (c.trackId || 'A1') !== aClip.trackId);
-        timelineClips = [...aOthers, ...aRes.clips];
-        if (rightVideo) {
-          const rightAudio = timelineClips.find((c) => c.id === aRes.rightId);
-          if (rightAudio) {
-            rightVideo.linkedClipId = rightAudio.id;
-            rightAudio.linkedClipId = rightVideo.id;
-          }
-        }
-      }
-    }
-  }
-  selectTimelineClip(res.rightId);
-  toast('Clip dividido');
+  const nextTool = timelineTool === 'razor' ? 'select' : 'razor';
+  setTimelineTool(nextTool);
+  toast(
+    nextTool === 'razor'
+      ? 'Modo Dividir activo: haz clic sobre cualquier clip donde quieras cortar'
+      : 'Herramienta Selector activa'
+  );
 });
 
 $('addVideoTrackBtn')?.addEventListener('click', () => {
@@ -3643,6 +3677,13 @@ function togglePlay() {
         const el = getVideoElementForClip(pos.clip);
         if (!startedEls.has(el)) {
           startedEls.add(el);
+          if (Math.abs((el.currentTime || 0) - pos.sourceTime) > 0.04) {
+            try {
+              el.currentTime = pos.sourceTime;
+            } catch {
+              // ignore seek error
+            }
+          }
           el.play().catch(() => {});
         }
       }
@@ -5435,15 +5476,24 @@ document.addEventListener('keydown', (event) => {
   } else if (event.code === 'Space' && activeView === 'editor') {
     event.preventDefault();
     togglePlay();
-  } else if ((event.key === 's' || event.key === 'S') && activeView === 'editor') {
+  } else if (event.code === 'KeyV' && activeView === 'editor') {
+    event.preventDefault();
+    setTimelineTool('select');
+    toast('Herramienta Selector (V)');
+  } else if (event.code === 'KeyS' && activeView === 'editor') {
+    event.preventDefault();
     captureFrameScreenshot();
-  } else if ((event.key === 'c' || event.key === 'C') && activeView === 'editor') {
+  } else if (event.code === 'KeyC' && activeView === 'editor') {
+    event.preventDefault();
     toggleCompare();
-  } else if ((event.key === 'm' || event.key === 'M') && activeView === 'editor') {
+  } else if (event.code === 'KeyM' && activeView === 'editor') {
+    event.preventDefault();
     toggleMute();
-  } else if ((event.key === 'r' || event.key === 'R') && activeView === 'editor') {
+  } else if (event.code === 'KeyR' && activeView === 'editor') {
+    event.preventDefault();
     resetAdjustments();
-  } else if ((event.key === 'e' || event.key === 'E') && activeView === 'editor') {
+  } else if (event.code === 'KeyE' && activeView === 'editor') {
+    event.preventDefault();
     document.querySelector('[data-tab="export"]').click();
   } else if (event.key === 'ArrowLeft' && activeView === 'editor' && video.duration) {
     event.preventDefault();
@@ -6076,7 +6126,7 @@ function openClipContextMenu(x, y, clip, track) {
     {
       label: 'Dividir en el cabezal',
       onClick: () => {
-        if (!guardLocked()) $('splitClipBtn')?.click();
+        if (!guardLocked()) splitSpecificClipAtSec(realClip.id, track.id, timelinePlayheadSec);
       },
     },
     {

@@ -276,10 +276,10 @@
                     <button id="redoBtn" class="mini-action-btn icon-only-btn" type="button" title="Rehacer" disabled>
                       <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
                     </button>
-                    <button id="cursorSelectBtn" class="mini-action-btn icon-only-btn" type="button" title="Modo Cursor (seleccionar por arrastre o desmarcar clips)">
+                    <button id="cursorSelectBtn" class="mini-action-btn icon-only-btn active" type="button" title="Selector (V): seleccionar, mover o arrastrar recuadro">
                       <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l7.07 16.97 2.51-7.39 7.39-2.51L4 4z"/></svg>
                     </button>
-                    <button id="splitClipBtn" class="mini-action-btn timeline-primary-btn" type="button" title="Dividir clip en el cabezal">
+                    <button id="splitClipBtn" class="mini-action-btn timeline-primary-btn" type="button" title="Cuchilla / Dividir: activa las tijeras y haz clic donde quieras cortar">
                       <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
                       Dividir
                     </button>
@@ -853,6 +853,7 @@
           <button id="closeHelpModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
         </div>
         <div class="shortcuts-list">
+          <div class="shortcut-row"><span>Herramienta Selector (Cursor)</span><kbd>V</kbd></div>
           <div class="shortcut-row"><span>Reproducir / Pausar</span><kbd>Espacio</kbd></div>
           <div class="shortcut-row"><span>Deshacer último cambio</span><kbd id="shortcutUndoKey">Ctrl + Z</kbd></div>
           <div class="shortcut-row"><span>Rehacer cambio</span><kbd id="shortcutRedoKey">Ctrl + Y</kbd></div>
