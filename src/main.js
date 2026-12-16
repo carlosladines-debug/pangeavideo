@@ -487,7 +487,25 @@ function updateReframeExtrasVisibility() {
   }
 }
 
-function applyStateToUi(settings) {
+function getMasterAspectRatio() {
+  const activeBtn = document.querySelector('[data-aspect].active')?.dataset.aspect;
+  const candidate = currentProject?.aspectRatio || activeBtn || 'source';
+  return candidate in ASPECT_RATIOS ? candidate : 'source';
+}
+
+function setMasterAspectRatio(aspectKey) {
+  const valid = aspectKey in ASPECT_RATIOS ? aspectKey : 'source';
+  if (currentProject) currentProject.aspectRatio = valid;
+  document.querySelectorAll('[data-aspect]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.aspect === valid);
+  });
+  updateReframeExtrasVisibility();
+  syncCanvasResolutionToAspect();
+  updateExportPreviewInfo();
+  invalidateUiStateCache();
+}
+
+function applyStateToUi(settings, { preserveMasterAspect = false } = {}) {
   const merged = { ...DEFAULT_SETTINGS, ...settings };
   $('enhance').checked = Boolean(merged.enhance);
 
@@ -535,10 +553,14 @@ function applyStateToUi(settings) {
   });
   updateLensDescription(validLens);
 
-  const validAspect = merged.aspectRatio in ASPECT_RATIOS ? merged.aspectRatio : 'source';
-  document.querySelectorAll('[data-aspect]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.aspect === validAspect);
-  });
+  if (!preserveMasterAspect) {
+    const validAspect = (currentProject?.aspectRatio || merged.aspectRatio) in ASPECT_RATIOS
+      ? (currentProject?.aspectRatio || merged.aspectRatio)
+      : 'source';
+    document.querySelectorAll('[data-aspect]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aspect === validAspect);
+    });
+  }
 
   const validFit = merged.fitMode === 'blur' ? 'blur' : 'cover';
   document.querySelectorAll('[data-fit]').forEach((btn) => {
@@ -695,6 +717,7 @@ function scheduleProjectSave() {
       ...currentProject,
       name: $('projectTitle').value.trim() || 'Proyecto sin título',
       fileName: currentFile ? currentFile.name : null,
+      aspectRatio: getMasterAspectRatio(),
       settings: readUiState(),
       exportOptions: {
         resolution: $('resolution').value,
@@ -1538,17 +1561,15 @@ document.querySelectorAll('[data-safezone]').forEach((btn) => {
   });
 });
 
-// Aspect Ratio & Reframe controls
+// Aspect Ratio belongs to the Master Timeline / Project (not individual clips)
 document.querySelectorAll('[data-aspect]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('[data-aspect]').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    updateReframeExtrasVisibility();
-    syncCanvasResolutionToAspect();
-    updateExportPreviewInfo();
+    setMasterAspectRatio(btn.dataset.aspect || 'source');
+    forceNextTextureUpload = true;
     requestRender();
     scheduleProjectSave();
-    toast(`Encuadre ${ASPECT_RATIOS[btn.dataset.aspect]?.label || btn.dataset.aspect}`);
+    scheduleWorkspaceAutosave();
+    toast(`Formato Master: ${ASPECT_RATIOS[btn.dataset.aspect]?.label || btn.dataset.aspect}`);
   });
 });
 
@@ -1672,7 +1693,7 @@ function selectTimelineClip(clipId, { skipRender = false, preserveMulti = false 
   const clip = timelineClips.find((c) => c.id === clipId);
   if (clip) {
     if (clip.settings) {
-      applyStateToUi(clip.settings);
+      applyStateToUi(clip.settings, { preserveMasterAspect: true });
     } else {
       clip.settings = readUiState();
     }
