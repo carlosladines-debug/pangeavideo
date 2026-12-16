@@ -2806,6 +2806,8 @@ function renderMultiTrackTimeline() {
           clip.transitionOut = { type: transType, duration: dur };
         }
         renderMultiTrackTimeline();
+        renderCurrentFrame();
+        scheduleProjectSave();
         scheduleWorkspaceAutosave();
         toast(`Transición "${transType}" aplicada al ${isLeftHalf ? 'inicio' : 'final'} de ${clip.name}`);
       });
@@ -3073,10 +3075,10 @@ function renderMultiTrackTimeline() {
           if (didDrag && createNewTrackOnDrop && !isLeft && !isRight) {
             const added = addTimelineTrack(timelineTracks, track.kind);
             timelineTracks = added.tracks;
-            moveClipWithoutDeleting(added.track.id, clip, lastDragStartSec);
+            applyOverwriteOnTrack(added.track.id, clip, lastDragStartSec);
             toast(`Canal ${added.track.name} creado`);
           } else if (didDrag && !isLeft && !isRight && !groupOrigStarts) {
-            moveClipWithoutDeleting(currentTargetTrackId, clip, lastDragStartSec);
+            applyOverwriteOnTrack(currentTargetTrackId, clip, lastDragStartSec);
           }
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
@@ -6590,40 +6592,43 @@ $('applyTransitionBtn')?.addEventListener('click', () => {
     toast('Selecciona un clip en la línea de tiempo');
     return;
   }
-  const pos = $('transitionPosition')?.value || 'between';
   const dur = Number($('transitionDuration')?.value || 0.8);
-  if (pos === 'between' && activeTransitionDraft !== 'none') {
+  const clipStart = Number(clip.startSec) || 0;
+  const clipMid = clipStart + getClipSpan(clip) / 2;
+  const isIntroSide = timelinePlayheadSec <= clipMid;
+
+  if (activeTransitionDraft !== 'none') {
     const tClips = getTrackClips(timelineClips, clip.trackId || 'V1');
     const idx = tClips.findIndex((c) => c.id === clip.id);
-    const nextClip = idx >= 0 && idx < tClips.length - 1 ? tClips[idx + 1] : null;
-    if (nextClip) {
-      applyTransitionBetweenPair(clip, nextClip, activeTransitionDraft, dur);
-      return;
-    }
     const prevClip = idx > 0 ? tClips[idx - 1] : null;
-    if (prevClip) {
+    const nextClip = idx >= 0 && idx < tClips.length - 1 ? tClips[idx + 1] : null;
+    if (isIntroSide && prevClip && Math.abs(getClipEndSec(prevClip) - clipStart) < 0.35) {
       applyTransitionBetweenPair(prevClip, clip, activeTransitionDraft, dur);
       return;
     }
-    toast('Coloca dos clips juntos en el mismo canal para aplicar una transición entre clips');
-    return;
+    if (!isIntroSide && nextClip && Math.abs(getClipEndSec(clip) - (nextClip.startSec || 0)) < 0.35) {
+      applyTransitionBetweenPair(clip, nextClip, activeTransitionDraft, dur);
+      return;
+    }
   }
 
   pushTimelineHistory();
   if (activeTransitionDraft === 'none') {
     clip.transitionIn = null;
     clip.transitionOut = null;
-  } else if (pos === 'intro') {
+  } else if (isIntroSide) {
     clip.transitionIn = { type: activeTransitionDraft, duration: dur };
   } else {
     clip.transitionOut = { type: activeTransitionDraft, duration: dur };
   }
   renderMultiTrackTimeline();
+  renderCurrentFrame();
+  scheduleProjectSave();
   scheduleWorkspaceAutosave();
   toast(
     activeTransitionDraft === 'none'
       ? `Transición quitada de ${clip.name}`
-      : `Transición "${activeTransitionDraft}" aplicada a ${clip.name}`
+      : `Transición "${activeTransitionDraft}" aplicada al ${isIntroSide ? 'inicio' : 'final'} de ${clip.name}`
   );
 });
 

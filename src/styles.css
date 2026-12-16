@@ -3937,3 +3937,58 @@ body.is-rendering #globalExportBar * {
   pointer-events: auto;
   opacity: 1;
 }
+
+/* Custom Pangea-styled scrollbars for timeline & media dock */
+.timeline-tracks-scroll,
+.media-assets-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.timeline-tracks-scroll::-webkit-scrollbar,
+.media-assets-list::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.timeline-tracks-scroll::-webkit-scrollbar-track,
+.media-assets-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 99px;
+}
+
+.timeline-tracks-scroll::-webkit-scrollbar-thumb,
+.media-assets-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.timeline-tracks-scroll::-webkit-scrollbar-thumb:hover,
+.media-assets-list::-webkit-scrollbar-thumb:hover {
+  background: var(--brand);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.timeline-tracks-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+:root[data-theme='light'] .timeline-tracks-scroll,
+:root[data-theme='light'] .media-assets-list {
+  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+}
+
+:root[data-theme='light'] .timeline-tracks-scroll::-webkit-scrollbar-thumb,
+:root[data-theme='light'] .media-assets-list::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.22);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+:root[data-theme='light'] .timeline-tracks-scroll::-webkit-scrollbar-thumb:hover,
+:root[data-theme='light'] .media-assets-list::-webkit-scrollbar-thumb:hover {
+  background: var(--brand);
+}
