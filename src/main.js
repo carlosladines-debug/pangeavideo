@@ -2705,7 +2705,11 @@ function renderMultiTrackTimeline() {
           return;
         }
 
-        const isGroupDrag = multiSelectedClipIds.size > 1 && multiSelectedClipIds.has(clip.id);
+        const selectedPrimaryCount = Array.from(multiSelectedClipIds).filter((id) => {
+          const c = timelineClips.find((x) => x.id === id);
+          return c && !c.isLinkedAudio;
+        }).length;
+        const isGroupDrag = selectedPrimaryCount > 1 && multiSelectedClipIds.has(clip.id);
         selectTimelineClip(clip.id, { skipRender: true, preserveMulti: isGroupDrag });
         syncMultiSelectionClasses();
         if (track.locked) {
@@ -2847,6 +2851,8 @@ function renderMultiTrackTimeline() {
           }
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('blur', onUp);
           clearSeparatedSeamTransitions(track.id);
           if (currentTargetTrackId !== track.id) clearSeparatedSeamTransitions(currentTargetTrackId);
           renderMultiTrackTimeline();
@@ -2856,6 +2862,8 @@ function renderMultiTrackTimeline() {
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        window.addEventListener('blur', onUp);
       });
 
       lane.appendChild(el);
