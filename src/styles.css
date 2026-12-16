@@ -3683,12 +3683,40 @@ kbd {
   box-shadow: inset -6px 0 0 var(--brand);
 }
 
+.timeline-tool-group .mini-action-btn.active {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 18%, var(--panel2));
+  color: var(--text);
+}
+
 .timeline-clip.is-dragging {
-  opacity: 0.55;
-  transform: scale(0.985);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-  transition: transform 0.12s ease, opacity 0.12s ease;
-  z-index: 8;
+  opacity: 0.92;
+  transform: translateY(-3px) scale(1.02);
+  border-color: #fff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 0 2px var(--brand);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  z-index: 20;
+  cursor: grabbing;
+}
+
+.timeline-snap-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+  pointer-events: none;
+  z-index: 15;
+}
+
+.timeline-marquee-box {
+  position: fixed;
+  border: 1.5px solid var(--brand);
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 60;
 }
 
 .timeline-drop-ghost {

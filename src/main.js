@@ -166,6 +166,71 @@ let suppressMainVideoEvents = false;
 let suppressNextContextMenu = false;
 let multiSelectedClipIds = new Set();
 let selectionAnchorClipId = null;
+let timelineSnapEnabled = true;
+let cursorSelectMode = false;
+
+function getEffectiveTimelineDuration(minFloor = 0) {
+  const tlDur = getTimelineDuration(timelineClips);
+  if (timelineClips.length > 0) return Math.max(minFloor, tlDur);
+  return Math.max(minFloor, video.duration || 0);
+}
+
+function clearClipSelection() {
+  selectedClipId = null;
+  selectionAnchorClipId = null;
+  multiSelectedClipIds.clear();
+  syncMultiSelectionClasses();
+}
+
+function snapSecToTimelineTargets(rawSec, { spanSec = 0, ignoreClipId = null } = {}) {
+  const s = Math.max(0, rawSec);
+  if (!timelineSnapEnabled) return { sec: s, snappedAt: null };
+  const thresholdSec = 12 / timelinePxPerSec;
+  let bestDist = thresholdSec;
+  let bestSec = s;
+  let snappedAt = null;
+
+  const trySnap = (candidateStart, guideSec) => {
+    const d = Math.abs(s - candidateStart);
+    if (d < bestDist) {
+      bestDist = d;
+      bestSec = Math.max(0, candidateStart);
+      snappedAt = guideSec;
+    }
+  };
+
+  trySnap(0, 0);
+  if (ignoreClipId) trySnap(timelinePlayheadSec, timelinePlayheadSec);
+
+  for (const c of timelineClips) {
+    if (c.id === ignoreClipId) continue;
+    const cStart = c.startSec || 0;
+    const cEnd = getClipEndSec(c);
+    trySnap(cStart, cStart);
+    trySnap(cEnd, cEnd);
+    if (spanSec > 0) {
+      if (cStart - spanSec >= 0) trySnap(cStart - spanSec, cStart);
+      if (cEnd - spanSec >= 0) trySnap(cEnd - spanSec, cEnd);
+    }
+  }
+  return { sec: bestSec, snappedAt };
+}
+
+function showTimelineSnapGuide(sec) {
+  const wrap = $('timelineCanvasWrap');
+  if (!wrap) return;
+  let guide = wrap.querySelector('.timeline-snap-guide');
+  if (sec === null || sec === undefined) {
+    if (guide) guide.remove();
+    return;
+  }
+  if (!guide) {
+    guide = document.createElement('div');
+    guide.className = 'timeline-snap-guide';
+    wrap.appendChild(guide);
+  }
+  guide.style.left = `${142 + sec * timelinePxPerSec}px`;
+}
 let lastMasterPlayTickMs = 0;
 let activePlaybackClipId = null;
 const videoPool = new Map();
@@ -1191,7 +1256,7 @@ function startPlaybackLoop() {
     const dt = Math.min(0.1, Math.max(0, (now - lastMasterPlayTickMs) / 1000));
     lastMasterPlayTickMs = now;
 
-    const totalDur = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
+    const totalDur = getEffectiveTimelineDuration();
 
     // Find all overlapping visible video clips at current playhead
     const activeVideoClips = [];
@@ -1601,7 +1666,7 @@ function getActiveTrackForKind(kind = 'video') {
 }
 
 function updateTimelinePlayheadUi() {
-  const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0, 1);
+  const total = getEffectiveTimelineDuration(1);
   const posSec = Math.max(0, Math.min(total, timelinePlayheadSec));
   const ph = $('timelinePlayhead');
   if (ph) {
@@ -1745,7 +1810,7 @@ function syncAudioTracksAtTime(timelineSec, isPlaying) {
 }
 
 function seekTimelineTo(sec) {
-  const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
+  const total = getEffectiveTimelineDuration();
   timelinePlayheadSec = Math.max(0, Math.min(total, Number(sec) || 0));
   const overlapping = getOverlappingVideoClipsAtTime(timelinePlayheadSec);
   for (const layer of overlapping) {
@@ -2088,7 +2153,7 @@ function renderMultiTrackTimeline() {
   const tracksWrap = $('timelineTracksWrap');
   if (!dock || !ruler || !tracksWrap) return;
 
-  const totalDur = Math.max(getTimelineDuration(timelineClips), video.duration || 0, 10);
+  const totalDur = getEffectiveTimelineDuration(10);
   const laneWidth = Math.max(520, Math.ceil((totalDur + 4) * timelinePxPerSec));
   if ($('timelineCanvasWrap')) {
     $('timelineCanvasWrap').style.width = `${142 + laneWidth}px`;
@@ -2523,6 +2588,18 @@ function renderMultiTrackTimeline() {
         ev.preventDefault();
         ev.stopPropagation();
 
+        if (cursorSelectMode) {
+          if (multiSelectedClipIds.has(clip.id)) {
+            multiSelectedClipIds.delete(clip.id);
+            if (clip.linkedClipId) multiSelectedClipIds.delete(clip.linkedClipId);
+          } else {
+            addClipWithLinkedToSelection(clip.id, multiSelectedClipIds);
+          }
+          selectTimelineClip(clip.id, { skipRender: true, preserveMulti: true });
+          syncMultiSelectionClasses();
+          return;
+        }
+
         if (ev.shiftKey) {
           const anchorId = selectionAnchorClipId || selectedClipId || clip.id;
           const ordered = timelineClips
@@ -2596,20 +2673,7 @@ function renderMultiTrackTimeline() {
           lane.appendChild(dropGhost);
         }
 
-        const snapTargetSec = (rawSec, targetTrId) => {
-          const s = Math.max(0, rawSec);
-          const thresholdSec = 10 / timelinePxPerSec;
-          if (Math.abs(s) < thresholdSec) return 0;
-          if (Math.abs(s - timelinePlayheadSec) < thresholdSec) return timelinePlayheadSec;
-          const peers = getTrackClips(timelineClips, targetTrId).filter((c) => c.id !== clip.id);
-          for (const p of peers) {
-            const pStart = p.startSec || 0;
-            const pEnd = getClipEndSec(p);
-            if (Math.abs(s - pEnd) < thresholdSec) return pEnd;
-            if (Math.abs(s + spanSec - pStart) < thresholdSec) return Math.max(0, pStart - spanSec);
-          }
-          return s;
-        };
+        const snapTargetSec = (rawSec) => snapSecToTimelineTargets(rawSec, { spanSec, ignoreClipId: clip.id });
 
         const onMove = (moveEv) => {
           const dt = (moveEv.clientX - startX) / timelinePxPerSec;
@@ -2680,7 +2744,9 @@ function renderMultiTrackTimeline() {
             }
           }
 
-          lastDragStartSec = snapTargetSec(origStart + dt, currentTargetTrackId);
+          const snapped = snapTargetSec(origStart + dt);
+          lastDragStartSec = snapped.sec;
+          showTimelineSnapGuide(snapped.snappedAt);
           el.style.left = `${Math.max(0, origStart + dt) * timelinePxPerSec}px`;
 
           if (dropGhost) {
@@ -2697,6 +2763,7 @@ function renderMultiTrackTimeline() {
         };
 
         const onUp = () => {
+          showTimelineSnapGuide(null);
           el.classList.remove('is-dragging');
           if (dropGhost) dropGhost.remove();
           document.querySelectorAll('.timeline-track-row').forEach((r) => r.classList.remove('drop-target'));
@@ -2836,7 +2903,10 @@ function startPlayheadScrub(ev) {
   const scrubToClientX = (clientX) => {
     const rect = ruler.getBoundingClientRect();
     const x = Math.max(0, clientX - rect.left);
-    seekTimelineTo(x / timelinePxPerSec);
+    const rawSec = x / timelinePxPerSec;
+    const snapped = ev.altKey ? { sec: rawSec, snappedAt: null } : snapSecToTimelineTargets(rawSec);
+    showTimelineSnapGuide(snapped.snappedAt);
+    seekTimelineTo(snapped.sec);
   };
 
   scrubToClientX(ev.clientX);
@@ -2845,6 +2915,7 @@ function startPlayheadScrub(ev) {
     scrubToClientX(moveEv.clientX);
   };
   const onUp = () => {
+    showTimelineSnapGuide(null);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
   };
@@ -2854,6 +2925,85 @@ function startPlayheadScrub(ev) {
 
 $('timelineRuler')?.addEventListener('pointerdown', startPlayheadScrub);
 $('timelinePlayhead')?.addEventListener('pointerdown', startPlayheadScrub);
+
+// Marquee drag-selection on empty timeline lanes (or anywhere when Cursor mode is active)
+$('timelineTracksWrap')?.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0) return;
+  const onClip = ev.target.closest('.timeline-clip');
+  if (onClip && !cursorSelectMode) return;
+  if (ev.target.closest('.timeline-track-header') || ev.target.closest('.timeline-new-track-drop')) return;
+  ev.preventDefault();
+
+  const startX = ev.clientX;
+  const startY = ev.clientY;
+  let draggingBox = false;
+  let boxEl = null;
+
+  const onMove = (moveEv) => {
+    const dist = Math.hypot(moveEv.clientX - startX, moveEv.clientY - startY);
+    if (!draggingBox && dist > 5) {
+      draggingBox = true;
+      if (!moveEv.shiftKey) multiSelectedClipIds.clear();
+      boxEl = document.createElement('div');
+      boxEl.className = 'timeline-marquee-box';
+      document.body.appendChild(boxEl);
+    }
+    if (!draggingBox || !boxEl) return;
+
+    const left = Math.min(startX, moveEv.clientX);
+    const top = Math.min(startY, moveEv.clientY);
+    const width = Math.abs(moveEv.clientX - startX);
+    const height = Math.abs(moveEv.clientY - startY);
+    boxEl.style.left = `${left}px`;
+    boxEl.style.top = `${top}px`;
+    boxEl.style.width = `${width}px`;
+    boxEl.style.height = `${height}px`;
+
+    const right = left + width;
+    const bottom = top + height;
+    const nextSel = new Set(moveEv.shiftKey ? multiSelectedClipIds : []);
+    document.querySelectorAll('.timeline-clip[data-clip-id]').forEach((node) => {
+      const r = node.getBoundingClientRect();
+      const overlaps = r.left <= right && r.right >= left && r.top <= bottom && r.bottom >= top;
+      if (overlaps && node.dataset.clipId) {
+        addClipWithLinkedToSelection(node.dataset.clipId, nextSel);
+      }
+    });
+    multiSelectedClipIds = nextSel;
+    syncMultiSelectionClasses();
+  };
+
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    if (boxEl) boxEl.remove();
+    if (!draggingBox) {
+      clearClipSelection();
+    } else {
+      const count = Array.from(multiSelectedClipIds).filter((id) => {
+        const c = timelineClips.find((x) => x.id === id);
+        return c && !c.isLinkedAudio;
+      }).length;
+      if (count > 0) {
+        selectedClipId = Array.from(multiSelectedClipIds)[0];
+        toast(`${count} clip(s) seleccionados con su audio vinculado`);
+      }
+    }
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+});
+
+$('cursorSelectBtn')?.addEventListener('click', () => {
+  cursorSelectMode = !cursorSelectMode;
+  $('cursorSelectBtn')?.classList.toggle('active', cursorSelectMode);
+  if (!cursorSelectMode && multiSelectedClipIds.size > 0) {
+    toast('Modo Cursor desactivado · clic en espacio vacío para desmarcar');
+  } else if (cursorSelectMode) {
+    toast('Modo Cursor activo: haz clic o arrastra un recuadro para marcar/desmarcar clips');
+  }
+});
 
 $('splitClipBtn')?.addEventListener('click', () => {
   const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
@@ -2913,25 +3063,10 @@ $('addAudioTrackBtn')?.addEventListener('click', () => {
   toast(`Canal ${res.track.name} añadido`);
 });
 
-$('packTimelineBtn')?.addEventListener('click', () => {
-  pushTimelineHistory();
-  timelineTracks.forEach((tr) => {
-    if (tr.locked || tr.kind === 'audio') return;
-    const packed = packTimelineClips(getTrackClips(timelineClips, tr.id));
-    const others = timelineClips.filter((c) => (c.trackId || 'V1') !== tr.id);
-    timelineClips = [...others, ...packed];
-    for (const vClip of packed) {
-      if (vClip.linkedClipId) {
-        const synced = syncLinkedAudioClip(timelineClips, timelineTracks, vClip.id);
-        timelineClips = synced.clips;
-        timelineTracks = synced.tracks;
-      }
-    }
-  });
-  renderMultiTrackTimeline();
-  scheduleProjectSave();
-  scheduleWorkspaceAutosave();
-  toast('Clips y audio vinculados unidos sin huecos');
+$('snapToggleBtn')?.addEventListener('click', () => {
+  timelineSnapEnabled = !timelineSnapEnabled;
+  $('snapToggleBtn')?.classList.toggle('active', timelineSnapEnabled);
+  toast(timelineSnapEnabled ? 'Imán activado: clips y cabezal se ajustan a bordes cercanos' : 'Imán desactivado');
 });
 
 $('duplicateClipBtn')?.addEventListener('click', () => {
@@ -2970,30 +3105,6 @@ $('deleteClipBtn')?.addEventListener('click', () => {
   const nextSel = timelineClips.find((c) => !c.isLinkedAudio) || timelineClips[0];
   selectTimelineClip(nextSel?.id || null);
   scheduleWorkspaceAutosave();
-});
-
-$('resetTimelineBtn')?.addEventListener('click', () => {
-  if (!currentFile || !video.duration) return;
-  pushTimelineHistory();
-  timelineTracks = createDefaultTracks();
-  const baseAsset = mediaAssets.find((m) => m.kind === 'video' && m.status === 'ready');
-  const pair = createLinkedVideoAudioPair(
-    {
-      file: baseAsset?.file || currentFile,
-      url: baseAsset?.url || currentVideoUrl,
-      name: baseAsset?.name || currentFile.name,
-      duration: video.duration,
-      trackId: 'V1',
-      mediaId: baseAsset?.id || null,
-      settings: readUiState(),
-    },
-    timelineTracks
-  );
-  timelineTracks = pair.tracks;
-  timelineClips = [pair.videoClip, pair.audioClip];
-  timelinePlayheadSec = 0;
-  selectTimelineClip(pair.videoClip.id);
-  toast('Línea de tiempo restablecida');
 });
 
 $('tlZoomInBtn')?.addEventListener('click', () => {
@@ -3517,7 +3628,7 @@ function updateAudioIcons() {
 function togglePlay() {
   if (!currentFile && timelineClips.length === 0) return;
   if (!masterPlaying) {
-    const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
+    const total = getEffectiveTimelineDuration();
     if (total > 0 && timelinePlayheadSec >= total - 0.05) {
       timelinePlayheadSec = 0;
     }
@@ -3639,7 +3750,7 @@ video.addEventListener('timeupdate', () => {
 });
 
 $('timeline').addEventListener('input', (event) => {
-  const total = Math.max(getTimelineDuration(timelineClips), video.duration || 0);
+  const total = getEffectiveTimelineDuration();
   if (!total) return;
   seekTimelineTo((Number(event.target.value) / 100) * total);
 });
