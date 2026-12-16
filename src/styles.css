@@ -2757,8 +2757,22 @@ kbd {
 .media-asset-scrim {
   position: relative;
   z-index: 2;
-  background: linear-gradient(to top, rgba(10, 9, 10, 0.92) 0%, rgba(10, 9, 10, 0.65) 75%, transparent 100%);
-  padding: 18px 6px 5px;
+  background: linear-gradient(to top, rgba(10, 9, 10, 0.94) 0%, rgba(10, 9, 10, 0.72) 78%, transparent 100%);
+  padding: 14px 6px 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.media-asset-info {
+  min-width: 0;
+}
+
+.media-asset-info strong,
+.media-asset-info small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .media-asset-badges {

@@ -1123,6 +1123,24 @@
       </div>
     </div>
 
+    <!-- Modal: Confirmación integrada de la app (recorte de transiciones, borrado de canal, etc.) -->
+    <div id="appConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
+      <div class="modal-card startup-deps-card">
+        <div class="modal-head">
+          <div>
+            <p id="appConfirmEyebrow" class="eyebrow">CONFIRMACIÓN</p>
+            <h2 id="appConfirmTitle">¿Confirmar acción?</h2>
+          </div>
+          <button id="closeAppConfirmModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <p id="appConfirmMessage" class="modal-lead"></p>
+        <div class="startup-deps-actions">
+          <button id="appConfirmCancelBtn" class="outline-btn" type="button">Cancelar</button>
+          <button id="appConfirmOkBtn" class="primary-btn" type="button">Aceptar</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Menú contextual rápido (clic derecho) -->
     <div id="contextMenu" class="context-menu hidden" role="menu"></div>
 

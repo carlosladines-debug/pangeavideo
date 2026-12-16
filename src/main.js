@@ -522,7 +522,13 @@ function resetEditorStageForFreshProject() {
   mediaAssets = [];
 
   $('dropzone')?.classList.remove('loaded');
-  if ($('emptyState')) $('emptyState').style.display = '';
+  if ($('emptyState')) {
+    $('emptyState').style.display = '';
+    const h2 = $('emptyState').querySelector('h2');
+    const p = $('emptyState').querySelector('p');
+    if (h2) h2.textContent = 'Arrastra tu video aquí';
+    if (p) p.textContent = 'o selecciona un archivo desde tu equipo';
+  }
   const stageEl = $('canvasStage');
   if (stageEl) {
     stageEl.style.left = '';
@@ -1476,7 +1482,7 @@ function renderMediaLibrary() {
     <div class="media-asset-scrim">
       <div class="media-asset-info">
         <strong title="${masterName}">${masterName}</strong>
-        <small>Línea de tiempo · ${timelineClips.length} clips · ${timelineTracks.length} canales</small>
+        <small>${timelineClips.length} clips · ${timelineTracks.length} canales</small>
       </div>
     </div>
   `;
@@ -1610,6 +1616,29 @@ async function addMediaFiles(fileList) {
   let usedLoadFile = false;
   for (const f of files) {
     try {
+      // If this file matches a missing asset in the current project, auto-relink it instead of duplicating
+      const missingMatch = mediaAssets.find(
+        (m) => m.status === 'missing' && (m.name === f.name || (m.size && m.size === f.size))
+      );
+      if (missingMatch) {
+        const probed = await probeMediaAsset(f, missingMatch.id);
+        saveMediaBlobToDb(probed.id, f);
+        mediaAssets = mediaAssets.map((a) => (a.id === missingMatch.id ? probed : a));
+        timelineClips = timelineClips.map((c) =>
+          c.mediaId === missingMatch.id || (!c.url && c.name === probed.name)
+            ? { ...c, file: probed.file, url: probed.url }
+            : c
+        );
+        if (probed.kind === 'video') {
+          if (!currentFile || !currentVideoUrl) {
+            activatePrimaryVideoForTimeline(probed);
+          } else {
+            getVideoElementForClip({ url: probed.url });
+          }
+        }
+        continue;
+      }
+
       if (!currentFile && !usedLoadFile && isVideoFile(f)) {
         usedLoadFile = true;
         loadFile(f);
@@ -2194,13 +2223,22 @@ $('addAudioTrackBtn')?.addEventListener('click', () => {
 $('packTimelineBtn')?.addEventListener('click', () => {
   pushTimelineHistory();
   timelineTracks.forEach((tr) => {
-    if (tr.locked) return;
+    if (tr.locked || tr.kind === 'audio') return;
     const packed = packTimelineClips(getTrackClips(timelineClips, tr.id));
     const others = timelineClips.filter((c) => (c.trackId || 'V1') !== tr.id);
     timelineClips = [...others, ...packed];
+    for (const vClip of packed) {
+      if (vClip.linkedClipId) {
+        const synced = syncLinkedAudioClip(timelineClips, timelineTracks, vClip.id);
+        timelineClips = synced.clips;
+        timelineTracks = synced.tracks;
+      }
+    }
   });
   renderMultiTrackTimeline();
-  toast('Clips unidos sin huecos en canales desbloqueados');
+  scheduleProjectSave();
+  scheduleWorkspaceAutosave();
+  toast('Clips y audio vinculados unidos sin huecos');
 });
 
 $('duplicateClipBtn')?.addEventListener('click', () => {
@@ -2661,10 +2699,29 @@ function loadFile(selected) {
           URL.revokeObjectURL(asset.url);
           asset.url = loadedUrl;
         }
-        if (!mediaAssets.some((m) => m.name === asset.name && m.size === asset.size)) {
+        const existingIdx = mediaAssets.findIndex(
+          (m) => m.name === asset.name && (m.size === asset.size || m.status === 'missing')
+        );
+        let activeAssetId = asset.id;
+        if (existingIdx >= 0) {
+          activeAssetId = mediaAssets[existingIdx].id;
+          mediaAssets[existingIdx] = {
+            ...mediaAssets[existingIdx],
+            ...asset,
+            id: activeAssetId,
+            file: selected,
+            url: loadedUrl,
+            status: 'ready',
+          };
+          timelineClips = timelineClips.map((c) =>
+            c.mediaId === activeAssetId || (!c.url && c.name === selected.name)
+              ? { ...c, file: selected, url: loadedUrl }
+              : c
+          );
+        } else {
           mediaAssets.unshift(asset);
         }
-        saveMediaBlobToDb(asset.id, selected);
+        saveMediaBlobToDb(activeAssetId, selected);
         if (timelineClips.length === 0) {
           const pair = createLinkedVideoAudioPair(
             {
@@ -4739,16 +4796,59 @@ $('previewTransitionBtn')?.addEventListener('click', () => {
   playTransitionPreview(activeTransitionDraft, Number($('transitionDuration')?.value || 0.8));
 });
 
-function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
+let pendingConfirmResolve = null;
+
+function openAppConfirmModal({
+  eyebrow = 'CONFIRMACIÓN',
+  title = '¿Confirmar acción?',
+  message = '',
+  confirmLabel = 'Aceptar',
+  cancelLabel = 'Cancelar',
+}) {
+  const modal = $('appConfirmModal');
+  if (!modal) return Promise.resolve(false);
+  if ($('appConfirmEyebrow')) $('appConfirmEyebrow').textContent = eyebrow;
+  if ($('appConfirmTitle')) $('appConfirmTitle').textContent = title;
+  if ($('appConfirmMessage')) $('appConfirmMessage').textContent = message;
+  if ($('appConfirmOkBtn')) $('appConfirmOkBtn').textContent = confirmLabel;
+  if ($('appConfirmCancelBtn')) $('appConfirmCancelBtn').textContent = cancelLabel;
+  modal.classList.remove('hidden');
+  return new Promise((resolve) => {
+    pendingConfirmResolve = resolve;
+  });
+}
+
+function resolveAppConfirmModal(accepted) {
+  $('appConfirmModal')?.classList.add('hidden');
+  const fn = pendingConfirmResolve;
+  pendingConfirmResolve = null;
+  if (fn) fn(Boolean(accepted));
+}
+
+$('appConfirmOkBtn')?.addEventListener('click', () => resolveAppConfirmModal(true));
+$('appConfirmCancelBtn')?.addEventListener('click', () => resolveAppConfirmModal(false));
+$('closeAppConfirmModal')?.addEventListener('click', () => resolveAppConfirmModal(false));
+$('appConfirmModal')?.addEventListener('click', (ev) => {
+  if (ev.target === $('appConfirmModal')) resolveAppConfirmModal(false);
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && pendingConfirmResolve) resolveAppConfirmModal(false);
+});
+
+async function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
   const half = Number(Math.max(0.15, dur / 2).toFixed(2));
   const spanA = getClipSpan(clipA);
   const spanB = getClipSpan(clipB);
   const needsTrim = spanA > half + 0.3 && spanB > half + 0.3;
-  const approved = window.confirm(
-    needsTrim
-      ? `Para aplicar la transición "${transType}" (${dur.toFixed(1)}s) entre "${clipA.name}" y "${clipB.name}", se recortarán ${half}s en la unión para suavizar el cambio. ¿Apruebas este recorte?`
-      : `Los clips "${clipA.name}" y "${clipB.name}" son muy cortos para ${dur.toFixed(1)}s. ¿Aplicar una transición más corta (${Math.min(spanA, spanB, dur).toFixed(1)}s) entre ambos?`
-  );
+  const approved = await openAppConfirmModal({
+    eyebrow: 'TRANSICIÓN ENTRE CLIPS',
+    title: needsTrim ? '¿Aprobar recorte sincronizado?' : '¿Aplicar transición ajustada?',
+    message: needsTrim
+      ? `Para aplicar "${transType}" (${dur.toFixed(1)}s) entre "${clipA.name}" y "${clipB.name}", se recortarán ${half}s en la unión (video y audio vinculados juntos) para suavizar el cambio.`
+      : `Los clips "${clipA.name}" y "${clipB.name}" son muy cortos para ${dur.toFixed(1)}s. ¿Aplicar una transición más corta (${Math.min(spanA, spanB, dur).toFixed(1)}s) entre ambos?`,
+    confirmLabel: needsTrim ? 'Aprobar recorte y aplicar' : 'Aplicar transición',
+    cancelLabel: 'Cancelar',
+  });
   if (!approved) {
     toast('Transición cancelada');
     return;
@@ -4763,14 +4863,23 @@ function applyTransitionBetweenPair(clipA, clipB, transType, dur) {
     tClips = packTimelineClips(tClips);
     const others = timelineClips.filter((c) => (c.trackId || 'V1') !== trackId);
     timelineClips = [...others, ...tClips];
+    // Keep EVERY linked audio clip (A1, A2...) trimmed and shifted in exact lockstep with video!
+    for (const vClip of tClips) {
+      if (vClip.linkedClipId) {
+        const synced = syncLinkedAudioClip(timelineClips, timelineTracks, vClip.id);
+        timelineClips = synced.clips;
+        timelineTracks = synced.tracks;
+      }
+    }
   }
   const updatedA = timelineClips.find((c) => c.id === clipA.id);
   const updatedB = timelineClips.find((c) => c.id === clipB.id);
   if (updatedA) updatedA.transitionOut = { type: transType, duration: effectiveHalf };
   if (updatedB) updatedB.transitionIn = { type: transType, duration: effectiveHalf };
   renderMultiTrackTimeline();
+  scheduleProjectSave();
   scheduleWorkspaceAutosave();
-  toast(`Transición "${transType}" aplicada entre ${clipA.name} y ${clipB.name}`);
+  toast(`Transición "${transType}" aplicada (video y audio sincronizados)`);
 }
 
 $('applyTransitionBtn')?.addEventListener('click', () => {
@@ -4961,7 +5070,7 @@ function scheduleWorkspaceAutosave() {
   }, 1800);
 }
 
-function deleteTrackWithConfirm(trackId) {
+async function deleteTrackWithConfirm(trackId) {
   const track = timelineTracks.find((t) => t.id === trackId);
   if (!track) return;
   const sameKindCount = timelineTracks.filter((t) => t.kind === track.kind).length;
@@ -4970,8 +5079,15 @@ function deleteTrackWithConfirm(trackId) {
     return;
   }
   const hasClips = timelineClips.some((c) => (c.trackId || 'V1') === trackId);
-  if (hasClips && !window.confirm(`¿Eliminar el canal ${track.name} y sus clips?`)) {
-    return;
+  if (hasClips) {
+    const ok = await openAppConfirmModal({
+      eyebrow: 'ELIMINAR CANAL',
+      title: `¿Eliminar ${track.name}?`,
+      message: `Se eliminará el canal ${track.name} junto con los clips que contiene.`,
+      confirmLabel: 'Eliminar canal',
+      cancelLabel: 'Cancelar',
+    });
+    if (!ok) return;
   }
   pushTimelineHistory();
   const removedClipIds = new Set(
@@ -5255,6 +5371,12 @@ async function applyRestoredAutosave(saved) {
   const primaryVideo = mediaAssets.find((m) => m.kind === 'video' && m.status === 'ready' && m.url);
   if (primaryVideo) {
     activatePrimaryVideoForTimeline(primaryVideo);
+  } else if ($('emptyState')) {
+    const missingTotal = mediaAssets.filter((m) => m.status === 'missing').length;
+    const h2 = $('emptyState').querySelector('h2');
+    const p = $('emptyState').querySelector('p');
+    if (h2) h2.textContent = `Proyecto restaurado (${missingTotal} medio${missingTotal === 1 ? '' : 's'} por re-vincular)`;
+    if (p) p.textContent = 'Pulsa Re-vincular en Medios o selecciona el video aquí para ver la previsualización';
   }
   renderMediaLibrary();
   renderMultiTrackTimeline();
