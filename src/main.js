@@ -6197,6 +6197,51 @@ function openClipContextMenu(x, y, clip, track) {
   ]);
 }
 
+function getEmptyExtraTrackIds() {
+  const videoTracks = timelineTracks.filter((t) => t.kind === 'video');
+  const audioTracks = timelineTracks.filter((t) => t.kind === 'audio');
+  const emptyIds = [];
+  let keptV = false;
+  let keptA = false;
+  for (const t of timelineTracks) {
+    const hasClips = timelineClips.some((c) => (c.trackId || 'V1') === t.id);
+    if (hasClips) continue;
+    if (t.kind === 'video') {
+      if (!keptV && videoTracks.length === 1) {
+        keptV = true;
+        continue;
+      }
+      if (videoTracks.length - emptyIds.filter((id) => id.startsWith('V')).length > 1) {
+        emptyIds.push(t.id);
+      }
+    } else {
+      if (!keptA && audioTracks.length === 1) {
+        keptA = true;
+        continue;
+      }
+      if (audioTracks.length - emptyIds.filter((id) => id.startsWith('A')).length > 1) {
+        emptyIds.push(t.id);
+      }
+    }
+  }
+  return emptyIds;
+}
+
+function deleteEmptyTracks() {
+  const emptyIds = getEmptyExtraTrackIds();
+  if (!emptyIds.length) {
+    toast('No hay canales vacíos extra para borrar');
+    return;
+  }
+  pushTimelineHistory();
+  const removeSet = new Set(emptyIds);
+  timelineTracks = timelineTracks.filter((t) => !removeSet.has(t.id));
+  renderMultiTrackTimeline();
+  scheduleProjectSave();
+  scheduleWorkspaceAutosave();
+  toast(`${emptyIds.length} ${emptyIds.length === 1 ? 'canal vacío borrado' : 'canales vacíos borrados'}`);
+}
+
 function openTrackContextMenu(x, y, track) {
   const sameKindCount = timelineTracks.filter((t) => t.kind === track.kind).length;
   const items = [
@@ -6231,6 +6276,14 @@ function openTrackContextMenu(x, y, track) {
       },
     },
   ];
+  const emptyExtraCount = getEmptyExtraTrackIds().length;
+  if (emptyExtraCount > 0) {
+    items.push({ sep: true });
+    items.push({
+      label: `Borrar canales vacíos (${emptyExtraCount})`,
+      onClick: deleteEmptyTracks,
+    });
+  }
   if (sameKindCount > 1) {
     items.push({ sep: true });
     items.push({
@@ -6269,10 +6322,14 @@ document.addEventListener('contextmenu', (ev) => {
     return;
   }
   if ($('contextMenu')?.contains(ev.target)) return;
+  const emptyExtraCount = getEmptyExtraTrackIds().length;
   openContextMenu(ev.clientX, ev.clientY, [
     { label: masterPlaying ? 'Pausar reproducción' : 'Reproducir', shortcut: 'Espacio', onClick: togglePlay },
     { label: 'Deshacer', shortcut: isMacOs ? '⌘Z' : 'Ctrl+Z', onClick: undoTimeline },
     { label: 'Rehacer', shortcut: isMacOs ? '⌘⇧Z' : 'Ctrl+Y', onClick: redoTimeline },
+    ...(emptyExtraCount > 0
+      ? [{ sep: true }, { label: `Borrar canales vacíos (${emptyExtraCount})`, onClick: deleteEmptyTracks }]
+      : []),
     { sep: true },
     { label: 'Guardar proyecto (.pangea)', onClick: () => $('menuSaveProjectFile')?.click() },
     { label: 'Abrir proyecto (.pangea)', onClick: () => $('menuOpenProjectFile')?.click() },
