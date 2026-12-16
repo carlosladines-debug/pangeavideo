@@ -5937,28 +5937,6 @@ document.querySelectorAll('[data-stage-handle]').forEach((handle) => {
   });
 });
 
-$('canvasStage')?.addEventListener(
-  'wheel',
-  (ev) => {
-    if (!$('dropzone')?.classList.contains('loaded') || !$('reframeZoom')) return;
-    ev.preventDefault();
-    const stageClip = getActiveStageClip();
-    if (isClipTrackLocked(stageClip)) {
-      toast('Canal bloqueado: desbloquea el canal para hacer zoom');
-      return;
-    }
-    if (stageClip && stageClip.id !== selectedClipId) {
-      selectTimelineClip(stageClip.id, { skipRender: true });
-      syncMultiSelectionClasses();
-    }
-    const cur = Number($('reframeZoom').value || 100);
-    const next = Math.max(30, Math.min(250, Math.round(cur - Math.sign(ev.deltaY) * 6)));
-    $('reframeZoom').value = String(next);
-    requestRender();
-  },
-  { passive: false }
-);
-
 $('transitionDuration')?.addEventListener('input', () => {
   const v = Number($('transitionDuration').value || 0.8).toFixed(1);
   if ($('transitionDurationValue')) $('transitionDurationValue').textContent = `${v}s`;
