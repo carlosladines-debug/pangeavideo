@@ -170,9 +170,66 @@ let lastMasterPlayTickMs = 0;
 let activePlaybackClipId = null;
 const videoPool = new Map();
 
+function computeClipStageNormRect(clip) {
+  const stageAspect = canvas.width && canvas.height ? canvas.width / canvas.height : 16 / 9;
+  const el = clip ? getVideoElementForClip(clip) : video;
+  const srcW = el?.videoWidth || canvas.width || 16;
+  const srcH = el?.videoHeight || canvas.height || 9;
+  const srcAspect = srcW / Math.max(1, srcH);
+
+  const st = clip?.settings || DEFAULT_SETTINGS;
+  const baseW = srcAspect > stageAspect ? stageAspect / srcAspect : 1.0;
+  const baseH = srcAspect > stageAspect ? 1.0 : srcAspect / stageAspect;
+  const zoom = Math.max(0.3, Number(st.reframeZoom ?? 100) / 100);
+  const visW = baseW / zoom;
+  const visH = baseH / zoom;
+  const panRangeX = Math.max(0.5, Math.abs(1.0 - visW) * 0.5);
+  const panRangeY = Math.max(0.5, Math.abs(1.0 - visH) * 0.5);
+  const rx = Number(st.reframeX ?? 0) / 100;
+  const ry = Number(st.reframeY ?? 0) / 100;
+
+  const left = 0.5 + (rx * panRangeX - 0.5) / visW;
+  const right = 0.5 + (rx * panRangeX + 0.5) / visW;
+  const top = 0.5 + (ry * panRangeY - 0.5) / visH;
+  const bottom = 0.5 + (ry * panRangeY + 0.5) / visH;
+  return {
+    left: Math.max(0, Math.min(1, left)),
+    right: Math.max(0, Math.min(1, right)),
+    top: Math.max(0, Math.min(1, top)),
+    bottom: Math.max(0, Math.min(1, bottom)),
+  };
+}
+
+function positionStageSelectionBox() {
+  const selBox = $('stageSelectionBox');
+  const stage = $('canvasStage');
+  if (!selBox || !stage || !$('dropzone')?.classList.contains('loaded')) return;
+  const clip = getActiveStageClip();
+  if (!clip) {
+    selBox.style.inset = '0';
+    selBox.style.left = '';
+    selBox.style.top = '';
+    selBox.style.width = '';
+    selBox.style.height = '';
+    return;
+  }
+  const rect = computeClipStageNormRect(clip);
+  const wPct = Math.max(8, (rect.right - rect.left) * 100);
+  const hPct = Math.max(8, (rect.bottom - rect.top) * 100);
+  selBox.style.inset = 'auto';
+  selBox.style.left = `${(rect.left * 100).toFixed(2)}%`;
+  selBox.style.top = `${(rect.top * 100).toFixed(2)}%`;
+  selBox.style.width = `${wPct.toFixed(2)}%`;
+  selBox.style.height = `${hPct.toFixed(2)}%`;
+}
+
 function getActiveStageClip() {
-  const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
-  if (vPos && !vPos.isGap && vPos.clip) return vPos.clip;
+  const overlapping = getOverlappingVideoClipsAtTime(timelinePlayheadSec);
+  if (overlapping.length) {
+    const selMatch = overlapping.find((l) => l.clip.id === selectedClipId);
+    if (selMatch) return selMatch.clip;
+    return overlapping[0].clip;
+  }
   return getSelectedClip();
 }
 
@@ -1073,6 +1130,7 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
     const ghost = $('transitionGhostCanvas');
     if (ghost) ghost.classList.remove('hidden');
   }
+  positionStageSelectionBox();
 }
 
 function forceUploadSafe() {
@@ -1343,6 +1401,7 @@ function positionOverlays() {
     stage.style.top = `${box.offsetY}px`;
     stage.style.width = `${box.width}px`;
     stage.style.height = `${box.height}px`;
+    positionStageSelectionBox();
   }
 }
 
@@ -2504,11 +2563,35 @@ function renderMultiTrackTimeline() {
         let currentTargetTrackId = track.id;
         let createNewTrackOnDrop = false;
         let lastDragStartSec = origStart;
+        const spanSec = getClipSpan(clip);
         const newTrackZone = document.querySelector(`.timeline-new-track-drop[data-new-track-kind="${track.kind}"]`);
+        let dropGhost = null;
+        if (!isLeft && !isRight && !groupOrigStarts) {
+          el.classList.add('is-dragging');
+          dropGhost = document.createElement('div');
+          dropGhost.className = 'timeline-drop-ghost';
+          dropGhost.style.width = `${Math.max(24, spanSec * timelinePxPerSec)}px`;
+          dropGhost.innerHTML = `<span>${formatTime(origStart)}</span>`;
+          lane.appendChild(dropGhost);
+        }
+
+        const snapTargetSec = (rawSec, targetTrId) => {
+          const s = Math.max(0, rawSec);
+          const thresholdSec = 10 / timelinePxPerSec;
+          if (Math.abs(s) < thresholdSec) return 0;
+          if (Math.abs(s - timelinePlayheadSec) < thresholdSec) return timelinePlayheadSec;
+          const peers = getTrackClips(timelineClips, targetTrId).filter((c) => c.id !== clip.id);
+          for (const p of peers) {
+            const pStart = p.startSec || 0;
+            const pEnd = getClipEndSec(p);
+            if (Math.abs(s - pEnd) < thresholdSec) return pEnd;
+            if (Math.abs(s + spanSec - pStart) < thresholdSec) return Math.max(0, pStart - spanSec);
+          }
+          return s;
+        };
 
         const onMove = (moveEv) => {
           const dt = (moveEv.clientX - startX) / timelinePxPerSec;
-          lastDragStartSec = Math.max(0, origStart + dt);
 
           if (groupOrigStarts && groupOrigStarts.length > 1) {
             for (const g of groupOrigStarts) {
@@ -2524,79 +2607,77 @@ function renderMultiTrackTimeline() {
             return;
           }
 
-          if (!isLeft && !isRight) {
-            if (newTrackZone) newTrackZone.classList.remove('hidden');
-
-            // Check if pointer is over the "+ Crear nuevo canal" drop zone
-            createNewTrackOnDrop = false;
-            if (newTrackZone) {
-              const zRect = newTrackZone.getBoundingClientRect();
-              if (moveEv.clientY >= zRect.top && moveEv.clientY <= zRect.bottom) {
-                createNewTrackOnDrop = true;
-                newTrackZone.classList.add('drop-target');
-              } else {
-                newTrackZone.classList.remove('drop-target');
-              }
+          if (isLeft || isRight) {
+            const tClips = getTrackClips(timelineClips, track.id);
+            const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
+            const updatedTrackClips = isLeft
+              ? trimTimelineClip(tClips, clip.id, { inSec: origIn + dt })
+              : trimTimelineClip(tClips, clip.id, { outSec: origOut + dt });
+            timelineClips = [...others, ...updatedTrackClips];
+            if (clip.mediaKind === 'video' && clip.linkedClipId) {
+              const synced = syncLinkedAudioClip(timelineClips, timelineTracks, clip.id);
+              timelineClips = synced.clips;
+              timelineTracks = synced.tracks;
             }
-
-            // Detect cross-channel drag by pointer Y
-            const rows = Array.from(document.querySelectorAll('.timeline-track-row'));
-            rows.forEach((r) => r.classList.remove('drop-target'));
-            if (!createNewTrackOnDrop) {
-              const hitRow = rows.find((r) => {
-                const rect = r.getBoundingClientRect();
-                return moveEv.clientY >= rect.top && moveEv.clientY <= rect.bottom;
-              });
-              if (hitRow && hitRow.dataset.trackId && hitRow.dataset.trackKind === track.kind) {
-                const targetTrack = timelineTracks.find((t) => t.id === hitRow.dataset.trackId);
-                if (targetTrack && !targetTrack.locked) {
-                  currentTargetTrackId = hitRow.dataset.trackId;
-                  if (currentTargetTrackId !== track.id) hitRow.classList.add('drop-target');
-                }
-              }
+            const updatedClip = timelineClips.find((c) => c.id === clip.id);
+            if (updatedClip) {
+              el.style.left = `${(updatedClip.startSec || 0) * timelinePxPerSec}px`;
+              el.style.width = `${Math.max(24, getClipSpan(updatedClip) * timelinePxPerSec)}px`;
             }
-          }
-
-          if (createNewTrackOnDrop) {
             return;
           }
 
-          if (currentTargetTrackId !== track.id && !isLeft && !isRight) {
-            timelineClips = moveClipToTrack(
-              timelineClips,
-              timelineTracks,
-              clip.id,
-              currentTargetTrackId,
-              lastDragStartSec
-            );
-          } else {
-            const tClips = getTrackClips(timelineClips, track.id);
-            const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
-            let updatedTrackClips = tClips;
-            if (isLeft) {
-              updatedTrackClips = trimTimelineClip(tClips, clip.id, { inSec: origIn + dt });
-            } else if (isRight) {
-              updatedTrackClips = trimTimelineClip(tClips, clip.id, { outSec: origOut + dt });
+          // Move mode: float clip + show exact drop ghost preview without mutating timelineClips until drop
+          if (newTrackZone) newTrackZone.classList.remove('hidden');
+
+          createNewTrackOnDrop = false;
+          if (newTrackZone) {
+            const zRect = newTrackZone.getBoundingClientRect();
+            if (moveEv.clientY >= zRect.top && moveEv.clientY <= zRect.bottom) {
+              createNewTrackOnDrop = true;
+              newTrackZone.classList.add('drop-target');
             } else {
-              updatedTrackClips = moveTimelineClipToTime(tClips, clip.id, lastDragStartSec);
+              newTrackZone.classList.remove('drop-target');
             }
-            timelineClips = [...others, ...updatedTrackClips];
           }
-          if (clip.mediaKind === 'video' && clip.linkedClipId) {
-            const synced = syncLinkedAudioClip(timelineClips, timelineTracks, clip.id);
-            timelineClips = synced.clips;
-            timelineTracks = synced.tracks;
+
+          const rows = Array.from(document.querySelectorAll('.timeline-track-row'));
+          rows.forEach((r) => r.classList.remove('drop-target'));
+          let targetLane = lane;
+          if (!createNewTrackOnDrop) {
+            const hitRow = rows.find((r) => {
+              const rect = r.getBoundingClientRect();
+              return moveEv.clientY >= rect.top && moveEv.clientY <= rect.bottom;
+            });
+            if (hitRow && hitRow.dataset.trackId && hitRow.dataset.trackKind === track.kind) {
+              const targetTrack = timelineTracks.find((t) => t.id === hitRow.dataset.trackId);
+              if (targetTrack && !targetTrack.locked) {
+                currentTargetTrackId = hitRow.dataset.trackId;
+                if (currentTargetTrackId !== track.id) hitRow.classList.add('drop-target');
+                targetLane = hitRow.querySelector('.timeline-track-lane') || lane;
+              }
+            }
           }
-          const updatedClip = timelineClips.find((c) => c.id === clip.id);
-          if (updatedClip && currentTargetTrackId === track.id) {
-            el.style.left = `${(updatedClip.startSec || 0) * timelinePxPerSec}px`;
-            el.style.width = `${Math.max(24, getClipSpan(updatedClip) * timelinePxPerSec)}px`;
-          } else {
-            scheduleTimelineRender();
+
+          lastDragStartSec = snapTargetSec(origStart + dt, currentTargetTrackId);
+          el.style.left = `${Math.max(0, origStart + dt) * timelinePxPerSec}px`;
+
+          if (dropGhost) {
+            if (createNewTrackOnDrop) {
+              dropGhost.classList.add('hidden');
+            } else {
+              dropGhost.classList.remove('hidden');
+              if (dropGhost.parentElement !== targetLane) targetLane.appendChild(dropGhost);
+              dropGhost.style.left = `${lastDragStartSec * timelinePxPerSec}px`;
+              const gSpan = dropGhost.querySelector('span');
+              if (gSpan) gSpan.textContent = formatTime(lastDragStartSec);
+            }
           }
         };
 
         const onUp = () => {
+          el.classList.remove('is-dragging');
+          if (dropGhost) dropGhost.remove();
           document.querySelectorAll('.timeline-track-row').forEach((r) => r.classList.remove('drop-target'));
           document.querySelectorAll('.timeline-new-track-drop').forEach((z) => {
             z.classList.add('hidden');
@@ -2618,6 +2699,26 @@ function renderMultiTrackTimeline() {
               timelineTracks = synced.tracks;
             }
             toast(`Canal ${added.track.name} creado`);
+          } else if (!isLeft && !isRight && !groupOrigStarts) {
+            if (currentTargetTrackId !== track.id) {
+              timelineClips = moveClipToTrack(
+                timelineClips,
+                timelineTracks,
+                clip.id,
+                currentTargetTrackId,
+                lastDragStartSec
+              );
+            } else {
+              const tClips = getTrackClips(timelineClips, track.id);
+              const others = timelineClips.filter((c) => (c.trackId || 'V1') !== track.id);
+              const moved = moveTimelineClipToTime(tClips, clip.id, lastDragStartSec);
+              timelineClips = [...others, ...moved];
+            }
+            if (clip.mediaKind === 'video' && clip.linkedClipId) {
+              const synced = syncLinkedAudioClip(timelineClips, timelineTracks, clip.id);
+              timelineClips = synced.clips;
+              timelineTracks = synced.tracks;
+            }
           }
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
@@ -5292,12 +5393,29 @@ document.querySelectorAll('[data-transition]').forEach((btn) => {
   });
 });
 
-// Direct canvas pan & wheel-zoom to position/adjust active clip inside the clipped format stage
+// Direct canvas pan & wheel-zoom to select/position/scale any visible clip inside the clipped format stage
+function findClipAtStagePoint(clientX, clientY) {
+  const stage = $('canvasStage');
+  if (!stage) return getActiveStageClip();
+  const sRect = stage.getBoundingClientRect();
+  if (!sRect.width || !sRect.height) return getActiveStageClip();
+  const nx = (clientX - sRect.left) / sRect.width;
+  const ny = (clientY - sRect.top) / sRect.height;
+  const overlapping = getOverlappingVideoClipsAtTime(timelinePlayheadSec);
+  for (const layer of overlapping) {
+    const r = computeClipStageNormRect(layer.clip);
+    if (nx >= r.left && nx <= r.right && ny >= r.top && ny <= r.bottom) {
+      return layer.clip;
+    }
+  }
+  return getActiveStageClip();
+}
+
 $('canvasStage')?.addEventListener('pointerdown', (ev) => {
   if (ev.button !== 0) return;
   if (!$('dropzone')?.classList.contains('loaded') || compareEnabled || subjectPickMode) return;
-  if (ev.target !== canvas && ev.target !== $('canvasStage')) return;
-  const stageClip = getActiveStageClip();
+  if (ev.target !== canvas && ev.target !== $('canvasStage') && ev.target !== $('stageSelectionBox')) return;
+  const stageClip = findClipAtStagePoint(ev.clientX, ev.clientY);
   if (isClipTrackLocked(stageClip)) {
     toast('Canal bloqueado: desbloquea el canal para mover en la mesa de trabajo');
     return;
@@ -5305,7 +5423,9 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
   if (stageClip && stageClip.id !== selectedClipId) {
     selectTimelineClip(stageClip.id, { skipRender: true });
     syncMultiSelectionClasses();
+    positionStageSelectionBox();
   }
+  $('canvasStage')?.classList.add('is-adjusting');
   const startX = ev.clientX;
   const startY = ev.clientY;
   const origX = Number($('reframeX')?.value || 0);
@@ -5322,6 +5442,7 @@ $('canvasStage')?.addEventListener('pointerdown', (ev) => {
     requestRender();
   };
   const onUp = () => {
+    $('canvasStage')?.classList.remove('is-adjusting');
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     if (moved) {

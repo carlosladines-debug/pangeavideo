@@ -3410,20 +3410,31 @@ kbd {
   cursor: move;
 }
 
+.stage-selection-box {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  border: 1.5px dashed rgba(237, 47, 0, 0.72);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.dropzone.loaded .canvas-stage:hover .stage-selection-box,
+.dropzone.loaded .canvas-stage.is-adjusting .stage-selection-box {
+  opacity: 1;
+}
+
 .stage-resize-handle {
   position: absolute;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 3px;
   background: var(--brand);
   border: 2px solid #fff;
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 6;
-}
-
-.dropzone.loaded .canvas-stage:hover .stage-resize-handle {
-  opacity: 0.9;
+  pointer-events: auto;
+  opacity: 0.95;
+  z-index: 7;
 }
 
 .stage-resize-handle.nw { top: 6px; left: 6px; cursor: nwse-resize; }
@@ -3638,6 +3649,48 @@ kbd {
 
 .timeline-clip.drop-trans-right {
   box-shadow: inset -6px 0 0 var(--brand);
+}
+
+.timeline-clip.is-dragging {
+  opacity: 0.55;
+  transform: scale(0.985);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+  z-index: 8;
+}
+
+.timeline-drop-ghost {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 5px;
+  border: 2px dashed var(--brand);
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+  pointer-events: none;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: dropGhostPulse 1s ease-in-out infinite;
+}
+
+.timeline-drop-ghost span {
+  font: 700 9.5px var(--font-mono);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes dropGhostPulse {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* Topbar system resource usage indicator */
