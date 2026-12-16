@@ -3171,22 +3171,36 @@ kbd {
   position: absolute;
   top: 0;
   bottom: 0;
+  width: 10px;
+  margin-left: -4px;
+  background: transparent;
+  pointer-events: auto;
+  cursor: ew-resize;
+  z-index: 9;
+}
+
+.timeline-playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
   width: 2px;
   background: var(--brand);
   pointer-events: none;
-  z-index: 6;
 }
 
 .timeline-playhead-head {
   position: sticky;
   top: 0;
   display: block;
-  margin-left: -5px;
+  margin-left: -1px;
   width: 12px;
   height: 10px;
   background: var(--brand);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
-  z-index: 9;
+  cursor: ew-resize;
+  z-index: 10;
 }
 
 /* Subject auto-tracking UI */

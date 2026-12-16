@@ -2826,11 +2826,34 @@ $('workspaceSplitter')?.addEventListener('pointerdown', (ev) => {
   window.addEventListener('pointerup', onUp);
 });
 
-$('timelineRuler')?.addEventListener('click', (e) => {
-  const rect = $('timelineRuler').getBoundingClientRect();
-  const x = Math.max(0, e.clientX - rect.left);
-  seekTimelineTo(x / timelinePxPerSec);
-});
+function startPlayheadScrub(ev) {
+  if (ev.button !== 0) return;
+  const ruler = $('timelineRuler');
+  if (!ruler) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+
+  const scrubToClientX = (clientX) => {
+    const rect = ruler.getBoundingClientRect();
+    const x = Math.max(0, clientX - rect.left);
+    seekTimelineTo(x / timelinePxPerSec);
+  };
+
+  scrubToClientX(ev.clientX);
+
+  const onMove = (moveEv) => {
+    scrubToClientX(moveEv.clientX);
+  };
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+}
+
+$('timelineRuler')?.addEventListener('pointerdown', startPlayheadScrub);
+$('timelinePlayhead')?.addEventListener('pointerdown', startPlayheadScrub);
 
 $('splitClipBtn')?.addEventListener('click', () => {
   const vPos = resolveMultiTrackPosition(timelineTracks, timelineClips, timelinePlayheadSec);
