@@ -779,10 +779,10 @@ function hideTransitionGhost() {
   }
 }
 
-function captureTransitionGhostFrame(clipId) {
+function captureTransitionGhostFrame(clipId, refresh = false) {
   const ghost = $('transitionGhostCanvas');
   if (!ghost || !canvas.width || !canvas.height) return;
-  if (lastGhostClipId === clipId && !ghost.classList.contains('hidden')) return;
+  if (!refresh && lastGhostClipId === clipId && !ghost.classList.contains('hidden')) return;
   if (ghost.width !== canvas.width || ghost.height !== canvas.height) {
     ghost.width = canvas.width;
     ghost.height = canvas.height;
@@ -895,26 +895,6 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
     positionOverlays();
   }
 
-  // Apply per-clip intro / outro transition strictly clipped inside #canvasStage
-  if (!transitionPreviewRaf && activeClip && vPos) {
-    const span = getClipSpan(activeClip);
-    const offset = vPos.offsetInClip ?? 0;
-    const trIn = activeClip.transitionIn || (activeClip.transition?.position === 'intro' ? activeClip.transition : null);
-    const trOut =
-      activeClip.transitionOut ||
-      (activeClip.transition && activeClip.transition.position !== 'intro' ? activeClip.transition : null);
-    if (trIn && trIn.type !== 'none' && offset < (trIn.duration || 0.8)) {
-      const hasGhost = Boolean(lastGhostClipId && lastGhostClipId !== activeClip.id);
-      applyTransitionCssToCanvas(trIn.type, offset / Math.max(0.1, trIn.duration || 0.8), 'in', hasGhost);
-    } else if (trOut && trOut.type !== 'none' && span - offset < (trOut.duration || 0.8)) {
-      captureTransitionGhostFrame(activeClip.id);
-      applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8), 'out', false);
-    } else {
-      lastGhostClipId = activeClip.id;
-      applyTransitionCssToCanvas('none', 1);
-    }
-  }
-
   const clipSettings = activeClip?.settings ? { ...DEFAULT_SETTINGS, ...activeClip.settings } : readUiState();
   const srcTime = vPos ? vPos.sourceTime : srcEl.currentTime || 0;
   const forceUpload = forceNextTextureUpload || activeClip?.id !== activePlaybackClipId;
@@ -931,6 +911,41 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
     forceUpload: masterPlaying || forceUpload,
     subjectTrack: activeClip?.subjectTrack || activeSubjectTrack,
   });
+
+  // Apply per-clip intro / outro transition strictly clipped inside #canvasStage
+  if (!transitionPreviewRaf && activeClip && vPos) {
+    const span = getClipSpan(activeClip);
+    const offset = vPos.offsetInClip ?? 0;
+    const trIn = activeClip.transitionIn || (activeClip.transition?.position === 'intro' ? activeClip.transition : null);
+    const trOut =
+      activeClip.transitionOut ||
+      (activeClip.transition && activeClip.transition.position !== 'intro' ? activeClip.transition : null);
+
+    if (trIn && trIn.type !== 'none' && offset < (trIn.duration || 0.8)) {
+      const hasGhost = Boolean(lastGhostClipId && lastGhostClipId !== activeClip.id);
+      applyTransitionCssToCanvas(trIn.type, offset / Math.max(0.1, trIn.duration || 0.8), 'in', hasGhost);
+    } else if (trOut && trOut.type !== 'none' && span - offset < (trOut.duration || 0.8)) {
+      const tClips = getTrackClips(timelineClips, activeClip.trackId || 'V1');
+      const cIdx = tClips.findIndex((c) => c.id === activeClip.id);
+      const nextClip = cIdx >= 0 && cIdx < tClips.length - 1 ? tClips[cIdx + 1] : null;
+      const hasTouchingNext = Boolean(
+        nextClip &&
+          Math.abs(getClipEndSec(activeClip) - (nextClip.startSec || 0)) < 0.35 &&
+          nextClip.transitionIn &&
+          nextClip.transitionIn.type !== 'none'
+      );
+      if (hasTouchingNext) {
+        // Keep outgoing clip solid and continuously refresh ghost frame so clip 2 blends over clip 1 cleanly
+        captureTransitionGhostFrame(activeClip.id, true);
+        applyTransitionCssToCanvas('none', 1);
+      } else {
+        applyTransitionCssToCanvas(trOut.type, (span - offset) / Math.max(0.1, trOut.duration || 0.8), 'out', false);
+      }
+    } else {
+      captureTransitionGhostFrame(activeClip.id, true);
+      applyTransitionCssToCanvas('none', 1);
+    }
+  }
 }
 
 function forceUploadSafe() {
@@ -1053,6 +1068,24 @@ function startPlaybackLoop() {
       }
       activeClipSet = nextActiveSet;
       pauseAllPoolVideos(keepPlaying);
+
+      // Lookahead pre-seek: prepare the upcoming clip 0.6s before the cut so it renders on frame 1 without repeating clip 1
+      const timeToEnd = getClipEndSec(primary.clip) - timelinePlayheadSec;
+      if (timeToEnd > 0 && timeToEnd <= 0.65) {
+        const tClips = getTrackClips(timelineClips, primary.track.id);
+        const cIdx = tClips.findIndex((c) => c.id === primary.clip.id);
+        const nextClip = cIdx >= 0 && cIdx < tClips.length - 1 ? tClips[cIdx + 1] : null;
+        if (nextClip && nextClip.url) {
+          const nextEl = getVideoElementForClip(nextClip);
+          if (!keepPlaying.has(nextEl) && Math.abs((nextEl.currentTime || 0) - (nextClip.inSec || 0)) > 0.15) {
+            try {
+              nextEl.currentTime = nextClip.inSec || 0;
+            } catch {
+              // ignore pre-seek error
+            }
+          }
+        }
+      }
     } else {
       activeClipSet.clear();
       timelinePlayheadSec += dt;
