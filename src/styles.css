@@ -4306,6 +4306,15 @@ body:not(.ui-classic) .sidebar .nav-item .ui-ico {
   height: 16px;
 }
 
+body:not(.ui-classic) .sidebar .nav-item span,
+body:not(.ui-classic) .sidebar .local-card span:not(.status-dot),
+body:not(.ui-classic) .sidebar .help span,
+body:not(.ui-classic) .sidebar .ui-mode-btn span {
+  width: auto !important;
+  text-align: center;
+  line-height: 1.1;
+}
+
 body:not(.ui-classic) .sidebar .nav-item .nav-badge {
   position: absolute;
   top: 2px;
