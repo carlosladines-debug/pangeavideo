@@ -4554,28 +4554,23 @@ body:not(.ui-classic) .top-actions {
   max-width: 340px;
 }
 
-/* Glowing Pixel-Art PRO Pill */
+/* Sleek Rounded Emerald PRO Pill */
 #accountStatusBtn.plan-pill-btn {
-  width: 192px;
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 2px;
-  border: 2px solid #fbbf24;
-  background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 1px, transparent 1px, transparent 2px),
-    linear-gradient(180deg, #26160c 0%, #110b08 100%);
-  color: #fef08a;
+  width: 214px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid #3f6a49;
+  background: linear-gradient(180deg, #1b2d1f 0%, #142217 100%);
+  color: #b7ebc2;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.35px;
   justify-content: center;
-  gap: 6px;
-  box-shadow:
-    0 0 0 2px rgba(0, 0, 0, 0.55),
-    0 0 14px rgba(251, 191, 36, 0.35),
-    inset 0 0 8px rgba(237, 47, 0, 0.28);
-  animation: pixelScreenGlow 2.4s ease-in-out infinite;
+  gap: 7px;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.16);
+  animation: pixelScreenGlow 2.8s ease-in-out infinite;
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -4588,20 +4583,18 @@ body:not(.ui-classic) .top-actions {
 
 @keyframes pixelScreenGlow {
   0%, 100% {
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 12px rgba(251, 191, 36, 0.3), inset 0 0 8px rgba(237, 47, 0, 0.24);
+    box-shadow: 0 0 10px rgba(74, 222, 128, 0.14);
   }
   50% {
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 20px rgba(237, 47, 0, 0.55), inset 0 0 12px rgba(251, 191, 36, 0.35);
+    box-shadow: 0 0 18px rgba(74, 222, 128, 0.28);
   }
 }
 
 :root[data-theme='light'] #accountStatusBtn.plan-pill-btn {
-  background:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.04) 0px, rgba(0, 0, 0, 0.04) 1px, transparent 1px, transparent 2px),
-    linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
-  color: #78350f;
-  border-color: #d97706;
-  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.35), 0 0 14px rgba(245, 158, 11, 0.35);
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  color: #166534;
+  border-color: #4ade80;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.2);
 }
 
 #exportTop.primary-btn {
