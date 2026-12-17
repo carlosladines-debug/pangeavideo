@@ -4377,6 +4377,12 @@ body:not(.ui-classic) .sidebar .ui-mode-btn:hover {
   height: 15px;
 }
 
+.ui-mode-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 body.ui-classic .ui-mode-btn {
   width: 100%;
   padding: 7px 10px;

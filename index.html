@@ -43,7 +43,7 @@
             <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><polyline points="9 12 11 14 15 10"/></svg>
             <span data-i18n="nav.local">Local</span>
           </div>
-          <button id="uiModeToggleBtn" class="ui-mode-btn" type="button" title="Cambiar a interfaz Clásica" aria-pressed="false">
+          <button id="uiModeToggleBtn" class="ui-mode-btn" type="button" title="Próximamente" aria-pressed="false" disabled>
             <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
             <span data-i18n="nav.classic">Clásica</span>
           </button>
@@ -158,13 +158,13 @@
             <div id="dropzone" class="dropzone">
               <div id="emptyState" class="empty-state">
                 <div class="upload-icon">↑</div>
-                <h2>Arrastra tu video aquí</h2>
-                <p>o selecciona un archivo desde tu equipo</p>
-                <button id="chooseBtn" class="outline-btn" type="button">Seleccionar video</button>
-                <small>MP4, MOV, WebM · hasta 4K</small>
+                <h2 data-i18n="drop.title">Arrastra tu video aquí</h2>
+                <p data-i18n="drop.subtitle">o selecciona un archivo desde tu equipo</p>
+                <button id="chooseBtn" class="outline-btn" type="button" data-i18n="drop.choose">Seleccionar video</button>
+                <small data-i18n="drop.formats">MP4, MOV, WebM · hasta 4K</small>
                 <span class="privacy-pill">
                   <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                  100% local · tus archivos nunca se suben a la red
+                  <span data-i18n="drop.privacy">100% local · tus archivos nunca se suben a la red</span>
                 </span>
               </div>
               <video id="video" playsinline></video>
@@ -209,9 +209,9 @@
                     <circle id="viewerRenderRingFill" class="render-ring-fill" cx="42" cy="42" r="36" />
                   </svg>
                   <div id="viewerRenderPct" class="viewer-render-pct">0%</div>
-                  <strong class="viewer-render-title">Renderizando…</strong>
-                  <small id="viewerRenderLabel" class="viewer-render-sub">Procesando en tu equipo</small>
-                  <button id="viewerCancelRenderBtn" class="mini-action-btn cancel-inline-btn" type="button">Cancelar</button>
+                  <strong class="viewer-render-title" data-i18n="viewer.renderingTitle">Renderizando…</strong>
+                  <small id="viewerRenderLabel" class="viewer-render-sub" data-i18n="viewer.renderingSub">Procesando en tu equipo</small>
+                  <button id="viewerCancelRenderBtn" class="mini-action-btn cancel-inline-btn" type="button" data-i18n="viewer.cancel">Cancelar</button>
                 </div>
               </div>
 
@@ -219,7 +219,7 @@
                 <button id="playBtn" type="button" aria-label="Reproducir o pausar" title="Reproducir / Pausar (Espacio)">▶</button>
                 <input id="timeline" type="range" min="0" max="100" step="0.1" value="0" aria-label="Línea de tiempo" />
                 <span id="timeLabel">00:00 / 00:00</span>
-                <button id="compareBtn" class="compare-toggle" type="button" title="Comparar Antes / Después (C)">
+                <button id="compareBtn" class="compare-toggle" type="button" title="Comparar Antes / Después (C)" data-i18n="player.compare">
                   ◫ Comparar
                 </button>
                 <div class="audio-control">
@@ -247,7 +247,7 @@
                 <button id="changeVideoBtn" class="mini-action-btn hidden" type="button">Cambiar video</button>
                 <button id="screenshotBtn" class="mini-action-btn hidden" type="button" title="Capturar fotograma actual a la Galería (S)">
                   <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                  Captura
+                  <span data-i18n="player.capture">Captura</span>
                 </button>
                 <button id="neuralPreviewBtn" class="mini-action-btn neural-btn hidden" type="button" title="Ejecutar red neuronal Real-ESRGAN 4× con preservación natural de piel">
                   ✦ Real-ESRGAN 4×
@@ -275,7 +275,7 @@
                 <div class="media-library-head">
                   <div class="media-library-title">
                     <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                    <strong>Medios</strong>
+                    <strong data-i18n="media.title">Medios</strong>
                     <span id="mediaCountBadge" class="nav-badge">0</span>
                   </div>
                   <div class="inline-actions">
@@ -354,36 +354,36 @@
 
           <aside class="controls-panel">
             <div class="tabs" role="tablist">
-              <button class="tab active" data-tab="adjust" type="button" role="tab">Ajustes</button>
-              <button class="tab" data-tab="filters" type="button" role="tab">Filtros</button>
-              <button class="tab" data-tab="effects" type="button" role="tab">Efectos</button>
-              <button class="tab" data-tab="sound" type="button" role="tab">Sonido</button>
-              <button class="tab" data-tab="export" type="button" role="tab">Exportar</button>
+              <button class="tab active" data-tab="adjust" type="button" role="tab" data-i18n="tab.adjust">Ajustes</button>
+              <button class="tab" data-tab="filters" type="button" role="tab" data-i18n="tab.filters">Filtros</button>
+              <button class="tab" data-tab="effects" type="button" role="tab" data-i18n="tab.effects">Efectos</button>
+              <button class="tab" data-tab="sound" type="button" role="tab" data-i18n="tab.sound">Sonido</button>
+              <button class="tab" data-tab="export" type="button" role="tab" data-i18n="tab.export">Exportar</button>
             </div>
 
             <div id="adjustTab" class="tab-content">
               <div class="section-head">
-                <h3>Mejora inteligente</h3>
-                <span id="enhancerPill" class="ai-pill">MEJORA LOCAL · GPU</span>
+                <h3 data-i18n="adjust.aiTitle">Mejora inteligente</h3>
+                <span id="enhancerPill" class="ai-pill" data-i18n="adjust.aiPill">MEJORA LOCAL · GPU</span>
               </div>
               <label class="switch-row">
                 <span>
-                  <strong>Mejorar detalles HD</strong>
-                  <small>Claridad multi-escala, micro-nitidez y antiruido</small>
+                  <strong data-i18n="adjust.hdTitle">Mejorar detalles HD</strong>
+                  <small data-i18n="adjust.hdSub">Claridad multi-escala, micro-nitidez y antiruido</small>
                 </span>
                 <input id="enhance" type="checkbox" />
                 <i></i>
               </label>
               <label class="control-row">
-                <span>Intensidad IA <b id="sharpnessValue">50</b></span>
+                <span><span data-i18n="adjust.aiStrength">Intensidad IA</span> <b id="sharpnessValue">50</b></span>
                 <input id="sharpness" type="range" min="0" max="100" value="50" />
               </label>
 
               <div class="divider"></div>
-              <h3>Encuadre y márgenes seguros</h3>
-              <div class="mini-label">Relación de aspecto</div>
+              <h3 data-i18n="adjust.reframeTitle">Encuadre y márgenes seguros</h3>
+              <div class="mini-label" data-i18n="adjust.aspectLabel">Relación de aspecto</div>
               <div class="chip-row" id="aspectRow">
-                <button class="chip-btn active" data-aspect="source" type="button">Original</button>
+                <button class="chip-btn active" data-aspect="source" type="button" data-i18n="adjust.original">Original</button>
                 <button class="chip-btn" data-aspect="16:9" type="button">16:9</button>
                 <button class="chip-btn" data-aspect="9:16" type="button">9:16</button>
                 <button class="chip-btn" data-aspect="4:5" type="button">4:5</button>
@@ -435,37 +435,37 @@
               </div>
 
               <div class="divider"></div>
-              <h3>Luz y color</h3>
+              <h3 data-i18n="adjust.colorTitle">Luz y color</h3>
 
               <label class="control-row">
-                <span>Exposición <b id="exposureValue">0</b></span>
+                <span><span data-i18n="adjust.exposure">Exposición</span> <b id="exposureValue">0</b></span>
                 <input id="exposure" type="range" min="-100" max="100" value="0" />
               </label>
               <label class="control-row">
-                <span>Contraste <b id="contrastValue">0</b></span>
+                <span><span data-i18n="adjust.contrast">Contraste</span> <b id="contrastValue">0</b></span>
                 <input id="contrast" type="range" min="-100" max="100" value="0" />
               </label>
               <label class="control-row">
-                <span>Saturación <b id="saturationValue">0</b></span>
+                <span><span data-i18n="adjust.saturation">Saturación</span> <b id="saturationValue">0</b></span>
                 <input id="saturation" type="range" min="-100" max="100" value="0" />
               </label>
               <label class="control-row">
-                <span>Sombras <em class="polarity-hint">− quita / + aumenta</em> <b id="shadowsValue">0</b></span>
+                <span><span data-i18n="adjust.shadows">Sombras</span> <em class="polarity-hint" data-i18n="adjust.shadowsHint">− quita / + aumenta</em> <b id="shadowsValue">0</b></span>
                 <input id="shadows" type="range" min="-100" max="100" value="0" />
               </label>
               <label class="control-row">
-                <span>Luces <b id="highlightsValue">0</b></span>
+                <span><span data-i18n="adjust.highlights">Luces</span> <b id="highlightsValue">0</b></span>
                 <input id="highlights" type="range" min="-100" max="100" value="0" />
               </label>
               <label class="control-row">
-                <span>Temperatura <b id="temperatureValue">6500 K</b></span>
+                <span><span data-i18n="adjust.temperature">Temperatura</span> <b id="temperatureValue">6500 K</b></span>
                 <input id="temperature" type="range" min="2000" max="10000" step="100" value="6500" />
               </label>
               <label class="control-row">
-                <span>Viñeta <b id="vignetteValue">0</b></span>
+                <span><span data-i18n="adjust.vignette">Viñeta</span> <b id="vignetteValue">0</b></span>
                 <input id="vignette" type="range" min="0" max="100" value="0" />
               </label>
-              <button id="resetBtn" class="text-btn" type="button">↺ Restablecer ajustes</button>
+              <button id="resetBtn" class="text-btn" type="button" data-i18n="adjust.reset">↺ Restablecer ajustes</button>
             </div>
 
             <div id="filtersTab" class="tab-content hidden">

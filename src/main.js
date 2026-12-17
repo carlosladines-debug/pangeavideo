@@ -7420,11 +7420,13 @@ function applyUiMode(mode) {
   }
 }
 try {
-  applyUiMode(localStorage.getItem(UI_MODE_KEY) || 'studio');
+  // Deshabilitado momentáneamente: mantener interfaz Studio activa
+  applyUiMode('studio');
 } catch {
   applyUiMode('studio');
 }
 $('uiModeToggleBtn')?.addEventListener('click', () => {
+  if ($('uiModeToggleBtn')?.disabled) return;
   const next = document.body.classList.contains('ui-classic') ? 'studio' : 'classic';
   applyUiMode(next);
   try {
