@@ -392,18 +392,18 @@
               <div id="reframeExtras" class="reframe-extras">
                 <div class="subject-center-box">
                   <div class="subject-center-head">
-                    <strong>Seguimiento automático de sujeto</strong>
-                    <button id="resetSubjectFrameBtn" class="mini-action-btn" type="button" title="Restablecer posición, zoom y seguimiento">
+                    <strong data-i18n="adjust.subjectTitle">Seguimiento automático de sujeto</strong>
+                    <button id="resetSubjectFrameBtn" class="mini-action-btn" type="button" title="Restablecer posición, zoom y seguimiento" data-i18n="adjust.subjectReset">
                       ↺ Reset
                     </button>
                   </div>
-                  <p class="subject-center-hint">
+                  <p class="subject-center-hint" data-i18n="adjust.subjectHint">
                     Señala al sujeto sobre el video para seguirlo automáticamente, o ajusta libremente la posición y escala en el visor.
                   </p>
                   <div class="subject-track-actions">
                     <button id="pickSubjectTrackBtn" class="primary-btn subject-track-btn" type="button">
                       <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
-                      Encuadre automático (señalar sujeto)
+                      <span data-i18n="adjust.subjectPick">Encuadre automático (señalar sujeto)</span>
                     </button>
                   </div>
                   <div id="subjectTrackProgressWrap" class="subject-track-progress hidden">
@@ -411,8 +411,8 @@
                       <div id="subjectTrackProgressFill" class="export-progress-fill"></div>
                     </div>
                     <div class="subject-track-progress-row">
-                      <small id="subjectTrackProgressLabel">Analizando sujeto…</small>
-                      <button id="cancelSubjectTrackBtn" class="text-btn" type="button">Cancelar</button>
+                      <small id="subjectTrackProgressLabel" data-i18n="adjust.subjectAnalyzing">Analizando sujeto…</small>
+                      <button id="cancelSubjectTrackBtn" class="text-btn" type="button" data-i18n="adjust.cancel">Cancelar</button>
                     </div>
                   </div>
                   <div id="subjectTrackStatus" class="subject-track-status hidden"></div>
@@ -424,9 +424,9 @@
               </div>
 
               <div id="safeZoneSection" class="hidden">
-                <div class="mini-label">Márgenes seguros (vista previa)</div>
+                <div class="mini-label" data-i18n="adjust.safeZoneLabel">Márgenes seguros (vista previa)</div>
                 <div class="chip-row" id="safeZoneRow">
-                  <button class="chip-btn active" data-safezone="none" type="button">Ninguno</button>
+                  <button class="chip-btn active" data-safezone="none" type="button" data-i18n="adjust.safeZoneNone">Ninguno</button>
                   <button class="chip-btn" data-safezone="tiktok" type="button">TikTok</button>
                   <button class="chip-btn" data-safezone="instagram" type="button">Instagram</button>
                   <button class="chip-btn" data-safezone="ytShorts" type="button">YT Shorts</button>
@@ -470,8 +470,8 @@
 
             <div id="filtersTab" class="tab-content hidden">
               <div class="section-head filter-head">
-                <h3>Looks y filtros</h3>
-                <button id="syncThumbBtn" class="mini-action-btn" type="button" title="Actualizar miniaturas con el fotograma actual">
+                <h3 data-i18n="filters.title">Looks y filtros</h3>
+                <button id="syncThumbBtn" class="mini-action-btn" type="button" title="Actualizar miniaturas con el fotograma actual" data-i18n="filters.useCurrentFrame">
                   ↻ Usar frame actual
                 </button>
               </div>
@@ -559,36 +559,36 @@
               </div>
 
               <label class="control-row filter-intensity-row">
-                <span>Intensidad del filtro <b id="filterIntensityValue">85%</b></span>
+                <span><span data-i18n="filters.intensity">Intensidad del filtro</span> <b id="filterIntensityValue">85%</b></span>
                 <input id="filterIntensity" type="range" min="0" max="100" value="85" />
               </label>
 
               <div class="divider"></div>
               <div class="section-head filter-head">
-                <h3>LUT 3D (.cube)</h3>
+                <h3 data-i18n="filters.lutTitle">LUT 3D (.cube)</h3>
                 <div class="inline-actions">
-                  <button id="loadLutBtn" class="mini-action-btn" type="button">+ Cargar .cube</button>
-                  <button id="clearLutBtn" class="mini-action-btn hidden" type="button">Quitar</button>
+                  <button id="loadLutBtn" class="mini-action-btn" type="button" data-i18n="filters.loadCube">+ Cargar .cube</button>
+                  <button id="clearLutBtn" class="mini-action-btn hidden" type="button" data-i18n="filters.clear">Quitar</button>
                 </div>
               </div>
-              <small id="lutStatusLabel" class="muted-note">Ninguna LUT .cube cargada</small>
+              <small id="lutStatusLabel" class="muted-note" data-i18n="filters.noLut">Ninguna LUT .cube cargada</small>
               <label id="lutIntensityWrap" class="control-row compact-row hidden">
-                <span>Intensidad LUT <b id="lutIntensityValue">85%</b></span>
+                <span><span data-i18n="filters.lutIntensity">Intensidad LUT</span> <b id="lutIntensityValue">85%</b></span>
                 <input id="lutIntensity" type="range" min="0" max="100" value="85" />
               </label>
 
               <div class="divider"></div>
               <div class="section-head filter-head">
-                <h3>Mis presets</h3>
-                <button id="saveCustomPresetBtn" class="mini-action-btn" type="button">★ Guardar actual</button>
+                <h3 data-i18n="filters.presetsTitle">Mis presets</h3>
+                <button id="saveCustomPresetBtn" class="mini-action-btn" type="button" data-i18n="filters.savePreset">★ Guardar actual</button>
               </div>
               <div id="customPresetsList" class="custom-presets-list"></div>
             </div>
 
             <div id="effectsTab" class="tab-content hidden">
-              <h3>Efectos en tendencia (CapCut)</h3>
+              <h3 data-i18n="effects.title">Efectos en tendencia (CapCut)</h3>
               <div class="lens-row" id="effectsRow">
-                <button class="lens-choice active" data-effect="none" type="button">Ninguno</button>
+                <button class="lens-choice active" data-effect="none" type="button" data-i18n="effects.none">Ninguno</button>
                 <button class="lens-choice" data-effect="edgeGlow" type="button">Edge Glow</button>
                 <button class="lens-choice" data-effect="lightLeak" type="button">Light Leak</button>
                 <button class="lens-choice" data-effect="rgbGlitch" type="button">Glitch RGB</button>
@@ -599,42 +599,42 @@
                 <button class="lens-choice" data-effect="flashBeat" type="button">Flash Beat</button>
                 <button class="lens-choice" data-effect="vignettePulse" type="button">Cine Pulse</button>
               </div>
-              <p id="effectDesc" class="lens-desc">Sin efecto dinámico</p>
+              <p id="effectDesc" class="lens-desc" data-i18n="effects.defaultDesc">Sin efecto dinámico</p>
               <label class="control-row filter-intensity-row">
-                <span>Intensidad del efecto <b id="effectIntensityValue">65%</b></span>
+                <span><span data-i18n="effects.intensity">Intensidad del efecto</span> <b id="effectIntensityValue">65%</b></span>
                 <input id="effectIntensity" type="range" min="0" max="100" value="65" />
               </label>
 
               <div class="divider"></div>
               <div class="section-head filter-head">
-                <h3>Transiciones</h3>
-                <button id="previewTransitionBtn" class="mini-action-btn" type="button" title="Previsualizar transición sin aplicarla">
+                <h3 data-i18n="effects.transitionsTitle">Transiciones</h3>
+                <button id="previewTransitionBtn" class="mini-action-btn" type="button" title="Previsualizar transición sin aplicarla" data-i18n="effects.previewTransition">
                   Vista previa
                 </button>
               </div>
               <div class="lens-row" id="transitionsRow">
-                <button class="lens-choice active" data-transition="none" type="button">Ninguna</button>
-                <button class="lens-choice" data-transition="fade" type="button" draggable="true" style="--trans-color:#8b5cf6" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span>Disolución</button>
-                <button class="lens-choice" data-transition="slide" type="button" draggable="true" style="--trans-color:#06b6d4" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span>Deslizamiento</button>
-                <button class="lens-choice" data-transition="zoom" type="button" draggable="true" style="--trans-color:#f59e0b" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span>Zoom suave</button>
-                <button class="lens-choice" data-transition="wipe" type="button" draggable="true" style="--trans-color:#10b981" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span>Barrido</button>
+                <button class="lens-choice active" data-transition="none" type="button" data-i18n="effects.transNone">Ninguna</button>
+                <button class="lens-choice" data-transition="fade" type="button" draggable="true" style="--trans-color:#8b5cf6" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span><span data-i18n="effects.transFade">Disolución</span></button>
+                <button class="lens-choice" data-transition="slide" type="button" draggable="true" style="--trans-color:#06b6d4" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span><span data-i18n="effects.transSlide">Deslizamiento</span></button>
+                <button class="lens-choice" data-transition="zoom" type="button" draggable="true" style="--trans-color:#f59e0b" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span><span data-i18n="effects.transZoom">Zoom suave</span></button>
+                <button class="lens-choice" data-transition="wipe" type="button" draggable="true" style="--trans-color:#10b981" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span><span data-i18n="effects.transWipe">Barrido</span></button>
                 <button class="lens-choice" data-transition="flash" type="button" draggable="true" style="--trans-color:#f43f5e" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span>Flash</button>
                 <button class="lens-choice" data-transition="glitch" type="button" draggable="true" style="--trans-color:#ec4899" title="Arrastra al inicio o fin de un clip"><span class="trans-dot"></span>Glitch</button>
               </div>
               <div class="transition-controls">
                 <label class="control-row compact-row">
-                  <span>Duración <b id="transitionDurationValue">0.8s</b></span>
+                  <span><span data-i18n="effects.duration">Duración</span> <b id="transitionDurationValue">0.8s</b></span>
                   <input id="transitionDuration" type="range" min="0.3" max="2.0" step="0.1" value="0.8" />
                 </label>
-                <button id="applyTransitionBtn" class="outline-btn full-width" type="button">
+                <button id="applyTransitionBtn" class="outline-btn full-width" type="button" data-i18n="effects.applyClip">
                   Aplicar al clip seleccionado
                 </button>
               </div>
 
               <div class="divider"></div>
-              <h3>Óptica / lentes</h3>
+              <h3 data-i18n="effects.lensTitle">Óptica / lentes</h3>
               <div class="lens-row">
-                <button class="lens-choice active" data-lens="none" type="button">Ninguno</button>
+                <button class="lens-choice active" data-lens="none" type="button" data-i18n="effects.none">Ninguno</button>
                 <button class="lens-choice" data-lens="wide" type="button">Gran angular 16mm</button>
                 <button class="lens-choice" data-lens="fish" type="button">Ojo de pez 8mm</button>
                 <button class="lens-choice" data-lens="anamorphic" type="button">Anamórfico 2.39</button>
@@ -649,38 +649,38 @@
                 <button class="lens-choice" data-lens="cine35" type="button">Cine 35mm Prime</button>
                 <button class="lens-choice" data-lens="haloGlass" type="button">Halo Cristal</button>
               </div>
-              <p id="lensDesc" class="lens-desc">Sin lente óptica</p>
+              <p id="lensDesc" class="lens-desc" data-i18n="effects.lensDefaultDesc">Sin lente óptica</p>
             </div>
 
             <div id="soundTab" class="tab-content hidden">
               <div class="section-head">
-                <h3>Sonido del clip</h3>
-                <span id="soundClipBadge" class="ai-pill">CLIP ACTIVO</span>
+                <h3 data-i18n="sound.title">Sonido del clip</h3>
+                <span id="soundClipBadge" class="ai-pill" data-i18n="sound.badge">CLIP ACTIVO</span>
               </div>
-              <p id="soundClipLabel" class="muted-text" style="margin: 0 0 10px; font-size: 11px;">
+              <p id="soundClipLabel" class="muted-text" style="margin: 0 0 10px; font-size: 11px;" data-i18n="sound.hint">
                 Selecciona un clip en la línea de tiempo para ajustar su volumen por separado.
               </p>
               <label class="control-row">
-                <span>Volumen del clip <b id="clipVolumeValue">100%</b></span>
+                <span><span data-i18n="sound.volume">Volumen del clip</span> <b id="clipVolumeValue">100%</b></span>
                 <input id="clipVolume" type="range" min="0" max="200" value="100" />
               </label>
               <label class="switch-row">
                 <span>
-                  <strong>Silenciar este clip</strong>
-                  <small>Aplica solo al clip seleccionado, sin afectar otros clips</small>
+                  <strong data-i18n="sound.muteTitle">Silenciar este clip</strong>
+                  <small data-i18n="sound.muteSub">Aplica solo al clip seleccionado, sin afectar otros clips</small>
                 </span>
                 <input id="clipMutedToggle" type="checkbox" />
                 <i></i>
               </label>
-              <button id="resetClipSoundBtn" class="outline-btn full-width" type="button" style="margin-top: 8px;">
+              <button id="resetClipSoundBtn" class="outline-btn full-width" type="button" style="margin-top: 8px;" data-i18n="sound.reset">
                 ↺ Restablecer sonido a 100%
               </button>
             </div>
 
             <div id="exportTab" class="tab-content hidden">
-              <h3>Destino de exportación</h3>
+              <h3 data-i18n="export.title">Destino de exportación</h3>
               <label class="select-row">
-                <span>Resolución</span>
+                <span data-i18n="export.resolution">Resolución</span>
                 <select id="resolution">
                   <option value="source">Original</option>
                   <option value="1080">Full HD · 1080p</option>
@@ -689,7 +689,7 @@
                 </select>
               </label>
               <label class="select-row">
-                <span>Formato</span>
+                <span data-i18n="export.format">Formato</span>
                 <select id="format">
                   <option value="mp4">MP4 · H.264</option>
                   <option value="webm">WebM · VP9 + Opus</option>
@@ -698,7 +698,7 @@
                 </select>
               </label>
               <label class="select-row">
-                <span>Calidad</span>
+                <span data-i18n="export.quality">Calidad</span>
                 <select id="quality">
                   <option value="high">Alta · 12 Mbps</option>
                   <option value="medium">Media · 6 Mbps</option>
@@ -707,22 +707,22 @@
               </label>
               <label class="switch-row upscale-switch">
                 <span>
-                  <strong>Superresolución IA al escalar</strong>
-                  <small>Reconstrucción real de píxeles 4× con red neuronal</small>
+                  <strong data-i18n="export.upscaleTitle">Superresolución IA al escalar</strong>
+                  <small data-i18n="export.upscaleSub">Reconstrucción real de píxeles 4× con red neuronal</small>
                 </span>
                 <input id="aiUpscale" type="checkbox" />
                 <i></i>
               </label>
               <div id="neuralOptionsWrap" class="neural-options-box">
                 <label class="select-row compact-select">
-                  <span>Motor de escalado</span>
+                  <span data-i18n="export.engine">Motor de escalado</span>
                   <select id="upscaleMode">
                     <option value="neural">Real-ESRGAN 4× (Red Neuronal ONNX)</option>
                     <option value="fast">GPU Rápido (Bicúbico + CAS)</option>
                   </select>
                 </label>
                 <label id="neuralFpsWrap" class="select-row compact-select">
-                  <span>Fluidez IA (fotogramas/seg)</span>
+                  <span data-i18n="export.fps">Fluidez IA (fotogramas/seg)</span>
                   <select id="neuralFps">
                     <option value="24">24 fps · Cine (recomendado)</option>
                     <option value="30">30 fps · Estándar</option>
@@ -730,7 +730,7 @@
                   </select>
                 </label>
                 <label id="neuralFidelityWrap" class="control-row compact-row">
-                  <span>Fuerza IA <em class="polarity-hint">natural ↔ intenso</em> <b id="neuralFidelityValue">75%</b></span>
+                  <span><span data-i18n="export.fidelity">Fuerza IA</span> <em class="polarity-hint">natural ↔ intenso</em> <b id="neuralFidelityValue">75%</b></span>
                   <input id="neuralFidelity" type="range" min="20" max="100" value="75" />
                 </label>
                 <div class="neural-model-row">
@@ -740,15 +740,15 @@
               </div>
               <label class="switch-row upscale-switch">
                 <span>
-                  <strong>Silenciar audio al exportar</strong>
-                  <small>Genera el video final sin pista de sonido</small>
+                  <strong data-i18n="export.muteTitle">Silenciar audio al exportar</strong>
+                  <small data-i18n="export.muteSub">Genera el video final sin pista de sonido</small>
                 </span>
                 <input id="muteExportAudio" type="checkbox" />
                 <i></i>
               </label>
               <div id="upscaleBadge" class="upscale-badge hidden"></div>
               <div class="export-filename-box">
-                <span>Archivo de salida</span>
+                <span data-i18n="export.outputFile">Archivo de salida</span>
                 <code id="exportFilenamePreview">Pangeast1_1080p_151226.mp4</code>
               </div>
               <div class="export-note">
@@ -763,9 +763,9 @@
               <div id="nativeExportResult" class="native-export-result hidden"></div>
               <div class="export-action-row">
                 <button id="exportBtn" class="export-btn" type="button">
-                  Exportar video <span>↗</span>
+                  <span data-i18n="export.exportBtn">Exportar video</span> <span>↗</span>
                 </button>
-                <button id="cancelExportBtn" class="cancel-export-btn hidden" type="button">
+                <button id="cancelExportBtn" class="cancel-export-btn hidden" type="button" data-i18n="viewer.cancel">
                   Cancelar
                 </button>
               </div>
@@ -777,13 +777,13 @@
         <section id="projectsPanel" class="sub-panel hidden">
           <div class="resources-heading">
             <div>
-              <p class="eyebrow">GUARDADO LOCAL</p>
-              <h2>Mis proyectos</h2>
-              <p>Tus configuraciones de color, looks y lentes se guardan localmente en este equipo.</p>
+              <p class="eyebrow" data-i18n="projects.eyebrow">GUARDADO LOCAL</p>
+              <h2 data-i18n="projects.title">Mis proyectos</h2>
+              <p data-i18n="projects.sub">Tus configuraciones de color, looks y lentes se guardan localmente en este equipo.</p>
             </div>
             <div class="heading-actions">
-              <button id="newProjectBtn" class="primary-btn" type="button">+ Nuevo proyecto</button>
-              <button id="backFromProjects" class="outline-btn" type="button">← Volver al editor</button>
+              <button id="newProjectBtn" class="primary-btn" type="button" data-i18n="projects.newBtn">+ Nuevo proyecto</button>
+              <button id="backFromProjects" class="outline-btn" type="button" data-i18n="projects.back">← Volver al editor</button>
             </div>
           </div>
           <div id="projectsGrid" class="projects-grid"></div>
@@ -793,20 +793,20 @@
         <section id="batchPanel" class="sub-panel hidden">
           <div class="resources-heading">
             <div>
-              <p class="eyebrow">PRODUCCIÓN EN SERIE</p>
-              <h2>Procesamiento por lotes</h2>
-              <p>Aplica el look, lente, reencuadre, LUT y escalado IA actuales del editor a múltiples videos de una sola vez.</p>
+              <p class="eyebrow" data-i18n="batch.eyebrow">PRODUCCIÓN EN SERIE</p>
+              <h2 data-i18n="batch.title">Procesamiento por lotes</h2>
+              <p data-i18n="batch.sub">Aplica el look, lente, reencuadre, LUT y escalado IA actuales del editor a múltiples videos de una sola vez.</p>
             </div>
             <div class="heading-actions">
-              <button id="addBatchFilesBtn" class="outline-btn" type="button">+ Añadir videos</button>
-              <button id="runBatchBtn" class="primary-btn" type="button">Procesar cola ↗</button>
-              <button id="cancelBatchBtn" class="cancel-export-btn batch-cancel-btn hidden" type="button">
+              <button id="addBatchFilesBtn" class="outline-btn" type="button" data-i18n="batch.addBtn">+ Añadir videos</button>
+              <button id="runBatchBtn" class="primary-btn" type="button" data-i18n="batch.runBtn">Procesar cola ↗</button>
+              <button id="cancelBatchBtn" class="cancel-export-btn batch-cancel-btn hidden" type="button" data-i18n="batch.cancelBtn">
                 Cancelar lote
               </button>
-              <button id="downloadAllBatchBtn" class="primary-btn batch-download-all-btn hidden" type="button">
+              <button id="downloadAllBatchBtn" class="primary-btn batch-download-all-btn hidden" type="button" data-i18n="batch.downloadAll">
                 Descargar todo ↓
               </button>
-              <button id="backFromBatch" class="outline-btn" type="button">← Volver</button>
+              <button id="backFromBatch" class="outline-btn" type="button" data-i18n="batch.back">← Volver</button>
             </div>
           </div>
           <div id="batchSummaryBanner" class="diagnostic-banner ok"></div>
@@ -826,13 +826,13 @@
         <section id="galleryPanel" class="sub-panel hidden">
           <div class="resources-heading">
             <div>
-              <p class="eyebrow">CAPTURAS DE FOTOGRAMAS</p>
-              <h2>Galería</h2>
-              <p>Capturas tomadas desde el preview del video. Se eliminan automáticamente si cierras la pestaña por más de 30 minutos.</p>
+              <p class="eyebrow" data-i18n="gallery.eyebrow">CAPTURAS DE FOTOGRAMAS</p>
+              <h2 data-i18n="gallery.title">Galería</h2>
+              <p data-i18n="gallery.sub">Capturas tomadas desde el preview del video. Se eliminan automáticamente si cierras la pestaña por más de 30 minutos.</p>
             </div>
             <div class="heading-actions">
-              <button id="clearGalleryBtn" class="outline-btn" type="button">Vaciar galería</button>
-              <button id="backFromGallery" class="outline-btn" type="button">← Volver al editor</button>
+              <button id="clearGalleryBtn" class="outline-btn" type="button" data-i18n="gallery.clear">Vaciar galería</button>
+              <button id="backFromGallery" class="outline-btn" type="button" data-i18n="projects.back">← Volver al editor</button>
             </div>
           </div>
           <div id="galleryGrid" class="gallery-grid"></div>
@@ -842,16 +842,16 @@
         <section id="resourcesPanel" class="sub-panel hidden">
           <div class="resources-heading">
             <div>
-              <p class="eyebrow">COMPROBACIÓN DEL EQUIPO</p>
-              <h2>Recursos y diagnóstico</h2>
-              <p>Comprueba si este equipo puede editar y exportar localmente.</p>
+              <p class="eyebrow" data-i18n="resources.eyebrow">COMPROBACIÓN DEL EQUIPO</p>
+              <h2 data-i18n="resources.title">Recursos y diagnóstico</h2>
+              <p data-i18n="resources.sub">Comprueba si este equipo puede editar y exportar localmente.</p>
             </div>
-            <button id="backEditor" class="outline-btn" type="button">← Volver al editor</button>
+            <button id="backEditor" class="outline-btn" type="button" data-i18n="projects.back">← Volver al editor</button>
           </div>
           <div id="diagnosticBanner" class="diagnostic-banner"></div>
           <div id="diagnosticGrid" class="diagnostic-grid"></div>
           <div class="install-guide">
-            <h3>Requisitos por sistema</h3>
+            <h3 data-i18n="resources.reqTitle">Requisitos por sistema</h3>
             <div class="guide-columns">
               <div>
                 <strong>Windows</strong>
