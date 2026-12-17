@@ -875,23 +875,23 @@
     <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
       <div class="modal-card">
         <div class="modal-head">
-          <h2 id="helpModalTitle">Ayuda y atajos de teclado</h2>
+          <h2 id="helpModalTitle" data-i18n="help.title">Ayuda y atajos de teclado</h2>
           <button id="closeHelpModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
         </div>
         <div class="shortcuts-list">
-          <div class="shortcut-row"><span>Herramienta Selector (Cursor)</span><kbd>V</kbd></div>
-          <div class="shortcut-row"><span>Reproducir / Pausar</span><kbd>Espacio</kbd></div>
-          <div class="shortcut-row"><span>Deshacer último cambio</span><kbd id="shortcutUndoKey">Ctrl + Z</kbd></div>
-          <div class="shortcut-row"><span>Rehacer cambio</span><kbd id="shortcutRedoKey">Ctrl + Y</kbd></div>
-          <div class="shortcut-row"><span>Retroceder / Avanzar 5 s</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
-          <div class="shortcut-row"><span>Comparar Antes / Después</span><kbd>C</kbd></div>
-          <div class="shortcut-row"><span>Silenciar / Activar audio</span><kbd>M</kbd></div>
-          <div class="shortcut-row"><span>Restablecer ajustes</span><kbd>R</kbd></div>
-          <div class="shortcut-row"><span>Ir a pestaña Exportar</span><kbd>E</kbd></div>
-          <div class="shortcut-row"><span>Abrir / Cerrar esta ayuda</span><kbd>?</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scSelector">Herramienta Selector (Cursor)</span><kbd>V</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scPlay">Reproducir / Pausar</span><kbd data-i18n="help.scSpace">Espacio</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scUndo">Deshacer último cambio</span><kbd id="shortcutUndoKey">Ctrl + Z</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scRedo">Rehacer cambio</span><kbd id="shortcutRedoKey">Ctrl + Y</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scSeek">Retroceder / Avanzar 5 s</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+          <div class="shortcut-row"><span data-i18n="help.scCompare">Comparar Antes / Después</span><kbd>C</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scMute">Silenciar / Activar audio</span><kbd>M</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scReset">Restablecer ajustes</span><kbd>R</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scExport">Ir a pestaña Exportar</span><kbd>E</kbd></div>
+          <div class="shortcut-row"><span data-i18n="help.scHelp">Abrir / Cerrar esta ayuda</span><kbd>?</kbd></div>
         </div>
-        <p class="modal-tip">
-          Usa <strong>Márgenes seguros</strong> en Ajustes para verificar qué áreas tapan TikTok, Instagram Reels o YouTube antes de exportar.
+        <p class="modal-tip" data-i18n="help.tip">
+          Usa Márgenes seguros en Ajustes para verificar qué áreas tapan TikTok, Instagram Reels o YouTube antes de exportar.
         </p>
       </div>
     </div>
@@ -939,12 +939,12 @@
       <div class="modal-card upgrade-card">
         <div class="modal-head">
           <div>
-            <p class="eyebrow">APOYA EL DESARROLLO DE PANGEA STUDIO</p>
-            <h2 id="upgradeModalTitle">Desbloquea Pangea Video Studio Pro</h2>
+            <p class="eyebrow" data-i18n="upgrade.eyebrow">APOYA EL DESARROLLO DE PANGEA STUDIO</p>
+            <h2 id="upgradeModalTitle" data-i18n="upgrade.title">Desbloquea Pangea Video Studio Pro</h2>
           </div>
           <button id="closeUpgradeModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
         </div>
-        <p id="upgradeLead" class="modal-lead">
+        <p id="upgradeLead" class="modal-lead" data-i18n="upgrade.lead">
           Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.
         </p>
 
@@ -955,58 +955,59 @@
             type="text"
             maxlength="32"
             placeholder="¿Tienes un código de descuento?"
+            data-i18n-placeholder="upgrade.couponPlaceholder"
             aria-label="Código de descuento"
           />
-          <span class="coupon-hint">Se aplicará en Polar al suscribirte</span>
+          <span class="coupon-hint" data-i18n="upgrade.couponHint">Se aplicará en Polar al suscribirte</span>
         </div>
 
         <div class="pricing-grid">
           <article class="pricing-card">
-            <span class="pricing-tag">Flexible</span>
-            <h3>Pro Mensual</h3>
-            <div class="price-line"><strong>$4.99</strong><span>/ mes</span></div>
-            <small>Cancela cuando quieras · Pago seguro global vía Polar</small>
+            <span class="pricing-tag" data-i18n="upgrade.monthlyTag">Flexible</span>
+            <h3 data-i18n="upgrade.monthlyTitle">Pro Mensual</h3>
+            <div class="price-line"><strong>$4.99</strong><span data-i18n="upgrade.perMonth">/ mes</span></div>
+            <small data-i18n="upgrade.monthlySub">Cancela cuando quieras · Pago seguro global vía Polar</small>
             <ul>
-              <li>✓ Renders ilimitados hasta 4K</li>
-              <li>✓ IA Real-ESRGAN 4× local + LUTs 3D</li>
-              <li>✓ 20 filtros CapCut, 9 efectos, 13 lentes y lotes</li>
-              <li>✓ 1 dispositivo activo a la vez</li>
+              <li data-i18n="upgrade.m1">✓ Renders ilimitados hasta 4K</li>
+              <li data-i18n="upgrade.m2">✓ IA Real-ESRGAN 4× local + LUTs 3D</li>
+              <li data-i18n="upgrade.m3">✓ 20 filtros CapCut, 9 efectos, 13 lentes y lotes</li>
+              <li data-i18n="upgrade.m4">✓ 1 dispositivo activo a la vez</li>
             </ul>
-            <button id="buyMonthlyBtn" class="outline-btn full-width" type="button">Suscribirme $4.99/mes</button>
+            <button id="buyMonthlyBtn" class="outline-btn full-width" type="button" data-i18n="upgrade.buyMonthly">Suscribirme $4.99/mes</button>
           </article>
 
           <article class="pricing-card featured">
-            <span class="pricing-tag best">Ahorra 33% · Recomendado</span>
-            <h3>Pro Anual</h3>
-            <div class="price-line"><strong>$39.99</strong><span>/ año</span></div>
-            <small>Equivale a <b>$3.33/mes</b> · Apoya un año de desarrollo</small>
+            <span class="pricing-tag best" data-i18n="upgrade.annualTag">Ahorra 33% · Recomendado</span>
+            <h3 data-i18n="upgrade.annualTitle">Pro Anual</h3>
+            <div class="price-line"><strong>$39.99</strong><span data-i18n="upgrade.perYear">/ año</span></div>
+            <small data-i18n="upgrade.annualSub">Equivale a $3.33/mes · Apoya un año de desarrollo</small>
             <ul>
-              <li>✓ Todo lo del plan Pro Mensual</li>
-              <li>✓ Hasta 2 dispositivos en simultáneo</li>
-              <li>✓ Marca propia + colores adaptativos en la UI</li>
-              <li>✓ Actualizaciones Web + Mac + Windows</li>
-              <li>✓ Próximamente: Cortes automáticos inteligentes</li>
+              <li data-i18n="upgrade.a1">✓ Todo lo del plan Pro Mensual</li>
+              <li data-i18n="upgrade.a2">✓ Hasta 2 dispositivos en simultáneo</li>
+              <li data-i18n="upgrade.a3">✓ Marca propia + colores adaptativos en la UI</li>
+              <li data-i18n="upgrade.a4">✓ Actualizaciones Web + Mac + Windows</li>
+              <li data-i18n="upgrade.a5">✓ Próximamente: Cortes automáticos inteligentes</li>
             </ul>
-            <button id="buyAnnualBtn" class="primary-btn full-width" type="button">Suscribirme $39.99/año ↗</button>
+            <button id="buyAnnualBtn" class="primary-btn full-width" type="button" data-i18n="upgrade.buyAnnual">Suscribirme $39.99/año ↗</button>
           </article>
         </div>
 
         <section class="pro-upcoming-card" aria-label="Próximamente en Pangea Pro">
           <div class="pro-upcoming-head">
-            <span class="pro-upcoming-eyebrow">✦ PRÓXIMAMENTE EN PANGEA PRO</span>
-            <small>Nuevas integraciones paulatinas incluidas al unirte hoy</small>
+            <span class="pro-upcoming-eyebrow" data-i18n="upgrade.upcomingEyebrow">✦ PRÓXIMAMENTE EN PANGEA PRO</span>
+            <small data-i18n="upgrade.upcomingSub">Nuevas integraciones paulatinas incluidas al unirte hoy</small>
           </div>
           <ul class="pro-upcoming-list">
-            <li><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg> Subtítulos automáticos con IA local (.SRT)</li>
-            <li><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg> Cortes automáticos inteligentes (silencios y escenas) <span class="pro-inline-tag">PRO ANUAL</span></li>
+            <li><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg> <span data-i18n="upgrade.up1">Subtítulos automáticos con IA local (.SRT)</span></li>
+            <li><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg> <span data-i18n="upgrade.up2">Cortes automáticos inteligentes (silencios y escenas)</span> <span class="pro-inline-tag">PRO ANUAL</span></li>
           </ul>
         </section>
 
         <section id="proBrandSection" class="pro-brand-section">
           <div class="pro-brand-info">
-            <span class="pro-brand-badge">★ EXCLUSIVO PRO ANUAL</span>
-            <h3>Personaliza el logo con tu propia marca</h3>
-            <p>
+            <span class="pro-brand-badge" data-i18n="upgrade.brandBadge">★ EXCLUSIVO PRO ANUAL</span>
+            <h3 data-i18n="upgrade.brandTitle">Personaliza el logo con tu propia marca</h3>
+            <p data-i18n="upgrade.brandSub">
               Sube tu logo (PNG, SVG o WebP) para reemplazar el logo y adaptar los colores de la interfaz automáticamente a tu marca.
             </p>
             <div id="brandPaletteRow" class="brand-palette-row hidden">
@@ -1016,8 +1017,8 @@
           </div>
           <div class="pro-brand-actions">
             <img id="proBrandPreview" class="pro-brand-preview hidden" alt="Vista previa de marca" />
-            <button id="uploadBrandLogoBtn" class="outline-btn" type="button">Subir logo</button>
-            <button id="clearBrandLogoBtn" class="text-btn hidden" type="button">Restaurar Pangea</button>
+            <button id="uploadBrandLogoBtn" class="outline-btn" type="button" data-i18n="upgrade.uploadLogo">Subir logo</button>
+            <button id="clearBrandLogoBtn" class="text-btn hidden" type="button" data-i18n="upgrade.clearLogo">Restaurar Pangea</button>
           </div>
         </section>
 

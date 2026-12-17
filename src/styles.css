@@ -4311,6 +4311,7 @@ body:not(.ui-classic) .sidebar .local-card span:not(.status-dot),
 body:not(.ui-classic) .sidebar .help span,
 body:not(.ui-classic) .sidebar .ui-mode-btn span {
   width: auto !important;
+  margin-left: 0 !important;
   text-align: center;
   line-height: 1.1;
 }
