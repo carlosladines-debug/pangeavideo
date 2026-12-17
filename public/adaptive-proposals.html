@@ -1,0 +1,1437 @@
+<!doctype html>
+<html lang="es" data-theme="original">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pangea Video Studio · Adaptive Canvas (Original, Mejorada 1 y Mejorada 2)</title>
+    <style>
+      :root {
+        --bg: #0c0a0b;
+        --panel: #151213;
+        --panel2: #1d181a;
+        --line: #2e2527;
+        --ink: #f6f1ef;
+        --muted: #9f9291;
+        --brand: #ed2f00;
+        --brand-soft: rgba(237, 47, 0, 0.16);
+        --ok: #2eb872;
+        --cyan: #06b6d4;
+        --purple: #8b5cf6;
+        --amber: #f59e0b;
+        --pink: #ec4899;
+      }
+
+      :root[data-theme='black'] {
+        --bg: #000000;
+        --panel: #080808;
+        --panel2: #111111;
+        --line: #222222;
+      }
+
+      :root[data-theme='light'] {
+        --bg: #f3efed;
+        --panel: #ffffff;
+        --panel2: #f6f1ef;
+        --line: #dfd7d4;
+        --ink: #171415;
+        --muted: #6e6463;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #060505;
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+        overflow: hidden;
+      }
+
+      .pres-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 9px 16px;
+        background: #0a0809;
+        border-bottom: 1px solid #2a2224;
+        color: #f6f1ef;
+      }
+
+      .pres-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .pres-badge {
+        font: 700 10px ui-monospace, monospace;
+        padding: 3px 9px;
+        border-radius: 99px;
+        background: rgba(237, 47, 0, 0.16);
+        color: #ff6944;
+        border: 1px solid rgba(237, 47, 0, 0.45);
+      }
+
+      .pres-tabs {
+        display: flex;
+        gap: 6px;
+      }
+
+      .opt-btn {
+        border: 1px solid #2f2729;
+        background: #171314;
+        color: #a49897;
+        padding: 7px 14px;
+        border-radius: 9px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+
+      .opt-btn:hover {
+        color: #fff;
+        border-color: #514245;
+      }
+
+      .opt-btn.active {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: #fff;
+        box-shadow: 0 4px 18px rgba(237, 47, 0, 0.38);
+      }
+
+      .pres-desc {
+        font-size: 11px;
+        color: #9e9190;
+        max-width: 390px;
+        text-align: right;
+        line-height: 1.3;
+      }
+
+      .stage-host {
+        height: calc(100vh - 51px);
+        padding: 10px;
+      }
+
+      .app-shell {
+        height: 100%;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: var(--bg);
+        color: var(--ink);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+      }
+
+      /* Topbar */
+      .app-topbar {
+        height: 48px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-lockup img {
+        height: 20px;
+        width: auto;
+        display: block;
+      }
+
+      :root[data-theme='light'] .brand-lockup img {
+        filter: invert(1) hue-rotate(180deg) contrast(1.1);
+      }
+
+      .brand-sep {
+        width: 1px;
+        height: 18px;
+        background: var(--line);
+      }
+
+      .brand-sub {
+        font: 800 9px/1.15 sans-serif;
+        letter-spacing: 1.5px;
+      }
+
+      .brand-sub small {
+        display: block;
+        color: var(--brand);
+        letter-spacing: 1.9px;
+      }
+
+      .top-center {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .proj-pill {
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 11px;
+        border-radius: 8px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .top-right {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font: 700 10px ui-monospace, monospace;
+        padding: 5px 10px;
+        border-radius: 99px;
+        border: 1px solid rgba(46, 184, 114, 0.45);
+        background: rgba(46, 184, 114, 0.12);
+        color: var(--ok);
+      }
+
+      .meta-pill {
+        font: 600 10px ui-monospace, monospace;
+        padding: 5px 9px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+      }
+
+      .theme-group {
+        display: inline-flex;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 2px;
+        gap: 2px;
+      }
+
+      .theme-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 4px 8px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+
+      .theme-btn.active {
+        background: var(--brand);
+        color: #fff;
+      }
+
+      .btn-export {
+        background: var(--brand);
+        color: #fff;
+        border: 0;
+        padding: 6px 14px;
+        border-radius: 7px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .app-body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+      }
+
+      /* Mini 56px Rail */
+      .mini-rail {
+        width: 56px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 10px 6px;
+        gap: 7px;
+        flex-shrink: 0;
+      }
+
+      .rail-btn {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+
+      .rail-btn span {
+        font-size: 8px;
+        font-weight: 600;
+      }
+
+      .rail-btn.active {
+        background: var(--brand-soft);
+        border-color: rgba(237, 47, 0, 0.45);
+        color: var(--brand);
+      }
+
+      /* Left Unified Library */
+      .left-lib {
+        width: 280px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        transition: width 0.2s ease, opacity 0.2s ease;
+      }
+
+      .left-lib.collapsed {
+        width: 0;
+        opacity: 0;
+        border-right: 0;
+        overflow: hidden;
+      }
+
+      .lib-search {
+        padding: 8px 10px 0;
+      }
+
+      .lib-search input {
+        width: 100%;
+        padding: 6px 9px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 11px;
+        outline: none;
+      }
+
+      .lib-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .lib-tab {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 6px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+        text-align: center;
+      }
+
+      .lib-tab.active {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--ink);
+      }
+
+      .lib-scroll {
+        flex: 1;
+        min-height: 0;
+        padding: 10px;
+        overflow-y: auto;
+      }
+
+      .media-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .m-card {
+        border-radius: 9px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        overflow: hidden;
+        cursor: pointer;
+        transition: transform 0.14s ease, border-color 0.14s ease;
+      }
+
+      .m-card:hover {
+        transform: translateY(-1px);
+        border-color: var(--brand);
+      }
+
+      .m-thumb {
+        height: 62px;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .m-badge {
+        align-self: flex-start;
+        font: 700 8px ui-monospace, monospace;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+      }
+
+      .m-dur {
+        align-self: flex-end;
+        font: 600 9px ui-monospace, monospace;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #f6f1ef;
+      }
+
+      .m-name {
+        padding: 5px 7px;
+        font-size: 10px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sub-style-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .sub-card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #100d0e;
+        padding: 11px 6px;
+        text-align: center;
+        cursor: pointer;
+      }
+
+      .sub-card.active {
+        border-color: var(--brand);
+        box-shadow: 0 0 0 1px var(--brand);
+      }
+
+      /* Center Area */
+      .center-col {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .viewer-zone {
+        flex: 1;
+        min-height: 0;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .viewer-zone::before {
+        content: '';
+        position: absolute;
+        width: 440px;
+        height: 440px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(237, 47, 0, 0.2), rgba(139, 92, 246, 0.1), transparent 70%);
+        filter: blur(28px);
+        pointer-events: none;
+      }
+
+      .viewer-zone.m2::before {
+        width: 520px;
+        height: 520px;
+        background: radial-gradient(circle, rgba(237, 47, 0, 0.24), rgba(6, 182, 212, 0.12), transparent 70%);
+      }
+
+      .stage-wrap {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        z-index: 1;
+      }
+
+      .video-stage {
+        height: 100%;
+        max-height: 292px;
+        aspect-ratio: 9 / 16;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: linear-gradient(165deg, #2d1b18 0%, #171216 55%, #0c0b0c 100%);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 12px 10px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.62);
+      }
+
+      .video-stage.landscape {
+        aspect-ratio: 16 / 9;
+        max-height: 265px;
+      }
+
+      .split-compare-line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 2px;
+        background: #fff;
+        z-index: 5;
+      }
+
+      .split-compare-line::after {
+        content: 'ORIGINAL | 4K IA';
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        font: 700 8px ui-monospace, monospace;
+        background: rgba(0, 0, 0, 0.8);
+        color: #fff;
+        padding: 2px 7px;
+        border-radius: 99px;
+      }
+
+      .safe-frame {
+        position: absolute;
+        inset: 14% 8% 22% 8%;
+        border: 1px dashed rgba(6, 182, 212, 0.55);
+        border-radius: 6px;
+        pointer-events: none;
+      }
+
+      .img-sticker-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 4;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: rgba(237, 47, 0, 0.88);
+        color: #fff;
+        font: 800 9px ui-monospace, monospace;
+        border: 1px dashed rgba(255, 255, 255, 0.6);
+      }
+
+      .subject-sil {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        transform: translate(-50%, -50%);
+        width: 72px;
+        height: 110px;
+        border-radius: 40px 40px 18px 18px;
+        background: radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.25), rgba(237, 47, 0, 0.2));
+        border: 1.5px solid rgba(237, 47, 0, 0.75);
+      }
+
+      .sub-pill {
+        position: relative;
+        z-index: 3;
+        margin-top: auto;
+        align-self: center;
+        background: rgba(9, 8, 9, 0.84);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        color: #fff;
+      }
+
+      .sub-pill b {
+        color: #facc15;
+      }
+
+      .floating-capsule {
+        position: relative;
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 99px;
+        background: rgba(21, 18, 19, 0.9);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      :root[data-theme='light'] .floating-capsule {
+        background: rgba(255, 255, 255, 0.94);
+        border-color: var(--line);
+      }
+
+      .q-chip {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 4px 9px;
+        border-radius: 99px;
+        cursor: pointer;
+      }
+
+      .q-chip.hot {
+        border-color: rgba(237, 47, 0, 0.55);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .q-chip.ctx {
+        border-color: rgba(6, 182, 212, 0.5);
+        background: rgba(6, 182, 212, 0.12);
+        color: var(--cyan);
+      }
+
+      .player-row {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 720px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 600 11px ui-monospace, monospace;
+        color: var(--muted);
+      }
+
+      .play-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        cursor: pointer;
+      }
+
+      .scrub {
+        flex: 1;
+        height: 4px;
+        border-radius: 99px;
+        background: var(--line);
+        overflow: hidden;
+      }
+
+      .scrub-in {
+        height: 100%;
+        background: var(--brand);
+      }
+
+      /* Timeline Dock */
+      .timeline-dock {
+        height: 236px;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+
+      .tl-head {
+        height: 36px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 10px;
+      }
+
+      .tl-tool {
+        padding: 4px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .tl-tool.on {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .energy-minimap {
+        height: 18px;
+        margin: 5px 12px 0 98px;
+        border-radius: 5px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        padding: 2px 4px;
+      }
+
+      .energy-bar {
+        flex: 1;
+        border-radius: 2px;
+        background: rgba(46, 184, 114, 0.65);
+      }
+
+      .energy-bar.silent {
+        background: rgba(237, 47, 0, 0.55);
+      }
+
+      .tl-body {
+        flex: 1;
+        padding: 6px 12px 10px;
+        overflow: auto;
+        position: relative;
+      }
+
+      .tl-ruler {
+        display: flex;
+        margin-left: 86px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 3px;
+        font: 600 9px ui-monospace, monospace;
+        color: var(--muted);
+        position: relative;
+      }
+
+      .tl-ruler span {
+        flex: 1;
+      }
+
+      .scene-pin {
+        position: absolute;
+        top: 0;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--amber);
+        box-shadow: 0 0 6px var(--amber);
+      }
+
+      .tl-tracks {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        position: relative;
+      }
+
+      .playhead {
+        position: absolute;
+        top: -22px;
+        bottom: 0;
+        width: 2px;
+        background: var(--brand);
+        z-index: 6;
+        pointer-events: none;
+      }
+
+      .t-row {
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .t-hdr {
+        width: 78px;
+        font: 700 9px ui-monospace, monospace;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        flex-shrink: 0;
+      }
+
+      .t-lane {
+        flex: 1;
+        height: 100%;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .t-clip {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        border-radius: 5px;
+        padding: 0 8px;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+
+      .t-clip.sel {
+        border: 1.5px solid #fff;
+        box-shadow: 0 0 0 1px var(--brand);
+      }
+
+      /* Right Inspector */
+      .inspector {
+        width: 292px;
+        border-left: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        transition: width 0.2s ease, opacity 0.2s ease;
+      }
+
+      .inspector.collapsed {
+        width: 0;
+        opacity: 0;
+        border-left: 0;
+        overflow: hidden;
+      }
+
+      .insp-head {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 11px;
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .insp-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .acc {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel2);
+        overflow: hidden;
+      }
+
+      .acc-hdr {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        padding: 8px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        cursor: pointer;
+      }
+
+      .acc-body {
+        padding: 0 10px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .acc.closed .acc-body {
+        display: none;
+      }
+
+      .kv {
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .kv b {
+        color: var(--ink);
+        font-family: ui-monospace, monospace;
+      }
+
+      .slider-real {
+        width: 100%;
+        accent-color: var(--brand);
+      }
+
+      /* Simulated Secondary Rail Views (Projects / Batch / Gallery / Resources) */
+      .sim-view {
+        flex: 1;
+        padding: 20px;
+        overflow-y: auto;
+      }
+
+      .sim-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 14px;
+      }
+
+      .sim-card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="pres-bar">
+      <div class="pres-brand">
+        <span>Pangea Video Studio · Adaptive Canvas</span>
+        <span class="pres-badge">SIMULACIÓN COMPLETA v2</span>
+      </div>
+      <div class="pres-tabs">
+        <button class="opt-btn active" data-opt="ORIG">Original (Adaptive Canvas)</button>
+        <button class="opt-btn" data-opt="M1">Mejorada 1 · Studio Pro</button>
+        <button class="opt-btn" data-opt="M2">Mejorada 2 · Cinema Flow</button>
+      </div>
+      <div id="presDesc" class="pres-desc"></div>
+    </header>
+
+    <main id="stageHost" class="stage-host"></main>
+
+    <script>
+      const state = {
+        opt: 'ORIG',
+        theme: 'original',
+        railView: 'editor', // editor | projects | batch | gallery | resources
+        libTab: 'Medios',
+        search: '',
+        selectedKind: 'video', // video | image | audio | subtitle
+        selectedClip: 'Producto_4K.mp4',
+        focusMode: false,
+        compareOn: false,
+        safeZoneOn: true,
+        previewQual: '100%',
+        playing: true,
+        playheadPct: 36,
+        aspect: '9:16',
+        subIdx: 0,
+        isoNoise: 32,
+        stabilize: 55,
+        rnnoise: 80,
+      };
+
+      const SUB_LINES = [
+        'Edición <b>100% local</b> en tu PC',
+        'IA 4K + <b>Subtítulos</b> dinámicos',
+        'Voz limpia con <b>RNNoise</b>',
+      ];
+
+      const DESCS = {
+        ORIG: 'Base Adaptive Canvas: rail 56 px + resplandor ambiental + barra contextual por clip + Modo Enfoque.',
+        M1: 'Mejorada 1 (Studio Pro): suma buscador ⌘K en librería + minimapa de energía de voz y silencios + pines de escena en regla.',
+        M2: 'Mejorada 2 (Cinema Flow): suma comparador Antes/4K IA en vivo + soporte completo de imágenes JPG/PNG/WebP + cards visuales de subtítulos.',
+      };
+
+      function renderLibraryBody() {
+        if (state.libTab === 'Subtítulos') {
+          return `
+            <button class="btn-export" style="width:100%">✦ Transcribir voz (Whisper Local)</button>
+            <div class="sub-style-grid">
+              <div class="sub-card active"><span style="font:900 12px sans-serif;color:#facc15">WORD POP</span></div>
+              <div class="sub-card"><span style="font:800 11px sans-serif;background:#ed2f00;color:#fff;padding:2px 6px;border-radius:4px">KARAOKE</span></div>
+              <div class="sub-card"><span style="font:600 11px serif;letter-spacing:1.4px;color:#f6f1ef">CINE CLEAN</span></div>
+              <div class="sub-card"><span style="font:800 12px sans-serif;color:#38bdf8;text-shadow:0 0 8px #38bdf8">NEÓN GLOW</span></div>
+            </div>
+            <div class="acc" style="margin-top:8px"><div class="acc-hdr"><span>Líneas editables (3)</span></div>
+              <div class="acc-body">
+                <div class="kv"><span>00:00–00:04</span><b>Edición 100% local</b></div>
+                <div class="kv"><span>00:04–00:09</span><b>IA 4K + Subtítulos</b></div>
+                <div class="kv"><span>00:09–00:14</span><b>Voz limpia RNNoise</b></div>
+              </div>
+            </div>`;
+        }
+        if (state.libTab === 'Transic.') {
+          const list = [
+            ['Disolución', '#8b5cf6'],
+            ['Deslizamiento', '#06b6d4'],
+            ['Zoom suave', '#f59e0b'],
+            ['Barrido', '#10b981'],
+            ['Flash', '#f43f5e'],
+            ['Glitch', '#ec4899'],
+          ];
+          return `<div class="media-grid">${list
+            .map(
+              ([n, c]) =>
+                `<div class="m-card"><div class="m-thumb" style="height:46px;background:linear-gradient(135deg,${c}44,#151213)"><span class="m-tag" style="background:${c}">${n}</span></div></div>`
+            )
+            .join('')}</div>`;
+        }
+        if (state.libTab === 'Filtros') {
+          return `<div class="media-grid">
+            <div class="m-card"><div class="m-thumb" style="height:50px;background:linear-gradient(135deg,#0f766e,#111827)"><span class="m-tag">Teal & Orange</span></div></div>
+            <div class="m-card"><div class="m-thumb" style="height:50px;background:linear-gradient(135deg,#92400e,#1c1917)"><span class="m-tag">Kodak 2383</span></div></div>
+            <div class="m-card"><div class="m-thumb" style="height:50px;background:linear-gradient(135deg,#4c1d95,#111827)"><span class="m-tag">Cine Frío</span></div></div>
+            <div class="m-card"><div class="m-thumb" style="height:50px;background:linear-gradient(135deg,#7f1d1d,#111827)"><span class="m-tag">LUT .cube</span></div></div>
+          </div>`;
+        }
+        if (state.libTab === 'Efectos') {
+          return `<div class="media-grid">
+            <div class="m-card"><div class="m-thumb" style="height:48px;background:#1e191b"><span class="m-tag">Anamórfico</span></div></div>
+            <div class="m-card"><div class="m-thumb" style="height:48px;background:#1e191b"><span class="m-tag">VHS Retro</span></div></div>
+            <div class="m-card"><div class="m-thumb" style="height:48px;background:#1e191b"><span class="m-tag">Halation 35mm</span></div></div>
+            <div class="m-card"><div class="m-thumb" style="height:48px;background:#1e191b"><span class="m-tag">Fisheye</span></div></div>
+          </div>`;
+        }
+        if (state.libTab === 'IA Cortes') {
+          return `
+            <div class="acc"><div class="acc-hdr"><span>Silencios inteligentes</span><span>7 hallados</span></div>
+              <div class="acc-body">
+                <div class="kv"><span>Umbral de voz</span><b>-36 dB</b></div>
+                <div class="kv"><span>Tiempo ahorrado</span><b style="color:var(--ok)">-4.8 seg</b></div>
+                <button class="btn-export" style="width:100%">✂ Aplicar cortes automáticos</button>
+              </div>
+            </div>
+            <div class="acc" style="margin-top:8px"><div class="acc-hdr"><span>Detección de escenas</span><span>4 planos</span></div>
+              <div class="acc-body">
+                <button class="q-chip hot" style="width:100%">Dividir por cambios de cámara</button>
+              </div>
+            </div>`;
+        }
+
+        const media = [
+          { tag: 'MP4 4K', dur: '00:18', name: 'Intro_Estudio.mp4', kind: 'video', bg: 'linear-gradient(145deg,#3e1e17,#161112)' },
+          { tag: 'MP4 4K', dur: '00:12', name: 'Producto_4K.mp4', kind: 'video', bg: 'linear-gradient(145deg,#17334f,#111419)' },
+          { tag: 'PNG', dur: '00:08', name: 'Logo_Marca.png', kind: 'image', bg: 'linear-gradient(145deg,#5a1b11,#171113)' },
+          { tag: 'JPG / WEBP', dur: '00:06', name: 'Banner_Oferta.webp', kind: 'image', bg: 'linear-gradient(145deg,#432818,#161210)' },
+          { tag: 'WAV', dur: '00:30', name: 'Voz_Principal.wav', kind: 'audio', bg: 'linear-gradient(145deg,#133b25,#0f1612)' },
+          { tag: 'MP3', dur: '00:45', name: 'Beat_Navidad.mp3', kind: 'audio', bg: 'linear-gradient(145deg,#3c2b12,#17130d)' },
+        ].filter((m) => !state.search || m.name.toLowerCase().includes(state.search.toLowerCase()));
+
+        return `<div class="media-grid">${media
+          .map(
+            (m) => `
+          <div class="m-card" data-clip="${m.name}" data-kind="${m.kind}">
+            <div class="m-thumb" style="background:${m.bg}">
+              <span class="m-badge">${m.tag}</span>
+              <span class="m-dur">${m.dur}</span>
+            </div>
+            <div class="m-name">${m.name}</div>
+          </div>`
+          )
+          .join('')}</div>`;
+      }
+
+      function renderContextualBar() {
+        const prefix =
+          state.selectedKind === 'audio'
+            ? `<span class="q-chip ctx">AUDIO</span>
+               <span class="q-chip hot">🔇 RNNoise (${state.rnnoise}%)</span>
+               <span class="q-chip hot">✂ Cortar silencios</span>`
+            : state.selectedKind === 'image'
+              ? `<span class="q-chip ctx">IMAGEN (PNG/JPG/WebP)</span>
+                 <span class="q-chip hot">📐 Posición y escala</span>
+                 <span class="q-chip">◐ Opacidad 100%</span>`
+              : state.selectedKind === 'subtitle'
+                ? `<span class="q-chip ctx">SUBTÍTULO</span>
+                   <span class="q-chip hot">✦ Estilo Word Pop</span>
+                   <span class="q-chip">🎨 Color #FACC15</span>`
+                : `<span class="q-chip ctx">VIDEO 4K</span>
+                   <span class="q-chip hot">🎥 Estabilizar (${state.stabilize}%)</span>
+                   <span class="q-chip hot">🎞 Grano ISO (${state.isoNoise}%)</span>
+                   <span class="q-chip">◎ Seguir sujeto</span>`;
+
+        const extra =
+          state.opt === 'M2'
+            ? `<button class="q-chip ${state.compareOn ? 'hot' : ''}" id="toggleCompareBtn" type="button">◫ Comparar 4K</button>`
+            : '';
+
+        return `<div class="floating-capsule">${prefix}${extra}</div>`;
+      }
+
+      function renderSecondaryView() {
+        if (state.railView === 'projects') {
+          return `<div class="sim-view"><h2>Mis Proyectos (.pangea)</h2><div class="sim-grid">
+            <div class="sim-card"><strong>Campaña Navidad 2026</strong><small style="color:var(--muted)">6 clips · 5 canales · 9:16</small><button class="btn-export" data-back-editor="1">Abrir en Editor</button></div>
+            <div class="sim-card"><strong>Podcast Ep. 14</strong><small style="color:var(--muted)">4 clips · RNNoise activo</small><button class="q-chip" data-back-editor="1">Abrir</button></div>
+            <div class="sim-card"><strong>Tutorial Producto</strong><small style="color:var(--muted)">16:9 · 4K IA</small><button class="q-chip" data-back-editor="1">Abrir</button></div>
+          </div></div>`;
+        }
+        if (state.railView === 'batch') {
+          return `<div class="sim-view"><h2>Procesamiento por Lotes (Cola 4K)</h2><div class="sim-grid">
+            <div class="sim-card"><strong>Reel_01.mp4</strong><span style="color:var(--ok)">✓ Listo (Real-ESRGAN 4×)</span></div>
+            <div class="sim-card"><strong>Reel_02.mp4</strong><span style="color:var(--amber)">⟳ Procesando 64%…</span></div>
+            <div class="sim-card"><strong>Reel_03.mp4</strong><span style="color:var(--muted)">En cola</span></div>
+          </div></div>`;
+        }
+        if (state.railView === 'gallery') {
+          return `<div class="sim-view"><h2>Galería Temporal (Capturas PNG)</h2><div class="sim-grid">
+            <div class="sim-card"><strong>Frame_00_08.png</strong><small style="color:var(--muted)">1080×1920 · Sin marca</small></div>
+            <div class="sim-card"><strong>Frame_00_14.png</strong><small style="color:var(--muted)">1080×1920 · Con LUT</small></div>
+          </div></div>`;
+        }
+        return `<div class="sim-view"><h2>Recursos y Diagnóstico Local</h2><div class="sim-grid">
+          <div class="sim-card"><strong>WebGL2 + WebGPU</strong><span style="color:var(--ok)">✓ Activo (GPU dedicada)</span></div>
+          <div class="sim-card"><strong>Real-ESRGAN 4× + Whisper</strong><span style="color:var(--ok)">✓ Modelos locales listos</span></div>
+          <div class="sim-card"><strong>RNNoise + Estabilizador</strong><span style="color:var(--ok)">✓ WASM + Shader activos</span></div>
+        </div></div>`;
+      }
+
+      function renderApp() {
+        document.getElementById('presDesc').textContent = DESCS[state.opt];
+        const collapsed = state.focusMode;
+
+        const mainContent =
+          state.railView !== 'editor'
+            ? renderSecondaryView()
+            : `
+              <aside class="left-lib ${collapsed ? 'collapsed' : ''}">
+                ${
+                  state.opt !== 'ORIG'
+                    ? `<div class="lib-search"><input id="libSearchInput" type="text" value="${state.search}" placeholder="⌘K Buscar medios, JPG, PNG, LUTs…" /></div>`
+                    : ''
+                }
+                <div class="lib-tabs">
+                  ${['Medios', 'Subtítulos', 'Transic.', 'Filtros', 'Efectos', 'IA Cortes']
+                    .map((t) => `<button class="lib-tab ${state.libTab === t ? 'active' : ''}" data-lib="${t}">${t}</button>`)
+                    .join('')}
+                </div>
+                <div class="lib-scroll">${renderLibraryBody()}</div>
+              </aside>
+
+              <div class="center-col">
+                <div class="viewer-zone ${state.opt === 'M2' ? 'm2' : ''}">
+                  <div class="stage-wrap">
+                    <div class="video-stage ${state.aspect === '16:9' ? 'landscape' : ''}">
+                      ${state.opt === 'M2' && state.compareOn ? '<div class="split-compare-line"></div>' : ''}
+                      ${state.safeZoneOn ? '<div class="safe-frame"></div>' : ''}
+                      <div class="img-sticker-badge">PNG / WEBP CAPA</div>
+                      <div class="subject-sil"></div>
+                      <div class="sub-pill">${SUB_LINES[state.subIdx % SUB_LINES.length]}</div>
+                    </div>
+                  </div>
+                  <div class="player-row">
+                    <button class="play-btn" id="playBtn" type="button">${state.playing ? '❚❚' : '▶'}</button>
+                    <div class="scrub"><div class="scrub-in" style="width:${state.playheadPct}%"></div></div>
+                    <span>00:${String(Math.round((state.playheadPct / 100) * 30)).padStart(2, '0')} / 00:30</span>
+                    <button class="q-chip" id="aspectBtn" type="button">${state.aspect}</button>
+                    <button class="q-chip" id="qualBtn" type="button">Preview ${state.previewQual}</button>
+                  </div>
+                  ${renderContextualBar()}
+                </div>
+
+                <div class="timeline-dock">
+                  <div class="tl-head">
+                    <span class="tl-tool on">🖱 Selector (V)</span>
+                    <span class="tl-tool">✂ Dividir</span>
+                    <span class="tl-tool on">🧲 Imán</span>
+                    <span class="tl-tool">+ Subtítulo</span>
+                    <span class="tl-tool">+ Imagen/Video</span>
+                    <span class="tl-tool">+ Audio</span>
+                    <span style="margin-left:auto;font:600 10px ui-monospace,monospace;color:var(--muted)">Haz clic en cualquier clip (Video, PNG, Audio, Subt)</span>
+                  </div>
+                  ${
+                    state.opt !== 'ORIG'
+                      ? `<div class="energy-minimap" title="Minimapa de energía de audio (rojo = silencios)">${[42, 80, 90, 62, 12, 10, 14, 86, 94, 68, 52, 14, 12, 88, 92, 60, 15, 11, 82, 95, 65, 48, 12, 85, 74]
+                          .map((h) => `<span class="energy-bar ${h < 20 ? 'silent' : ''}" style="height:${h}%"></span>`)
+                          .join('')}</div>`
+                      : ''
+                  }
+                  <div class="tl-body">
+                    <div class="tl-ruler">
+                      <span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span><span>00:30</span>
+                      ${
+                        state.opt !== 'ORIG'
+                          ? '<i class="scene-pin" style="left:19%"></i><i class="scene-pin" style="left:45%"></i><i class="scene-pin" style="left:71%"></i>'
+                          : ''
+                      }
+                    </div>
+                    <div class="tl-tracks">
+                      <div class="playhead" style="left:calc(86px + ${state.playheadPct}% * 0.85)"></div>
+                      <div class="t-row">
+                        <div class="t-hdr"><span>T1 Subt</span><span>👁 🔓</span></div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Subtítulo · Word Pop' ? 'sel' : ''}" data-clip="Subtítulo · Word Pop" data-kind="subtitle" style="left:2%;width:26%;background:#b45309">Edición 100% local</div>
+                          <div class="t-clip" data-clip="Subtítulo · Word Pop" data-kind="subtitle" style="left:30%;width:26%;background:#d97706">IA 4K + Subtítulos</div>
+                        </div>
+                      </div>
+                      <div class="t-row">
+                        <div class="t-hdr"><span>V2 Capa</span><span>👁 🔓</span></div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Logo_Marca.png' ? 'sel' : ''}" data-clip="Logo_Marca.png" data-kind="image" style="left:10%;width:22%;background:#9d174d"><span>Logo_Marca.png</span><span style="font-size:8px;background:rgba(0,0,0,0.45);padding:1px 4px;border-radius:4px">PNG</span></div>
+                          <div class="t-clip ${state.selectedClip === 'Luces_Bokeh.mp4' ? 'sel' : ''}" data-clip="Luces_Bokeh.mp4" data-kind="video" style="left:36%;width:24%;background:#6d28d9"><span>Luces_Bokeh.mp4</span><span style="font-size:8px;background:#ec4899;padding:1px 4px;border-radius:4px">glitch</span></div>
+                        </div>
+                      </div>
+                      <div class="t-row">
+                        <div class="t-hdr"><span>V1 Video</span><span>👁 🔓</span></div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Intro_Estudio.mp4' ? 'sel' : ''}" data-clip="Intro_Estudio.mp4" data-kind="video" style="left:0%;width:45%;background:#1e3a5f"><span>Intro_Estudio.mp4</span><span style="font-size:8px;background:#8b5cf6;padding:1px 4px;border-radius:4px">fade</span></div>
+                          <div class="t-clip ${state.selectedClip === 'Producto_4K.mp4' ? 'sel' : ''}" data-clip="Producto_4K.mp4" data-kind="video" style="left:45%;width:42%;background:#0f4c5c"><span>Producto_4K.mp4</span></div>
+                        </div>
+                      </div>
+                      <div class="t-row">
+                        <div class="t-hdr"><span>A1 Voz</span><span>🔊 🔓</span></div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Voz_Principal.wav' ? 'sel' : ''}" data-clip="Voz_Principal.wav" data-kind="audio" style="left:0%;width:87%;background:#14532d"><span>Voz_Principal.wav</span><span style="font-size:8px;background:rgba(0,0,0,0.45);padding:1px 4px;border-radius:4px">RNNoise ON</span></div>
+                        </div>
+                      </div>
+                      <div class="t-row">
+                        <div class="t-hdr"><span>A2 Músic</span><span>🔊 🔓</span></div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Beat_Navidad.mp3' ? 'sel' : ''}" data-clip="Beat_Navidad.mp3" data-kind="audio" style="left:0%;width:87%;background:#3f2e12"><span>Beat_Navidad.mp3 (-12 dB)</span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="inspector ${collapsed ? 'collapsed' : ''}">
+                <div class="insp-head">
+                  <span>Inspector · ${state.selectedClip}</span>
+                  <span style="color:var(--brand);font:700 9px ui-monospace,monospace">${state.selectedKind.toUpperCase()}</span>
+                </div>
+                <div class="insp-body">
+                  <div class="acc ${state.selectedKind === 'video' || state.selectedKind === 'image' ? '' : 'closed'}">
+                    <button class="acc-hdr" type="button"><span>Color, LUT & Mejora 4K</span><span>▼</span></button>
+                    <div class="acc-body">
+                      <div class="kv"><span>Exposición / Contraste</span><b>+8 / +14</b></div>
+                      <input class="slider-real" type="range" min="-100" max="100" value="14" />
+                    </div>
+                  </div>
+                  <div class="acc ${state.selectedKind === 'video' ? '' : 'closed'}">
+                    <button class="acc-hdr" type="button"><span>Estabilizador & Grano ISO</span><span>▼</span></button>
+                    <div class="acc-body">
+                      <div class="kv"><span>Estabilización WebGL2</span><b>${state.stabilize}%</b></div>
+                      <input class="slider-real" id="stabSlider" type="range" min="0" max="100" value="${state.stabilize}" />
+                      <div class="kv"><span>Reductor de Grano ISO</span><b>${state.isoNoise}%</b></div>
+                      <input class="slider-real" id="isoSlider" type="range" min="0" max="100" value="${state.isoNoise}" />
+                    </div>
+                  </div>
+                  <div class="acc ${state.selectedKind === 'image' ? '' : 'closed'}">
+                    <button class="acc-hdr" type="button"><span>Imagen (JPG / PNG / WebP)</span><span>▼</span></button>
+                    <div class="acc-body">
+                      <div class="kv"><span>Escala en mesa</span><b>34% · Esquina sup.</b></div>
+                      <div class="kv"><span>Opacidad</span><b>100%</b></div>
+                      <input class="slider-real" type="range" min="0" max="100" value="100" />
+                    </div>
+                  </div>
+                  <div class="acc ${state.selectedKind === 'audio' ? '' : 'closed'}">
+                    <button class="acc-hdr" type="button"><span>Audio & Reductor RNNoise</span><span>▼</span></button>
+                    <div class="acc-body">
+                      <div class="kv"><span>Limpieza de voz IA</span><b style="color:var(--ok)">${state.rnnoise}%</b></div>
+                      <input class="slider-real" id="rnnSlider" type="range" min="0" max="100" value="${state.rnnoise}" />
+                      <div class="kv"><span>Filtro paso-alto</span><b>80 Hz</b></div>
+                    </div>
+                  </div>
+                  <div class="acc ${state.selectedKind === 'subtitle' ? '' : 'closed'}">
+                    <button class="acc-hdr" type="button"><span>Subtítulos Dinámicos</span><span>▼</span></button>
+                    <div class="acc-body">
+                      <div class="kv"><span>Animación</span><b>Word Pop</b></div>
+                      <div class="kv"><span>Color resaltado</span><b style="color:#facc15">#FACC15</b></div>
+                    </div>
+                  </div>
+                  <div class="acc">
+                    <button class="acc-hdr" type="button"><span>Exportar (MP4 · MOV · GIF · WebM)</span><span>▼</span></button>
+                    <div class="acc-body">
+                      <div class="kv"><span>Salida</span><b>MP4 H.264 · 4K IA</b></div>
+                      <button class="btn-export" style="width:100%">Exportar proyecto ↗</button>
+                    </div>
+                  </div>
+                </div>
+              </aside>`;
+
+        document.getElementById('stageHost').innerHTML = `
+          <div class="app-shell">
+            <header class="app-topbar">
+              <div class="brand-lockup">
+                <img src="/assets/pangea-logo.png" alt="Pangea Studio" />
+                <span class="brand-sep"></span>
+                <span class="brand-sub">VIDEO<small>STUDIO</small></span>
+              </div>
+              <div class="top-center">
+                <span class="proj-pill">
+                  <span>Campaña Navidad 2026</span>
+                  <span style="font:700 9px ui-monospace,monospace;color:var(--brand)">${state.opt === 'ORIG' ? 'ORIGINAL' : state.opt === 'M1' ? 'MEJORADA 1' : 'MEJORADA 2'}</span>
+                </span>
+                <button class="q-chip ${state.focusMode ? 'hot' : ''}" id="focusModeBtn" type="button">${state.focusMode ? '⤢ Salir Enfoque' : '⛶ Modo Enfoque'}</button>
+              </div>
+              <div class="top-right">
+                <span class="meta-pill">⚡ 16% · Guardado local</span>
+                <span class="status-pill">🎄 ★ PRO ANUAL · Ho ho ho!</span>
+                <div class="theme-group">
+                  ${['original', 'black', 'light']
+                    .map((t) => `<button class="theme-btn ${state.theme === t ? 'active' : ''}" data-th="${t}">${t === 'original' ? 'Original' : t === 'black' ? 'Negro' : 'Blanco'}</button>`)
+                    .join('')}
+                </div>
+                <button class="btn-export" type="button">Exportar ↗</button>
+              </div>
+            </header>
+
+            <div class="app-body">
+              <nav class="mini-rail">
+                <button class="rail-btn ${state.railView === 'editor' ? 'active' : ''}" data-rail="editor" type="button">◉<span>Editor</span></button>
+                <button class="rail-btn ${state.railView === 'projects' ? 'active' : ''}" data-rail="projects" type="button">⌁<span>Proy.</span></button>
+                <button class="rail-btn ${state.railView === 'batch' ? 'active' : ''}" data-rail="batch" type="button">▧<span>Lotes</span></button>
+                <button class="rail-btn ${state.railView === 'gallery' ? 'active' : ''}" data-rail="gallery" type="button">▣<span>Galería</span></button>
+                <button class="rail-btn ${state.railView === 'resources' ? 'active' : ''}" data-rail="resources" type="button">⚙<span>Diagn.</span></button>
+              </nav>
+              ${mainContent}
+            </div>
+          </div>`;
+
+        document.querySelectorAll('[data-rail]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.railView = b.dataset.rail;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-back-editor]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.railView = 'editor';
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-lib]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.libTab = b.dataset.lib;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-th]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.theme = b.dataset.th;
+            document.documentElement.dataset.theme = state.theme;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-clip]').forEach((el) =>
+          el.addEventListener('click', () => {
+            state.selectedClip = el.dataset.clip;
+            state.selectedKind = el.dataset.kind || 'video';
+            renderApp();
+          })
+        );
+        document.querySelectorAll('.acc-hdr').forEach((h) =>
+          h.addEventListener('click', () => h.parentElement.classList.toggle('closed'))
+        );
+        document.getElementById('playBtn')?.addEventListener('click', () => {
+          state.playing = !state.playing;
+          renderApp();
+        });
+        document.getElementById('aspectBtn')?.addEventListener('click', () => {
+          state.aspect = state.aspect === '9:16' ? '16:9' : '9:16';
+          renderApp();
+        });
+        document.getElementById('qualBtn')?.addEventListener('click', () => {
+          state.previewQual = state.previewQual === '100%' ? '50%' : state.previewQual === '50%' ? '25%' : '100%';
+          renderApp();
+        });
+        document.getElementById('focusModeBtn')?.addEventListener('click', () => {
+          state.focusMode = !state.focusMode;
+          renderApp();
+        });
+        document.getElementById('toggleCompareBtn')?.addEventListener('click', () => {
+          state.compareOn = !state.compareOn;
+          renderApp();
+        });
+        document.getElementById('stabSlider')?.addEventListener('input', (e) => {
+          state.stabilize = Number(e.target.value);
+          renderApp();
+        });
+        document.getElementById('isoSlider')?.addEventListener('input', (e) => {
+          state.isoNoise = Number(e.target.value);
+          renderApp();
+        });
+        document.getElementById('rnnSlider')?.addEventListener('input', (e) => {
+          state.rnnoise = Number(e.target.value);
+          renderApp();
+        });
+        document.getElementById('libSearchInput')?.addEventListener('input', (e) => {
+          state.search = e.target.value;
+          renderApp();
+          const inp = document.getElementById('libSearchInput');
+          if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }
+        });
+      }
+
+      document.querySelectorAll('.opt-btn').forEach((b) =>
+        b.addEventListener('click', () => {
+          state.opt = b.dataset.opt;
+          document.querySelectorAll('.opt-btn').forEach((x) => x.classList.toggle('active', x.dataset.opt === state.opt));
+          renderApp();
+        })
+      );
+
+      setInterval(() => {
+        if (!state.playing || state.railView !== 'editor') return;
+        state.playheadPct = (state.playheadPct + 1.4) % 90;
+        state.subIdx = Math.floor(state.playheadPct / 20);
+        const ph = document.querySelector('.playhead');
+        const sc = document.querySelector('.scrub-in');
+        const sub = document.querySelector('.sub-pill');
+        if (ph) ph.style.left = `calc(86px + ${state.playheadPct}% * 0.85)`;
+        if (sc) sc.style.width = `${state.playheadPct}%`;
+        if (sub) sub.innerHTML = SUB_LINES[state.subIdx % SUB_LINES.length];
+      }, 420);
+
+      renderApp();
+    </script>
+  </body>
+</html>
