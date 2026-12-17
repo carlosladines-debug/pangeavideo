@@ -1238,7 +1238,7 @@ select {
   border-radius: 7px;
   padding: 6px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  z-index: 30;
+  z-index: 1200;
 }
 
 .dropdown-menu button {
@@ -4455,7 +4455,9 @@ body:not(.ui-classic) .topbar {
   justify-content: space-between;
   gap: 12px;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 60;
 }
 
 body:not(.ui-classic) .topbar-left-group {
