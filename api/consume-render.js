@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { metric } from '@vercel/functions';
 import {
   authenticateRequest,
@@ -34,40 +35,75 @@ export async function POST(request) {
 
     // Enforce active device limit (1 device for Free/Monthly, 2 devices for Pro Annual)
     const deviceId = extractDeviceId(request);
-    if (deviceId) {
-      const { data: profile } = await admin
-        .from('profiles')
-        .select('plan, subscription_status, active_devices')
-        .eq('id', user.id)
-        .maybeSingle();
-      if (profile) {
-        const maxDevices = getMaxConcurrentDevices(profile.plan, profile.subscription_status === 'active');
-        const deviceCheck = evaluateDeviceAccess({
-          activeDevices: profile.active_devices,
-          deviceId,
-          maxDevices,
-          register: false,
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('plan, subscription_status, active_devices, free_renders_remaining')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (deviceId && profile) {
+      const maxDevices = getMaxConcurrentDevices(profile.plan, profile.subscription_status === 'active');
+      const deviceCheck = evaluateDeviceAccess({
+        activeDevices: profile.active_devices,
+        deviceId,
+        maxDevices,
+        register: false,
+      });
+      if (!deviceCheck.allowed) {
+        metric('renders.consumed', 1, { outcome: 'device_limit' });
+        return Response.json(
+          {
+            allowed: false,
+            code: 'DEVICE_LIMIT_EXCEEDED',
+            maxDevices,
+            error:
+              maxDevices === 2
+                ? 'Se alcanzó el límite de 2 dispositivos simultáneos en Pro Anual. Vuelve a iniciar sesión en este equipo.'
+                : 'Se inició sesión en otro dispositivo. Tu plan permite 1 dispositivo activo a la vez.',
+          },
+          { status: 409, headers }
+        );
+      }
+      if (deviceCheck.changed) {
+        await admin
+          .from('profiles')
+          .update({ active_devices: deviceCheck.devices, updated_at: new Date().toISOString() })
+          .eq('id', user.id);
+      }
+    }
+
+    // Anti-abuse lock: prevent creating multiple free accounts from the same device or IP
+    const isProAccount = profile?.subscription_status === 'active';
+    if (!isProAccount && Number(profile?.free_renders_remaining ?? 0) > 0) {
+      const rawIp =
+        request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        request.headers.get('x-real-ip')?.trim() ||
+        '';
+      const trialKeys = [];
+      if (deviceId) trialKeys.push(`dev:${deviceId}`);
+      if (rawIp) {
+        const ipHash = createHash('sha256').update(`pvs-trial:${rawIp}`).digest('hex').slice(0, 32);
+        trialKeys.push(`ip:${ipHash}`);
+      }
+      if (trialKeys.length > 0) {
+        const { data: guardData, error: guardErr } = await admin.rpc('consume_trial_device_quota', {
+          p_keys: trialKeys,
+          p_user_id: user.id,
+          p_limit: 3,
         });
-        if (!deviceCheck.allowed) {
-          metric('renders.consumed', 1, { outcome: 'device_limit' });
+        if (guardErr) throw guardErr;
+        if (!guardData?.allowed) {
+          metric('renders.consumed', 1, { outcome: 'device_trial_blocked' });
           return Response.json(
             {
               allowed: false,
-              code: 'DEVICE_LIMIT_EXCEEDED',
-              maxDevices,
-              error:
-                maxDevices === 2
-                  ? 'Se alcanzó el límite de 2 dispositivos simultáneos en Pro Anual. Vuelve a iniciar sesión en este equipo.'
-                  : 'Se inició sesión en otro dispositivo. Tu plan permite 1 dispositivo activo a la vez.',
+              isPro: false,
+              remaining: 0,
+              code: 'DEVICE_TRIAL_EXHAUSTED',
+              error: 'Este dispositivo o red ya agotó los 3 renders gratuitos de prueba. Activa Pro para continuar.',
             },
-            { status: 409, headers }
+            { status: 402, headers }
           );
-        }
-        if (deviceCheck.changed) {
-          await admin
-            .from('profiles')
-            .update({ active_devices: deviceCheck.devices, updated_at: new Date().toISOString() })
-            .eq('id', user.id);
         }
       }
     }

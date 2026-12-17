@@ -4688,6 +4688,46 @@ async function seekExportVideoElement(el, timeSec) {
 }
 
 let exportCompositeCanvas = null;
+function drawTrialWatermark(ctx, w, h) {
+  if (!ctx || !w || !h) return;
+  const minDim = Math.min(w, h);
+  const fontSize = Math.max(12, Math.round(minDim * 0.026));
+  const padX = Math.round(fontSize * 0.85);
+  const padY = Math.round(fontSize * 0.45);
+  const margin = Math.max(14, Math.round(minDim * 0.032));
+  const label = 'Pangea Video Studio';
+
+  ctx.save();
+  ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  const textW = ctx.measureText(label).width;
+  const dotR = Math.max(3, Math.round(fontSize * 0.22));
+  const dotGap = Math.round(fontSize * 0.45);
+  const boxW = Math.round(padX * 2 + dotR * 2 + dotGap + textW);
+  const boxH = Math.round(fontSize + padY * 2);
+  const x = w - margin - boxW;
+  const y = h - margin - boxH;
+  const r = Math.round(boxH * 0.36);
+
+  ctx.fillStyle = 'rgba(15, 12, 13, 0.54)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, boxW, boxH, r);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = Math.max(1, Math.round(fontSize * 0.08));
+  ctx.stroke();
+
+  ctx.fillStyle = '#ed2f00';
+  ctx.beginPath();
+  ctx.arc(x + padX + dotR, y + boxH / 2, dotR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + padX + dotR * 2 + dotGap, y + boxH / 2 + 0.5);
+  ctx.restore();
+}
+
 function getTimelineExportHooks() {
   if (timelineClips.length === 0) return null;
   const totalDuration = getEffectiveTimelineDuration();
@@ -4843,7 +4883,16 @@ function getTimelineExportHooks() {
         }
       }
 
-      return overlapping.length > 1 || usedCompositeForTrans ? exportCompositeCanvas : outCanvas;
+      const needsWatermark = !billing.getState()?.isPro;
+      let resultCanvas = overlapping.length > 1 || usedCompositeForTrans ? exportCompositeCanvas : outCanvas;
+      if (needsWatermark && compCtx) {
+        if (resultCanvas !== exportCompositeCanvas) {
+          compCtx.drawImage(outCanvas, 0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
+          resultCanvas = exportCompositeCanvas;
+        }
+        drawTrialWatermark(compCtx, exportCompositeCanvas.width, exportCompositeCanvas.height);
+      }
+      return resultCanvas;
     },
     async mixAudio(totalDur, muteAudio) {
       if (muteAudio) return null;
