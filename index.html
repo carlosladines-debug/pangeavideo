@@ -900,36 +900,36 @@
     <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
       <div class="modal-card auth-card">
         <div class="modal-head">
-          <h2 id="authModalTitle">Tu cuenta Pangea Studio</h2>
+          <h2 id="authModalTitle" data-i18n="auth.title">Tu cuenta Pangea Studio</h2>
           <button id="closeAuthModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
         </div>
-        <p id="authSubtitle" class="modal-lead">
-          Crea tu cuenta gratis para desbloquear <strong>3 renders completos de prueba</strong> con IA Real-ESRGAN 4×, filtros CapCut y lentes ópticas.
+        <p id="authSubtitle" class="modal-lead" data-i18n="auth.sub">
+          Crea tu cuenta gratis para desbloquear 3 renders completos de prueba con IA Real-ESRGAN 4×, filtros CapCut y lentes ópticas.
         </p>
         <div class="auth-mode-tabs">
-          <button id="authTabSignIn" class="chip-btn active" type="button">Iniciar sesión</button>
-          <button id="authTabSignUp" class="chip-btn" type="button">Crear cuenta</button>
+          <button id="authTabSignIn" class="chip-btn active" type="button" data-i18n="auth.signIn">Iniciar sesión</button>
+          <button id="authTabSignUp" class="chip-btn" type="button" data-i18n="auth.signUp">Crear cuenta</button>
         </div>
         <form id="authForm" class="auth-form">
           <label class="select-row">
-            <span>Correo electrónico</span>
+            <span data-i18n="auth.email">Correo electrónico</span>
             <input id="authEmail" class="text-field" type="email" required placeholder="tu@correo.com" autocomplete="email" />
           </label>
           <label class="select-row">
-            <span>Contraseña</span>
+            <span data-i18n="auth.password">Contraseña</span>
             <input id="authPassword" class="text-field" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" autocomplete="current-password" />
           </label>
           <p id="authErrorMsg" class="auth-error hidden"></p>
-          <button id="authSubmitBtn" class="primary-btn full-width" type="submit">Entrar</button>
+          <button id="authSubmitBtn" class="primary-btn full-width" type="submit" data-i18n="auth.enter">Entrar</button>
         </form>
-        <div class="auth-divider"><span>o continúa con</span></div>
-        <button id="googleAuthBtn" class="outline-btn full-width" type="button" disabled title="Próximamente disponible">
+        <div class="auth-divider"><span data-i18n="auth.orContinue">o continúa con</span></div>
+        <button id="googleAuthBtn" class="outline-btn full-width" type="button" disabled title="Próximamente disponible" data-i18n="auth.googleSoon">
           Continuar con Google · Próximamente
         </button>
         <p class="legal-links">
-          Al continuar aceptas los <a href="/terminos.html" target="_blank" rel="noopener">Términos</a>,
-          <a href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a> y
-          <a href="/reembolsos.html" target="_blank" rel="noopener">Reembolsos</a>.
+          <a href="/terminos.html" target="_blank" rel="noopener" data-i18n="upgrade.terms">Términos</a> ·
+          <a href="/privacidad.html" target="_blank" rel="noopener" data-i18n="upgrade.privacy">Privacidad</a> ·
+          <a href="/reembolsos.html" target="_blank" rel="noopener" data-i18n="upgrade.refunds">Reembolsos</a>
         </p>
       </div>
     </div>
@@ -1026,12 +1026,12 @@
           <div class="admin-coupons-head">
             <div>
               <span class="pro-brand-badge">ADMIN · POLAR</span>
-              <h3>Generador de cupones de descuento</h3>
+              <h3 data-i18n="upgrade.adminTitle">Generador de cupones de descuento</h3>
             </div>
-            <button id="refreshCouponsBtn" class="mini-action-btn" type="button">↻ Actualizar</button>
+            <button id="refreshCouponsBtn" class="mini-action-btn" type="button" data-i18n="upgrade.adminRefresh">↻ Actualizar</button>
           </div>
           <div class="admin-coupon-form">
-            <input id="adminCouponCode" type="text" maxlength="24" placeholder="CÓDIGO (ej. PANGEA30)" title="Código del cupón (3-24 letras/números)" />
+            <input id="adminCouponCode" type="text" maxlength="24" placeholder="CÓDIGO (ej. PANGEA30)" data-i18n-placeholder="upgrade.adminCodePh" title="Código del cupón (3-24 letras/números)" />
             <input id="adminCouponPercent" type="number" min="5" max="100" value="25" placeholder="%" title="Porcentaje de descuento (5% a 100%)" />
             <select id="adminCouponDuration" title="Duración del descuento en Polar">
               <option value="once">1er cobro</option>
@@ -1049,23 +1049,23 @@
               <option value="repeating_12">12 meses (1 año)</option>
               <option value="forever">Para siempre</option>
             </select>
-            <input id="adminCouponMax" type="number" min="1" max="10000" placeholder="Usos máx." title="Cantidad máxima de personas que pueden usarlo (vacío = ilimitado)" />
+            <input id="adminCouponMax" type="number" min="1" max="10000" placeholder="Usos máx." data-i18n-placeholder="upgrade.adminMaxPh" title="Cantidad máxima de personas que pueden usarlo (vacío = ilimitado)" />
             <input id="adminCouponEndsAt" type="date" title="Fecha límite de validez (opcional)" />
-            <button id="createCouponBtn" class="primary-btn" type="button">Crear</button>
+            <button id="createCouponBtn" class="primary-btn" type="button" data-i18n="upgrade.adminCreate">Crear</button>
           </div>
           <div id="adminCouponsList" class="admin-coupons-list">
-            <small class="muted-text">Cargando cupones…</small>
+            <small class="muted-text" data-i18n="upgrade.adminLoading">Cargando cupones…</small>
           </div>
         </section>
         <div id="accountFooterRow" class="account-footer-row hidden">
           <small id="accountEmailLabel"></small>
-          <button id="signOutBtn" class="text-btn" type="button">Cerrar sesión</button>
+          <button id="signOutBtn" class="text-btn" type="button" data-i18n="upgrade.signOut">Cerrar sesión</button>
         </div>
         <p class="legal-links">
-          Pagos procesados de forma segura por <strong>Polar</strong> ·
-          <a href="/terminos.html" target="_blank" rel="noopener">Términos</a> ·
-          <a href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a> ·
-          <a href="/reembolsos.html" target="_blank" rel="noopener">Reembolsos</a>
+          <span data-i18n="upgrade.polarSecure">Pagos procesados de forma segura por</span> <strong>Polar</strong> ·
+          <a href="/terminos.html" target="_blank" rel="noopener" data-i18n="upgrade.terms">Términos</a> ·
+          <a href="/privacidad.html" target="_blank" rel="noopener" data-i18n="upgrade.privacy">Privacidad</a> ·
+          <a href="/reembolsos.html" target="_blank" rel="noopener" data-i18n="upgrade.refunds">Reembolsos</a>
         </p>
       </div>
     </div>

@@ -5135,9 +5135,9 @@ function syncCustomBrandUi(st = billing.getState()) {
   if (uploadBtn) {
     uploadBtn.textContent = hasAnnualBrand
       ? customBrand?.dataUrl
-        ? 'Cambiar logo'
-        : 'Subir logo'
-      : 'Solo Pro Anual';
+        ? t('upgrade.changeLogo')
+        : t('upgrade.uploadLogo')
+      : t('upgrade.annualOnly');
   }
 
   const paletteRow = $('brandPaletteRow');
@@ -5159,12 +5159,12 @@ function syncCustomBrandUi(st = billing.getState()) {
 async function loadAndRenderAdminCoupons() {
   const listEl = $('adminCouponsList');
   if (!listEl) return;
-  listEl.innerHTML = '<small class="muted-text">Cargando cupones…</small>';
+  listEl.innerHTML = `<small class="muted-text">${t('upgrade.adminLoading')}</small>`;
   try {
     const data = await billing.listAdminCoupons();
     const discounts = Array.isArray(data) ? data : Array.isArray(data?.discounts) ? data.discounts : [];
     if (!discounts.length) {
-      listEl.innerHTML = '<small class="muted-text">No hay cupones creados todavía.</small>';
+      listEl.innerHTML = `<small class="muted-text">${t('upgrade.adminEmpty')}</small>`;
       return;
     }
     listEl.innerHTML = '';
@@ -5179,25 +5179,28 @@ async function loadAndRenderAdminCoupons() {
       if (max !== null && Number.isFinite(max)) {
         const remaining = Math.max(0, max - count);
         if (remaining === 0) {
-          usageLabel = `Agotado (${count}/${max} · 0 restantes)`;
+          usageLabel = `${t('upgrade.adminExhausted')} (${count}/${max} · 0 ${t('upgrade.adminRemaining')})`;
         } else if (count > 0) {
-          usageLabel = `Usado ${count}/${max} · ${remaining} restantes`;
+          usageLabel = `${t('upgrade.adminUsed')} ${count}/${max} · ${remaining} ${t('upgrade.adminRemaining')}`;
         } else {
-          usageLabel = `Sin usar · ${remaining} disponibles`;
+          usageLabel = `${t('upgrade.adminUnused')} · ${remaining} ${t('upgrade.adminAvailable')}`;
         }
       } else {
-        usageLabel = count > 0 ? `Usado ${count}× · Ilimitado` : 'Sin usar · Ilimitado';
+        usageLabel =
+          count > 0
+            ? `${t('upgrade.adminUsed')} ${count}× · ${t('upgrade.adminUnlimited')}`
+            : `${t('upgrade.adminUnused')} · ${t('upgrade.adminUnlimited')}`;
       }
       const durLabel =
         d.duration === 'forever'
-          ? 'Siempre'
+          ? t('upgrade.adminForever')
           : d.duration === 'repeating' && d.durationInMonths
             ? `${d.durationInMonths}m`
-            : '1er cobro';
-      const expLabel = d.endsAt ? ` · hasta ${String(d.endsAt).slice(0, 10)}` : '';
+            : t('upgrade.adminOnce');
+      const expLabel = d.endsAt ? ` · ${String(d.endsAt).slice(0, 10)}` : '';
       item.innerHTML = `
         <span><span class="admin-coupon-code">${d.code}</span> · ${pct} · ${durLabel} · <strong>${usageLabel}</strong>${expLabel}</span>
-        <button class="text-btn" type="button" data-delete-coupon="${d.id}">Eliminar</button>
+        <button class="text-btn" type="button" data-delete-coupon="${d.id}">${t('upgrade.adminDelete')}</button>
       `;
       item.querySelector('[data-delete-coupon]')?.addEventListener('click', async () => {
         try {
@@ -5229,19 +5232,23 @@ function openUpgradeModal() {
   const st = billing.getState();
   const rem = st.isPro ? formatRemainingMembership(st.currentPeriodEnd) : null;
   if (st.isPro && rem?.isExpiringSoon) {
-    $('upgradeLead').textContent = `Aviso de renovación: tu membresía Pro vence en ${rem.label}. Renueva ahora para evitar interrupciones en tus exportaciones y marca personalizada.`;
+    $('upgradeLead').textContent = t('upgrade.leadExpiring').replace('{days}', rem.label);
   } else {
     $('upgradeLead').textContent =
       st.freeRendersRemaining <= 0 && !st.isPro
-        ? 'Has usado tus 3 renders gratuitos de prueba. Suscríbete a Pangea Pro para exportar sin límites y apoyar el desarrollo continuo de la interfaz.'
-        : 'Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.';
+        ? t('upgrade.leadExhausted')
+        : t('upgrade.lead');
   }
   $('accountFooterRow').classList.toggle('hidden', !st.user);
   if (st.user) {
+    const planLabel = st.plan === 'pro_annual' ? t('upgrade.planAnnual') : t('upgrade.planMonthly');
+    const remText = rem ? ` · ${t('upgrade.remaining').replace('{days}', rem.label)}` : '';
     const planText = st.isPro
-      ? `${st.plan === 'pro_annual' ? 'Plan PRO Anual' : 'Plan PRO Mensual'}${rem ? ` · ${rem.label} restantes` : ''}`
-      : `${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders de prueba`;
-    $('accountEmailLabel').textContent = `Conectado como ${st.user.email} · ${planText}`;
+      ? `${planLabel}${remText}`
+      : t('upgrade.trialCount').replace('{n}', String(st.freeRendersRemaining)).replace('{max}', String(TRIAL_RENDER_LIMIT));
+    $('accountEmailLabel').textContent = t('upgrade.signedInAs')
+      .replace('{email}', st.user.email)
+      .replace('{plan}', planText);
   }
   syncCustomBrandUi(st);
   syncAdminCouponsUi(st);
@@ -7489,6 +7496,8 @@ $('langToggleBtn')?.addEventListener('click', () => {
   const next = getCurrentLanguage() === 'es' ? 'en' : 'es';
   setCurrentLanguage(next);
   applyTranslations(document, next);
+  syncCustomBrandUi();
+  if (!$('upgradeModal')?.classList.contains('hidden')) openUpgradeModal();
   toast(t('toast.langChanged', next));
 });
 
