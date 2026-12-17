@@ -1,0 +1,1504 @@
+<!doctype html>
+<html lang="es" data-theme="original">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Pangea Video Studio · Móvil Original (v2.0.0)</title>
+    <style>
+      :root {
+        --bg: #0c0a0b;
+        --panel: #151213;
+        --panel2: #1e191b;
+        --line: #2e2527;
+        --ink: #f6f1ef;
+        --muted: #a69998;
+        --brand: #ed2f00;
+        --brand-soft: rgba(237, 47, 0, 0.16);
+        --ok: #2eb872;
+        --amber: #f59e0b;
+      }
+
+      :root[data-theme='black'] {
+        --bg: #000000;
+        --panel: #080808;
+        --panel2: #121212;
+        --line: #242424;
+      }
+
+      :root[data-theme='light'] {
+        --bg: #f4f0ee;
+        --panel: #ffffff;
+        --panel2: #f7f3f1;
+        --line: #e2dad7;
+        --ink: #171415;
+        --muted: #6b6160;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #070607;
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      svg.ico {
+        width: 17px;
+        height: 17px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+
+      svg.ico-sm {
+        width: 14px;
+        height: 14px;
+      }
+
+      .desktop-stage-bar {
+        position: fixed;
+        top: 12px;
+        left: 16px;
+        right: 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        pointer-events: none;
+        z-index: 5;
+      }
+
+      .desktop-stage-bar > * {
+        pointer-events: auto;
+      }
+
+      .stage-pill {
+        background: #151213;
+        border: 1px solid #2e2527;
+        color: #f6f1ef;
+        padding: 6px 12px;
+        border-radius: 99px;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .phone-frame {
+        width: 404px;
+        height: 856px;
+        max-height: 96vh;
+        border-radius: 42px;
+        border: 8px solid #262022;
+        background: var(--bg);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.78);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+
+      @media (max-width: 480px) {
+        .desktop-stage-bar {
+          display: none;
+        }
+        .phone-frame {
+          width: 100vw;
+          height: 100vh;
+          max-height: 100vh;
+          border-radius: 0;
+          border: 0;
+        }
+      }
+
+      /* Topbar */
+      .m-topbar {
+        height: 52px;
+        padding: 0 12px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-shrink: 0;
+        z-index: 20;
+      }
+
+      .m-brand {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+
+      .m-brand img {
+        height: 18px;
+        width: auto;
+      }
+
+      :root[data-theme='light'] .m-brand img {
+        filter: invert(1) hue-rotate(180deg) contrast(1.1);
+      }
+
+      .m-proj {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 4px 7px;
+        border-radius: 7px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        color: var(--ink);
+        max-width: 82px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+      }
+
+      .m-pro-px {
+        height: 28px;
+        padding: 0 7px;
+        border-radius: 2px;
+        border: 1.5px solid #fbbf24;
+        background: linear-gradient(180deg, #26160c, #110b08);
+        color: #fef08a;
+        font: 800 8.5px ui-monospace, monospace;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        box-shadow: 0 0 10px rgba(251, 191, 36, 0.25);
+        flex-shrink: 0;
+      }
+
+      :root[data-theme='light'] .m-pro-px {
+        background: linear-gradient(180deg, #fffbeb, #fde68a);
+        color: #78350f;
+        border-color: #d97706;
+      }
+
+      .pixel-canvas {
+        width: 13px;
+        height: 13px;
+        image-rendering: pixelated;
+      }
+
+      .m-res-pill {
+        height: 28px;
+        padding: 0 8px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        font: 700 10px ui-monospace, monospace;
+        cursor: pointer;
+      }
+
+      .m-export-btn {
+        background: var(--brand);
+        color: #fff;
+        border: 0;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+
+      /* Large Breathable Viewer */
+      .m-viewer {
+        flex: 1.25;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 10px 12px 6px;
+        gap: 8px;
+      }
+
+      .m-stage-wrap {
+        flex: 1;
+        min-height: 0;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: radial-gradient(circle at 50% 42%, #1d1517, #060506);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        padding: 8px;
+      }
+
+      .m-stage {
+        height: 100%;
+        aspect-ratio: 9 / 16;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: linear-gradient(155deg, #2b1d1c 0%, #152132 52%, #0e1015 100%);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .m-stage.landscape {
+        height: auto;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+      }
+
+      .m-sticker {
+        position: absolute;
+        top: 12%;
+        right: 10%;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: rgba(237, 47, 0, 0.85);
+        border: 1px solid #fff;
+        color: #fff;
+        font-size: 9px;
+        font-weight: 700;
+      }
+
+      .m-subject {
+        position: absolute;
+        left: 50%;
+        bottom: 16%;
+        width: 46%;
+        height: 48%;
+        transform: translateX(-50%);
+        border-radius: 46% 46% 18% 18%;
+        background: radial-gradient(circle at 50% 24%, rgba(255, 224, 200, 0.9) 0%, rgba(210, 120, 90, 0.35) 38%, rgba(20, 26, 38, 0.88) 76%);
+      }
+
+      /* Visual Subject Tracking Box */
+      .m-track-box {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        width: 72px;
+        height: 72px;
+        transform: translate(-50%, -50%);
+        border: 2px solid var(--brand);
+        border-radius: 8px;
+        box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.16);
+        pointer-events: none;
+      }
+
+      .m-track-box::after {
+        content: '+';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        color: var(--brand);
+        font-weight: 900;
+        font-size: 16px;
+      }
+
+      .m-sub {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        background: rgba(0, 0, 0, 0.82);
+        color: #fff;
+        padding: 5px 10px;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .m-sub b {
+        color: #facc15;
+      }
+
+      .m-safe-top {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 14%;
+        background: rgba(237, 47, 0, 0.14);
+        border-bottom: 1px dashed rgba(237, 47, 0, 0.7);
+      }
+
+      .m-safe-right {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 18%;
+        height: 42%;
+        background: rgba(245, 158, 11, 0.15);
+        border-left: 1px dashed rgba(245, 158, 11, 0.7);
+      }
+
+      .m-safe-yt {
+        position: absolute;
+        inset: 8%;
+        border: 1px dashed rgba(239, 68, 68, 0.75);
+        border-radius: 4px;
+      }
+
+      .m-transport {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .m-play {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 0;
+        background: var(--brand);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(237, 47, 0, 0.35);
+      }
+
+      .m-chip {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 5px 9px;
+        border-radius: 99px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .m-chip.on {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      /* Clean Aligned Mobile Timeline (matching Pangea V | A separation) */
+      .m-timeline {
+        flex: 0.95;
+        min-height: 158px;
+        background: var(--panel);
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+
+      .m-tl-ruler {
+        height: 26px;
+        padding: 0 10px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel2);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font: 700 10px ui-monospace, monospace;
+        color: var(--muted);
+      }
+
+      .m-tl-lanes {
+        flex: 1;
+        padding: 6px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        position: relative;
+        overflow-y: auto;
+      }
+
+      .m-va-div {
+        height: 4px;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: var(--panel2);
+        border-radius: 99px;
+        margin: 1px 0;
+        flex-shrink: 0;
+      }
+
+      .m-playhead {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 48%;
+        width: 2px;
+        background: var(--brand);
+        z-index: 6;
+        pointer-events: none;
+      }
+
+      .m-playhead::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -4px;
+        width: 10px;
+        height: 8px;
+        background: var(--brand);
+        clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+      }
+
+      .m-t-row {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        height: 32px;
+        flex-shrink: 0;
+      }
+
+      .m-t-row.sub-row {
+        height: 24px;
+      }
+
+      .m-t-hdr {
+        width: 34px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        font: 800 9px ui-monospace, monospace;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+
+      .m-t-hdr.vid {
+        color: #fca5a5;
+        background: rgba(92, 25, 20, 0.45);
+      }
+
+      .m-t-hdr.sub {
+        color: #fcd34d;
+        background: rgba(97, 61, 10, 0.45);
+      }
+
+      .m-t-hdr.aud {
+        color: #86efac;
+        background: rgba(20, 83, 45, 0.4);
+      }
+
+      .m-t-hdr.muted {
+        color: var(--brand);
+        border-color: var(--brand);
+      }
+
+      .m-lane {
+        flex: 1;
+        height: 100%;
+        border-radius: 6px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .m-clip {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        border-radius: 5px;
+        padding: 0 7px;
+        font-size: 9.5px;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+      }
+
+      .m-clip.audio-clip {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: space-between;
+        padding: 2px 6px;
+      }
+
+      .m-wave {
+        height: 10px;
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        opacity: 0.78;
+      }
+
+      .m-wave i {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.85);
+        border-radius: 1px;
+      }
+
+      .m-clip.sel {
+        border: 1.5px solid #fff;
+        box-shadow: 0 0 0 1px var(--brand);
+      }
+
+      .m-add-clip-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px dashed var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      /* Slide-up Contextual Sheet (ONLY visible when a tool sheet is open) */
+      .m-sheet {
+        background: var(--panel2);
+        border-top: 1px solid var(--line);
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        max-height: 225px;
+        overflow-y: auto;
+        flex-shrink: 0;
+      }
+
+      .m-sheet-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .m-row {
+        display: grid;
+        grid-template-columns: 82px 1fr 44px;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .m-num {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 5px;
+        text-align: right;
+        font: 700 10px ui-monospace, monospace;
+        color: var(--ink);
+      }
+
+      .slider-real {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 5px;
+        border-radius: 99px;
+        background: var(--line);
+        outline: none;
+      }
+
+      .slider-real::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--ink);
+        border: 2.5px solid var(--brand);
+      }
+
+      .step-seg {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 2px;
+        gap: 2px;
+      }
+
+      .step-seg-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 700;
+        padding: 6px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      .step-seg-btn.active {
+        background: var(--panel2);
+        color: var(--ink);
+        box-shadow: inset 0 -2px 0 var(--brand);
+      }
+
+      /* Drill-down Bottom Navigation Bar */
+      .m-dock {
+        height: 62px;
+        background: var(--panel);
+        border-top: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        padding: 4px 8px 6px;
+        gap: 4px;
+        overflow-x: auto;
+        flex-shrink: 0;
+      }
+
+      .m-dock-back {
+        width: 38px;
+        height: 46px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .m-dock-btn {
+        flex: 1;
+        min-width: 58px;
+        height: 48px;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 9.5px;
+        font-weight: 700;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+
+      .m-dock-btn.active {
+        color: var(--brand);
+        background: var(--brand-soft);
+      }
+
+      /* Top Export Dropdown Sheet (Pangea branded) */
+      .m-export-drop {
+        position: absolute;
+        top: 52px;
+        left: 0;
+        right: 0;
+        background: var(--panel);
+        border-bottom: 1px solid var(--brand);
+        padding: 14px;
+        box-shadow: 0 22px 50px rgba(0, 0, 0, 0.72);
+        z-index: 35;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+
+      .m-modal-bg {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 45;
+      }
+
+      .m-modal {
+        width: 100%;
+        max-height: 86%;
+        overflow-y: auto;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .m-menu-item {
+        width: 100%;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+      }
+
+      .m-toast {
+        position: absolute;
+        bottom: 70px;
+        left: 16px;
+        right: 16px;
+        background: var(--panel2);
+        border: 1px solid var(--brand);
+        color: var(--ink);
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 700;
+        text-align: center;
+        z-index: 60;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="desktop-stage-bar">
+      <div class="stage-pill">Pangea Video Studio · Móvil Original (v2.0.0)</div>
+      <div class="stage-pill">
+        <span>Tema:</span>
+        <button class="m-chip" data-th="original" type="button">Original</button>
+        <button class="m-chip" data-th="black" type="button">Negro</button>
+        <button class="m-chip" data-th="light" type="button">Blanco</button>
+      </div>
+    </div>
+
+    <div class="phone-frame" id="phoneHost"></div>
+
+    <script>
+      function ico(name, cls = '') {
+        const map = {
+          folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+          scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
+          subtitle: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="13" x2="14" y2="13"/><line x1="6" y1="16" x2="18" y2="16"/>',
+          sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>',
+          music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+          export: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+          play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+          pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+          undo: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+          redo: '<polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>',
+          close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+          menu: '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
+          sparkles: '<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/>',
+          plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+          back: '<polyline points="15 18 9 12 15 6"/>',
+          target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+          volumeOff: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>',
+          layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/>',
+          cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/>',
+          camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+        };
+        return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${map[name] || ''}</svg>`;
+      }
+
+      const state = {
+        theme: 'original',
+        projectName: 'Reel Navidad',
+        aspect: '9:16',
+        socialSafe: 'tiktok',
+        playing: true,
+        clipMuted: false,
+        dockLevel: 'root', // 'root' | 'clip'
+        activeSheet: null, // null | 'medios' | 'color' | 'reencuadre' | 'audio' | 'sub' | 'cortes' | 'transic' | 'efectos'
+        reencTab: 'transf', // 'transf' | 'sujeto' | 'estab'
+        subjectTrackOn: false,
+        selectedTrans: 'Disolución',
+        selectedEffect: 'Ninguno',
+        mediaFilter: 'all',
+        mediaSearch: '',
+        targetChannel: 'V1', // 'V1' | 'V2' | 'A1' | 'A2'
+        trackTarget: 'Rostro',
+        selectedClip: 'Producto_4K.mp4',
+        clipSelected: false,
+        compareOn: false,
+        guidesOn: false,
+        exportOpen: false,
+        exportTab: 'Video',
+        exportRes: '4K',
+        exportFps: 30,
+        exportQuality: 2,
+        sourceIs4K: true,
+        exposure: 8,
+        contrast: 12,
+        saturation: 6,
+        shadows: 0,
+        highlights: -5,
+        temperature: 0,
+        vignette: 15,
+        lutName: 'Cine_Navidad.cube',
+        smartHdOn: false,
+        isoOn: false,
+        isoGrain: 32,
+        scalePct: 100,
+        posX: 0,
+        posY: 0,
+        rotDeg: 0,
+        opacityPct: 100,
+        blendMode: 'normal',
+        stabMode: 'perspectiva',
+        stabPct: 55,
+        clipVol: 100,
+        rnnoiseOn: true,
+        rnnoise: 80,
+        subStep: 3,
+        subWords: 3,
+        subX: 0,
+        subY: 68,
+        subFont: 'Inter (Sistema)',
+        modal: null,
+        memberTick: 0,
+        toast: '',
+      };
+
+      function playRenderDoneSound() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const ctx = new AC();
+          const now = ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + i * 0.08);
+            g.gain.setValueAtTime(0.001, now + i * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.14, now + i * 0.08 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.35);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.37);
+          });
+        } catch {}
+      }
+
+      function notify() {
+        state.toast = '';
+      }
+
+      function renderSheet() {
+        if (!state.activeSheet) return '';
+        const titles = {
+          medios: 'Galería de Importación (Medios)',
+          color: 'Luz, Color, LUT .cube, HD & ISO',
+          reencuadre: 'Reencuadre, Sujeto & Estabilización',
+          audio: 'Control de Sonido & RNNoise',
+          sub: 'Subtítulos Dinámicos (3 Pasos)',
+          cortes: 'Cortes IA (Por Clip)',
+          transic: 'Transiciones del Clip',
+          efectos: 'Efectos Visuales',
+        };
+        let body = '';
+        if (state.activeSheet === 'medios') {
+          const items = [
+            ['Intro_Estudio.mp4', 'MP4 4K', 'V1'],
+            ['Producto_4K.mp4', 'MP4 4K', 'V1'],
+            ['Logo_Marca.png', 'PNG', 'V2'],
+            ['Banner_Oferta.webp', 'WEBP', 'V2'],
+            ['Voz_Principal.wav', 'WAV', 'A1'],
+            ['Beat_Navidad.mp3', 'MP3', 'A2'],
+          ]
+            .filter(([, tag]) =>
+              state.mediaFilter === 'all'
+                ? true
+                : state.mediaFilter === 'video'
+                  ? tag.includes('MP4')
+                  : state.mediaFilter === 'image'
+                    ? tag === 'PNG' || tag === 'WEBP'
+                    : tag === 'WAV' || tag === 'MP3'
+            )
+            .filter(([name]) => !state.mediaSearch || name.toLowerCase().includes(state.mediaSearch.toLowerCase()));
+
+          body = `
+            <div style="display:flex;gap:6px;align-items:center">
+              <input id="mMediaSearch" type="text" value="${state.mediaSearch}" placeholder="Buscar MP4, JPG, PNG, WebP..." style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:10px;outline:none" />
+              <button class="m-export-btn" data-modal="newProject" type="button">${ico('plus', 'ico-sm')} Importar</button>
+            </div>
+            <div class="step-seg">
+              ${[
+                ['all', 'Todos'],
+                ['video', 'Videos'],
+                ['image', 'Fotos'],
+                ['audio', 'Audios'],
+              ]
+                .map(([k, l]) => `<button class="step-seg-btn ${state.mediaFilter === k ? 'active' : ''}" data-mflt="${k}" type="button">${l}</button>`)
+                .join('')}
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;background:var(--bg);padding:5px 8px;border-radius:7px;border:1px solid var(--line)">
+              <span>Agregar al canal:</span>
+              <div style="display:flex;gap:4px">
+                ${['V1', 'V2', 'A1', 'A2']
+                  .map((ch) => `<button class="m-chip ${state.targetChannel === ch ? 'on' : ''}" data-tch="${ch}" type="button">${ch}</button>`)
+                  .join('')}
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              ${items
+                .map(
+                  ([name, tag]) => `
+                <button class="m-menu-item" style="padding:7px 8px;justify-content:space-between;font-size:10px" data-toast="${name} agregado al canal ${state.targetChannel}" type="button">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</span>
+                  <span style="color:var(--brand);font-size:8px">${tag}</span>
+                </button>`
+                )
+                .join('')}
+            </div>`;
+        } else if (state.activeSheet === 'color') {
+          body = `
+            <div class="m-row"><span>Exposición</span><input id="mExp" class="slider-real" type="range" min="-100" max="100" value="${state.exposure}" /><span class="m-num">${state.exposure}</span></div>
+            <div class="m-row"><span>Contraste</span><input id="mCon" class="slider-real" type="range" min="-100" max="100" value="${state.contrast}" /><span class="m-num">${state.contrast}</span></div>
+            <div class="m-row"><span>Saturación</span><input id="mSat" class="slider-real" type="range" min="-100" max="100" value="${state.saturation}" /><span class="m-num">${state.saturation}</span></div>
+            <div class="m-row"><span>Sombras</span><input id="mShd" class="slider-real" type="range" min="-100" max="100" value="${state.shadows}" /><span class="m-num">${state.shadows}</span></div>
+            <div class="m-row"><span>Luces</span><input id="mHi" class="slider-real" type="range" min="-100" max="100" value="${state.highlights}" /><span class="m-num">${state.highlights}</span></div>
+            <div class="m-row"><span>Temperat.</span><input id="mTmp" class="slider-real" type="range" min="-100" max="100" value="${state.temperature}" /><span class="m-num">${state.temperature}</span></div>
+            <div class="m-row"><span>Viñeta</span><input id="mVig" class="slider-real" type="range" min="0" max="100" value="${state.vignette}" /><span class="m-num">${state.vignette}%</span></div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button class="m-chip ${state.smartHdOn ? 'on' : ''}" id="mHdBtn" type="button">Mejora HD: ${state.smartHdOn ? 'ON' : 'OFF'}</button>
+              <button class="m-chip ${state.isoOn ? 'on' : ''}" id="mIsoBtn" type="button">Grano ISO: ${state.isoOn ? 'ON' : 'OFF'}</button>
+              <button class="m-chip" data-toast="Subir archivo .cube" type="button">LUT .cube</button>
+              <button class="m-chip on" data-toast="Ajustes de color aplicados a otros clips" type="button">Aplicar a otros clips</button>
+            </div>`;
+        } else if (state.activeSheet === 'reencuadre') {
+          body = `
+            <div class="step-seg" style="grid-template-columns:repeat(3,1fr)">
+              <button class="step-seg-btn ${state.reencTab === 'transf' ? 'active' : ''}" data-reenc="transf" type="button">Transformar</button>
+              <button class="step-seg-btn ${state.reencTab === 'sujeto' ? 'active' : ''}" data-reenc="sujeto" type="button">Seguir sujeto</button>
+              <button class="step-seg-btn ${state.reencTab === 'estab' ? 'active' : ''}" data-reenc="estab" type="button">Estabilizar</button>
+            </div>
+            ${
+              state.reencTab === 'transf'
+                ? `<div class="m-row"><span>Escala</span><input id="mSca" class="slider-real" type="range" min="20" max="200" value="${state.scalePct}" /><span class="m-num">${state.scalePct}%</span></div>
+                   <div class="m-row"><span>Posición X</span><input id="mPx" class="slider-real" type="range" min="-100" max="100" value="${state.posX}" /><span class="m-num">${state.posX}</span></div>
+                   <div class="m-row"><span>Posición Y</span><input id="mPy" class="slider-real" type="range" min="-100" max="100" value="${state.posY}" /><span class="m-num">${state.posY}</span></div>
+                   <div class="m-row"><span>Rotación</span><input id="mRot" class="slider-real" type="range" min="-180" max="180" value="${state.rotDeg}" /><span class="m-num">${state.rotDeg}°</span></div>
+                   <div class="m-row"><span>Opacidad</span><input id="mOpa" class="slider-real" type="range" min="0" max="100" value="${state.opacityPct}" /><span class="m-num">${state.opacityPct}%</span></div>
+                   <select id="mBlendSel" class="m-res-pill" style="width:100%">
+                     <option value="normal" ${state.blendMode === 'normal' ? 'selected' : ''}>Modo de fusión: Normal</option>
+                     <option value="multiply" ${state.blendMode === 'multiply' ? 'selected' : ''}>Multiplicar</option>
+                     <option value="overlay" ${state.blendMode === 'overlay' ? 'selected' : ''}>Superponer</option>
+                     <option value="screen" ${state.blendMode === 'screen' ? 'selected' : ''}>Trama (Screen)</option>
+                     <option value="soft-light" ${state.blendMode === 'soft-light' ? 'selected' : ''}>Luz suave</option>
+                   </select>`
+                : state.reencTab === 'sujeto'
+                  ? `<div style="font-size:10px;color:var(--muted);line-height:1.4">Señala al sujeto en el visor para mantenerlo centrado automáticamente.</div>
+                     <button class="m-export-btn" id="mSubjectTrackBtn" style="width:100%;justify-content:center;height:34px" type="button">
+                       ${ico('target', 'ico-sm')} ${state.subjectTrackOn ? 'Sujeto fijado · Activo' : 'Encuadre automático (señalar sujeto)'}
+                     </button>`
+                  : `<div class="step-seg" style="grid-template-columns:repeat(3,1fr)">
+                       ${['perspectiva', 'semejanza', 'traslacion']
+                         .map((m) => `<button class="step-seg-btn ${state.stabMode === m ? 'active' : ''}" data-stabm="${m}" type="button">${m[0].toUpperCase() + m.slice(1)}</button>`)
+                         .join('')}
+                     </div>
+                     <div class="m-row"><span>Intensidad</span><input id="mStab" class="slider-real" type="range" min="0" max="100" value="${state.stabPct}" /><span class="m-num">${state.stabPct}%</span></div>
+                     <button class="m-export-btn" style="width:100%;justify-content:center;height:34px" data-toast="Clip analizado" type="button">${ico('target', 'ico-sm')} Analizar y estabilizar clip</button>`
+            }`;
+        } else if (state.activeSheet === 'transic') {
+          body = `
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+              ${['Disolución', 'Deslizamiento', 'Zoom suave', 'Barrido', 'Flash', 'Glitch']
+                .map((t) => `<button class="m-chip ${state.selectedTrans === t ? 'on' : ''}" data-trans="${t}" style="justify-content:center" type="button">${t}</button>`)
+                .join('')}
+            </div>`;
+        } else if (state.activeSheet === 'efectos') {
+          body = `
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">
+              ${['Ninguno', 'Anamórfico', 'VHS Retro', 'Halation 35mm', 'Fisheye']
+                .map((ef) => `<button class="m-chip ${state.selectedEffect === ef ? 'on' : ''}" data-eff="${ef}" style="justify-content:center" type="button">${ef}</button>`)
+                .join('')}
+            </div>`;
+        } else if (state.activeSheet === 'audio') {
+          body = `
+            <div class="m-row"><span>Volumen</span><input id="mVol" class="slider-real" type="range" min="0" max="150" value="${state.clipVol}" /><span class="m-num">${state.clipVol}%</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;border-top:1px solid var(--line);padding-top:6px">
+              <span><b>Reductor de Ruido RNNoise</b></span>
+              <button class="m-chip ${state.rnnoiseOn ? 'on' : ''}" id="mRnnBtn" type="button">${state.rnnoiseOn ? 'ON' : 'OFF'}</button>
+            </div>
+            <div class="m-row"><span>Intensidad</span><input id="mRnn" class="slider-real" type="range" min="0" max="100" value="${state.rnnoise}" /><span class="m-num">${state.rnnoise}%</span></div>`;
+        } else if (state.activeSheet === 'sub') {
+          body = `
+            <div class="step-seg" style="grid-template-columns:repeat(3,1fr)">
+              <button class="step-seg-btn ${state.subStep === 1 ? 'active' : ''}" data-substep="1" type="button">1. Analizar</button>
+              <button class="step-seg-btn ${state.subStep === 2 ? 'active' : ''}" data-substep="2" type="button">2. Guion</button>
+              <button class="step-seg-btn ${state.subStep === 3 ? 'active' : ''}" data-substep="3" type="button">3. Estilo</button>
+            </div>
+            ${
+              state.subStep === 1
+                ? `<button class="m-export-btn" style="width:100%;justify-content:center;height:34px" data-substep="2" type="button">${ico('sparkles', 'ico-sm')} Analizar línea de tiempo</button>`
+                : state.subStep === 2
+                  ? `<div style="font-size:10px;color:var(--ink);background:var(--bg);padding:7px 9px;border-radius:7px;border:1px solid var(--line)"><b>00:02</b> · Edición <span style="background:var(--brand);color:#fff;padding:0 4px;border-radius:3px">100%</span> local</div>`
+                  : `<div class="m-row"><span>Palabras</span><input id="mSubW" class="slider-real" type="range" min="1" max="10" value="${state.subWords}" /><span class="m-num">${state.subWords}</span></div>
+                     <div class="m-row"><span>Posición X</span><input id="mSubX" class="slider-real" type="range" min="-100" max="100" value="${state.subX}" /><span class="m-num">${state.subX}</span></div>
+                     <div class="m-row"><span>Posición Y</span><input id="mSubY" class="slider-real" type="range" min="-100" max="100" value="${state.subY}" /><span class="m-num">${state.subY}</span></div>`
+            }`;
+        } else if (state.activeSheet === 'cortes') {
+          body = `
+            <div style="display:flex;gap:8px">
+              <button class="m-chip on" style="flex:1;justify-content:center" data-toast="4 silencios quitados de ${state.selectedClip}" type="button">${ico('scissors', 'ico-sm')} Quitar silencios</button>
+              <button class="m-chip" style="flex:1;justify-content:center" data-toast="3 escenas detectadas" type="button">${ico('sparkles', 'ico-sm')} Escenas IA</button>
+            </div>`;
+        }
+        return `
+          <div class="m-sheet">
+            <div class="m-sheet-hdr">
+              <span>${titles[state.activeSheet]}</span>
+              <button class="m-chip" id="closeSheetBtn" type="button">${ico('close', 'ico-sm')} Listo</button>
+            </div>
+            ${body}
+          </div>`;
+      }
+
+      function renderExportDropdown() {
+        if (!state.exportOpen) return '';
+        const resSteps = ['720p', '1080p', '2K', '4K'];
+        const resIdx = resSteps.indexOf(state.exportRes);
+        return `
+          <div class="m-export-drop">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="step-seg" style="grid-template-columns:repeat(3,1fr);width:170px">
+                ${['Video', 'GIF', 'WebM']
+                  .map((t) => `<button class="step-seg-btn ${state.exportTab === t ? 'active' : ''}" data-exptab="${t}" type="button">${t}</button>`)
+                  .join('')}
+              </div>
+              <button class="m-chip" id="closeExpDropBtn" type="button">${ico('close', 'ico-sm')}</button>
+            </div>
+            <div class="m-row">
+              <span>Resolución</span>
+              <input id="expResSlider" class="slider-real" type="range" min="0" max="3" step="1" value="${resIdx < 0 ? 3 : resIdx}" />
+              <span class="m-num">${state.exportRes}</span>
+            </div>
+            <div style="font-size:10px;color:var(--ok)">${state.sourceIs4K ? 'Fuente 4K nativa · Sin gasto extra de Render IA' : 'Puedes activar Render IA (Full HD / 2K / 4K)'}</div>
+            <div class="m-row">
+              <span>FPS</span>
+              <input id="expFpsSlider" class="slider-real" type="range" min="24" max="60" step="6" value="${state.exportFps}" />
+              <span class="m-num">${state.exportFps}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--muted)">
+              <span>Tamaño estimado: <b style="color:var(--ink)">32 MB · 100% local</b></span>
+              <button class="m-export-btn" id="mStartRenderBtn" type="button">${ico('export', 'ico-sm')} Renderizar</button>
+            </div>
+          </div>`;
+      }
+
+      function renderModal() {
+        if (!state.modal) return '';
+        let title = 'Opciones';
+        let body = '';
+        if (state.modal === 'menu') {
+          title = 'Pangea Studio · v2.0.0';
+          body = `
+            <button class="m-menu-item" data-modal="newProject" type="button">${ico('plus')} Nuevo proyecto</button>
+            <button class="m-menu-item" data-toast="Proyecto guardado (.pangea)" type="button">${ico('folder')} Guardar / Abrir (.pangea)</button>
+            <button class="m-menu-item" data-toast="Personalizar marca (Pro Anual)" type="button">${ico('sparkles')} Personalizar marca</button>
+            <button class="m-menu-item" data-toast="Galería de capturas PNG del clip" type="button">${ico('camera')} Galería de capturas</button>
+            <button class="m-menu-item" data-toast="Uso CPU/GPU: 16% · Todo óptimo" type="button">${ico('cpu')} Diagnóstico del equipo</button>
+            <button class="m-menu-item" data-toast="Novedades v1.0.1 y Privacidad 100% local" type="button">${ico('sliders')} Novedades y Atajos</button>
+            <div style="display:flex;gap:6px;margin-top:4px">
+              <button class="m-chip ${state.theme === 'original' ? 'on' : ''}" data-th="original" style="flex:1;justify-content:center" type="button">Original</button>
+              <button class="m-chip ${state.theme === 'black' ? 'on' : ''}" data-th="black" style="flex:1;justify-content:center" type="button">Negro</button>
+              <button class="m-chip ${state.theme === 'light' ? 'on' : ''}" data-th="light" style="flex:1;justify-content:center" type="button">Blanco</button>
+            </div>`;
+        } else if (state.modal === 'pro') {
+          title = 'Membresía PRO · Pangea Studio';
+          body = `
+            <div style="padding:12px;border-radius:12px;background:linear-gradient(135deg,#2a0c06,#151213);border:1px solid var(--brand);color:#fff">
+              <div style="font-size:13px;font-weight:900">PRO Anual · \$79.99/año</div>
+              <div style="font-size:11px;opacity:0.88;margin-top:4px">4K sin límites, RNNoise, Subtítulos IA, Seguimiento y Cortes automáticos inteligentes.</div>
+            </div>
+            <button class="m-export-btn" style="width:100%;justify-content:center;height:36px" data-toast="PRO Anual activo" type="button">Activar PRO Anual</button>`;
+        } else if (state.modal === 'newProject') {
+          title = 'Nombre del Proyecto';
+          body = `
+            <input id="mProjInput" type="text" value="${state.projectName}" style="width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;font-weight:700" />
+            <button class="m-export-btn" id="mSaveProjBtn" style="width:100%;justify-content:center;height:36px" type="button">Guardar nombre</button>`;
+        }
+        return `
+          <div class="m-modal-bg">
+            <div class="m-modal">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800">
+                <span>${title}</span>
+                <button class="m-chip" id="mCloseModalBtn" type="button">${ico('close', 'ico-sm')}</button>
+              </div>
+              ${body}
+            </div>
+          </div>`;
+      }
+
+      function renderMobile() {
+        const b = Math.max(0.5, 1 + state.exposure / 120 + state.highlights / 260);
+        const c = Math.max(0.5, 1 + state.contrast / 110 + (state.smartHdOn ? 0.16 : 0));
+        const s = Math.max(0, 1 + state.saturation / 100);
+        const sep = state.temperature !== 0 ? ` sepia(${Math.min(0.45, Math.abs(state.temperature) / 220).toFixed(2)})` : '';
+        const blur = state.isoOn ? ' blur(0.4px)' : '';
+
+        document.getElementById('phoneHost').innerHTML = `
+          <header class="m-topbar">
+            <div class="m-brand">
+              <img src="/assets/pangea-logo.png" alt="Pangea" />
+              <button class="m-proj" data-modal="newProject" type="button">${state.projectName}</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px">
+              <button class="m-pro-px" data-modal="pro" type="button">
+                <canvas id="mPixelCanvas" class="pixel-canvas" width="16" height="16"></canvas>
+                <span id="mProTxt">PRO</span>
+              </button>
+              <button class="m-export-btn" id="mOpenExpBtn2" type="button">${ico('export', 'ico-sm')} Exportar</button>
+              <button class="m-res-pill" data-modal="menu" type="button">${ico('menu', 'ico-sm')}</button>
+            </div>
+          </header>
+
+          ${renderExportDropdown()}
+
+          <div class="m-viewer">
+            <div class="m-stage-wrap">
+              <div class="m-stage ${state.aspect === '16:9' ? 'landscape' : ''}">
+                <div style="position:absolute;inset:0;filter:brightness(${b.toFixed(2)}) contrast(${c.toFixed(2)}) saturate(${s.toFixed(2)})${sep}${blur};transform:translate(${state.posX * 0.4}%,${state.posY * 0.4}%) scale(${(state.scalePct / 100).toFixed(2)}) rotate(${state.rotDeg}deg)">
+                  <div class="m-sticker" style="opacity:${state.opacityPct / 100};mix-blend-mode:${state.blendMode}">Logo.png</div>
+                  <div class="m-subject"></div>
+                </div>
+                <div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 48%,rgba(0,0,0,${((state.vignette / 100) * 0.8).toFixed(2)}) 100%)"></div>
+                ${state.activeSheet === 'reencuadre' && state.reencTab === 'sujeto' ? '<div class="m-track-box"></div>' : ''}
+                ${
+                  state.socialSafe === 'youtube'
+                    ? '<div class="m-safe-yt"></div>'
+                    : state.socialSafe !== 'off'
+                      ? '<div class="m-safe-top"></div><div class="m-safe-right"></div>'
+                      : ''
+                }
+                <div class="m-sub" style="left:${50 + state.subX * 0.35}%;top:${50 + state.subY * 0.4}%">Edición <b>100% local</b></div>
+              </div>
+            </div>
+            <div class="m-transport">
+              <button class="m-chip" id="mAspectBtn" type="button">${state.aspect}</button>
+              <button class="m-play" id="mPlayBtn" type="button">${ico(state.playing ? 'pause' : 'play', 'ico-sm')}</button>
+              <div style="display:flex;gap:4px">
+                <button class="m-chip" data-toast="Deshacer" type="button">${ico('undo', 'ico-sm')}</button>
+                <button class="m-chip" data-toast="Rehacer" type="button">${ico('redo', 'ico-sm')}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="m-timeline">
+            <div class="m-tl-ruler">
+              <span>00:10 / 00:30</span>
+              <span>00:05 · 00:10 · 00:15 · 00:20</span>
+            </div>
+            <div class="m-tl-lanes">
+              <div class="m-playhead"></div>
+              <div class="m-t-row sub-row">
+                <span class="m-t-hdr sub">T1</span>
+                <div class="m-lane">
+                  <div class="m-clip" data-toast="Subtítulo seleccionado" style="left:6%;width:48%;background:#b45309">Edición 100% local</div>
+                </div>
+              </div>
+              <div class="m-t-row">
+                <span class="m-t-hdr vid">V1</span>
+                <div class="m-lane">
+                  <div class="m-clip ${state.clipSelected ? 'sel' : ''}" id="mMainClip" style="left:0%;width:58%;background:#0f4c5c">${state.selectedClip}</div>
+                  <div class="m-clip" style="left:59%;width:34%;background:#1e3a5f">Intro.mp4</div>
+                </div>
+                <button class="m-add-clip-btn" data-sheet="medios" title="Agregar clip y elegir canal" type="button">${ico('plus', 'ico-sm')}</button>
+              </div>
+              <div class="m-va-div"></div>
+              <div class="m-t-row">
+                <button class="m-t-hdr aud ${state.clipMuted ? 'muted' : ''}" id="mMuteClipBtn" title="Silenciar / Activar Audio" type="button">${state.clipMuted ? 'MUTE' : 'A1'}</button>
+                <div class="m-lane">
+                  <div class="m-clip audio-clip" style="left:0%;width:92%;background:#14532d">
+                    <div class="m-wave">${[35,70,95,60,40,85,100,55,25,75,90,50,80,65,30,90,95,60,45,80].map((h)=>`<i style="height:${h}%"></i>`).join('')}</div>
+                    <div style="display:flex;justify-content:space-between;font-size:8px"><span>Voz_Principal.wav</span><span>RNNoise</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${renderSheet()}
+
+          <nav class="m-dock">
+            ${
+              state.dockLevel === 'clip'
+                ? `<button class="m-dock-back" id="mDockBackBtn" type="button">${ico('back')}</button>
+                   <button class="m-dock-btn" data-toast="Clip dividido en cabezal" type="button">${ico('scissors')}<span>Dividir</span></button>
+                   <button class="m-dock-btn ${state.activeSheet === 'reencuadre' ? 'active' : ''}" data-sheet="reencuadre" type="button">${ico('target')}<span>Reencuadre</span></button>
+                   <button class="m-dock-btn ${state.activeSheet === 'color' ? 'active' : ''}" data-sheet="color" type="button">${ico('sliders')}<span>Color</span></button>
+                   <button class="m-dock-btn ${state.activeSheet === 'transic' ? 'active' : ''}" data-sheet="transic" type="button">${ico('layers')}<span>Transic.</span></button>
+                   <button class="m-dock-btn ${state.activeSheet === 'efectos' ? 'active' : ''}" data-sheet="efectos" type="button">${ico('sparkles')}<span>Efectos</span></button>`
+                : `<button class="m-dock-btn ${state.activeSheet === 'medios' ? 'active' : ''}" data-sheet="medios" type="button">${ico('folder')}<span>Medios</span></button>
+                   <button class="m-dock-btn ${state.activeSheet === 'cortes' ? 'active' : ''}" data-sheet="cortes" type="button">${ico('scissors')}<span>Cortes IA</span></button>
+                   <button class="m-dock-btn ${state.activeSheet === 'sub' ? 'active' : ''}" data-sheet="sub" type="button">${ico('subtitle')}<span>Subtít.</span></button>
+                   <button class="m-dock-btn" id="mEnterEditBtn" type="button">${ico('sliders')}<span>Editar clip</span></button>
+                   <button class="m-dock-btn ${state.activeSheet === 'audio' ? 'active' : ''}" data-sheet="audio" type="button">${ico('music')}<span>Audio</span></button>`
+            }
+          </nav>
+
+          ${renderModal()}`;
+
+        bindMobileEvents();
+        drawPixelTree();
+      }
+
+      function drawPixelTree() {
+        const c = document.getElementById('mPixelCanvas');
+        if (!c) return;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 16, 16);
+        const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+        for (let y = 12; y <= 14; y++) { px(7, y, '#8b4513'); px(8, y, '#8b4513'); }
+        [[7,8],[6,9],[5,10],[6,9],[4,11],[3,12],[5,10],[3,12],[2,13]].forEach(([a, b], i) => {
+          for (let x = a; x <= b; x++) px(x, 3 + i, '#22c55e');
+        });
+        px(7, 1, '#fde047'); px(8, 1, '#fde047');
+        px(7, 5, state.memberTick % 2 === 0 ? '#ef4444' : '#facc15');
+        px(10, 8, state.memberTick % 2 === 0 ? '#38bdf8' : '#ef4444');
+      }
+
+      function bindMobileEvents() {
+        document.querySelectorAll('[data-th]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.theme = b.dataset.th;
+            document.documentElement.dataset.theme = state.theme;
+            renderMobile();
+          })
+        );
+        document.getElementById('mMainClip')?.addEventListener('click', () => {
+          state.clipSelected = !state.clipSelected;
+          state.dockLevel = state.clipSelected ? 'clip' : 'root';
+          renderMobile();
+        });
+        document.getElementById('mEnterEditBtn')?.addEventListener('click', () => {
+          state.clipSelected = true;
+          state.dockLevel = 'clip';
+          renderMobile();
+        });
+        document.getElementById('mDockBackBtn')?.addEventListener('click', () => {
+          state.clipSelected = false;
+          state.dockLevel = 'root';
+          state.activeSheet = null;
+          renderMobile();
+        });
+        document.querySelectorAll('[data-sheet]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.activeSheet = state.activeSheet === b.dataset.sheet ? null : b.dataset.sheet;
+            renderMobile();
+          })
+        );
+        document.getElementById('closeSheetBtn')?.addEventListener('click', () => {
+          state.activeSheet = null;
+          renderMobile();
+        });
+        document.getElementById('mSubjectTrackBtn')?.addEventListener('click', () => {
+          state.subjectTrackOn = !state.subjectTrackOn;
+          renderMobile();
+        });
+        document.getElementById('mOpenExpBtn2')?.addEventListener('click', () => {
+          state.exportOpen = !state.exportOpen;
+          renderMobile();
+        });
+        document.getElementById('closeExpDropBtn')?.addEventListener('click', () => {
+          state.exportOpen = false;
+          renderMobile();
+        });
+        document.querySelectorAll('[data-exptab]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.exportTab = b.dataset.exptab;
+            renderMobile();
+          })
+        );
+        document.getElementById('expResSlider')?.addEventListener('input', (e) => {
+          state.exportRes = ['720p', '1080p', '2K', '4K'][Number(e.target.value)] || '4K';
+          renderMobile();
+        });
+        document.getElementById('expFpsSlider')?.addEventListener('input', (e) => {
+          state.exportFps = Number(e.target.value);
+          renderMobile();
+        });
+        document.getElementById('mStartRenderBtn')?.addEventListener('click', () => {
+          state.exportOpen = false;
+          playRenderDoneSound();
+          notify(`Render ${state.exportTab} (${state.exportRes}) completado`);
+        });
+        document.getElementById('mMuteClipBtn')?.addEventListener('click', () => {
+          state.clipMuted = !state.clipMuted;
+          renderMobile();
+        });
+        document.getElementById('mPlayBtn')?.addEventListener('click', () => {
+          state.playing = !state.playing;
+          renderMobile();
+        });
+        document.getElementById('mAspectBtn')?.addEventListener('click', () => {
+          state.aspect = state.aspect === '9:16' ? '16:9' : '9:16';
+          state.socialSafe = state.aspect === '16:9' ? 'youtube' : 'tiktok';
+          renderMobile();
+        });
+        document.querySelectorAll('[data-modal]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.modal = b.dataset.modal;
+            renderMobile();
+          })
+        );
+        document.getElementById('mCloseModalBtn')?.addEventListener('click', () => {
+          state.modal = null;
+          renderMobile();
+        });
+        document.getElementById('mSaveProjBtn')?.addEventListener('click', () => {
+          const val = (document.getElementById('mProjInput')?.value || '').trim();
+          if (val) state.projectName = val;
+          state.modal = null;
+          notify(`Proyecto "${state.projectName}"`);
+        });
+        document.querySelectorAll('[data-trktgt]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.trackTarget = b.dataset.trktgt;
+            renderMobile();
+          })
+        );
+        document.getElementById('mRnnBtn')?.addEventListener('click', () => {
+          state.rnnoiseOn = !state.rnnoiseOn;
+          renderMobile();
+        });
+        document.querySelectorAll('[data-toast]').forEach((el) =>
+          el.addEventListener('click', () => notify(el.dataset.toast))
+        );
+        const bindS = (id, key) =>
+          document.getElementById(id)?.addEventListener('input', (e) => {
+            state[key] = Number(e.target.value);
+            renderMobile();
+          });
+        document.querySelectorAll('[data-mflt]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.mediaFilter = b.dataset.mflt;
+            renderMobile();
+          })
+        );
+        document.querySelectorAll('[data-tch]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.targetChannel = b.dataset.tch;
+            renderMobile();
+          })
+        );
+        document.querySelectorAll('[data-substep]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.subStep = Number(b.dataset.substep);
+            renderMobile();
+          })
+        );
+        document.getElementById('mMediaSearch')?.addEventListener('input', (e) => {
+          state.mediaSearch = e.target.value;
+          renderMobile();
+          const inp = document.getElementById('mMediaSearch');
+          if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }
+        });
+        document.querySelectorAll('[data-reenc]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.reencTab = b.dataset.reenc;
+            renderMobile();
+          })
+        );
+        document.querySelectorAll('[data-stabm]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.stabMode = b.dataset.stabm;
+            renderMobile();
+          })
+        );
+        document.querySelectorAll('[data-trans]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.selectedTrans = b.dataset.trans;
+            renderMobile();
+          })
+        );
+        document.querySelectorAll('[data-eff]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.selectedEffect = b.dataset.eff;
+            renderMobile();
+          })
+        );
+        bindS('mStab', 'stabPct');
+        document.getElementById('mHdBtn')?.addEventListener('click', () => {
+          state.smartHdOn = !state.smartHdOn;
+          renderMobile();
+        });
+        document.getElementById('mIsoBtn')?.addEventListener('click', () => {
+          state.isoOn = !state.isoOn;
+          renderMobile();
+        });
+        bindS('mSat', 'saturation');
+        bindS('mShd', 'shadows');
+        bindS('mHi', 'highlights');
+        bindS('mVig', 'vignette');
+        bindS('mSca', 'scalePct');
+        bindS('mPx', 'posX');
+        bindS('mPy', 'posY');
+        bindS('mRot', 'rotDeg');
+        bindS('mOpa', 'opacityPct');
+        bindS('mVol', 'clipVol');
+        document.getElementById('mBlendSel')?.addEventListener('change', (e) => {
+          state.blendMode = e.target.value;
+          renderMobile();
+        });
+        bindS('mExp', 'exposure');
+        bindS('mCon', 'contrast');
+        bindS('mTmp', 'temperature');
+        bindS('mRnn', 'rnnoise');
+        bindS('mSubW', 'subWords');
+        bindS('mSubX', 'subX');
+        bindS('mSubY', 'subY');
+      }
+
+      document.addEventListener('contextmenu', (e) => e.preventDefault());
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          state.modal = null;
+          state.exportOpen = false;
+          renderMobile();
+        }
+      });
+
+      setInterval(() => {
+        state.memberTick += 1;
+        drawPixelTree();
+        const txt = document.getElementById('mProTxt');
+        if (txt) {
+          const ph = Math.floor(state.memberTick / 5) % 3;
+          txt.textContent = ph === 2 ? 'Ho ho ho!' : 'PRO';
+        }
+      }, 450);
+
+      renderMobile();
+    </script>
+  </body>
+</html>
