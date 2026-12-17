@@ -76,6 +76,7 @@ export async function POST(request) {
     const isProAccount = profile?.subscription_status === 'active';
     if (!isProAccount && Number(profile?.free_renders_remaining ?? 0) > 0) {
       const rawIp =
+        request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
         request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
         request.headers.get('x-real-ip')?.trim() ||
         '';
