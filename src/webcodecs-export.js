@@ -269,7 +269,10 @@ export async function exportWithNeuralSuperRes({
         skipAiEnhance: true,
       });
 
-      if (onFramePreview) onFramePreview(outputCanvas);
+      const previewStride = Math.max(45, Math.round(totalFrames / 12));
+      if (onFramePreview && (i === 0 || i % previewStride === 0 || i === totalFrames - 1)) {
+        onFramePreview(outputCanvas);
+      }
 
       // 3) Encode hardware H.264 frame with exact timestamp
       while (videoEncoder.encodeQueueSize > 4) {
@@ -436,8 +439,6 @@ export async function exportTimelineWithWebCodecs({
       const t = Math.min(span, i / fps);
       const frameCanvas = (await renderTimelineFrame(outputCanvas, outputRenderer, t)) || outputCanvas;
 
-      if (onFramePreview) onFramePreview(frameCanvas);
-
       while (videoEncoder.encodeQueueSize > 4) {
         await new Promise((r) => setTimeout(r, 12));
       }
@@ -449,7 +450,8 @@ export async function exportTimelineWithWebCodecs({
       videoEncoder.encode(vf, { keyFrame: i % (fps * 2) === 0 });
       vf.close();
 
-      if (onProgress) {
+      const progressStride = Math.max(10, Math.round(totalFrames / 60));
+      if (onProgress && (i === 0 || i % progressStride === 0 || i === totalFrames - 1)) {
         const elapsedSec = (performance.now() - startWall) / 1000;
         const avgPerFrame = elapsedSec / (i + 1);
         const eta = formatEta(avgPerFrame * (totalFrames - i - 1));

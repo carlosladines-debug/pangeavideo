@@ -10,6 +10,11 @@ import {
 } from '../src/presets.js';
 import { enhanceImageData } from '../src/enhancer.js';
 import {
+  detectDeviceLanguage,
+  getInitialLanguage,
+  t,
+} from '../src/i18n.js';
+import {
   buildExportBaseName,
   computeTargetDimensions,
   computeUpscaleInfo,
@@ -419,11 +424,11 @@ test('changelog.js tracks seen version and day in storage (once per day)', () =>
   const day1Later = new Date(2026, 11, 15, 22, 30, 0);
   const day2 = new Date(2026, 11, 16, 9, 0, 0);
 
-  assert.equal(RELEASE_CHANGELOG.version, '1.0.1');
-  assert.equal(shouldShowChangelog(storage, '1.0.1', day1), true);
-  markChangelogSeen(storage, '1.0.1', day1);
-  assert.equal(shouldShowChangelog(storage, '1.0.1', day1Later), false);
-  assert.equal(shouldShowChangelog(storage, '1.0.1', day2), true);
+  assert.equal(RELEASE_CHANGELOG.version, '1.0.2');
+  assert.equal(shouldShowChangelog(storage, '1.0.2', day1), true);
+  markChangelogSeen(storage, '1.0.2', day1);
+  assert.equal(shouldShowChangelog(storage, '1.0.2', day1Later), false);
+  assert.equal(shouldShowChangelog(storage, '1.0.2', day2), true);
 });
 
 test('snapVideoFps snaps raw frame rates to standard cinema/broadcast values', () => {
@@ -595,4 +600,18 @@ test('formatRemainingMembership formats remaining days and flags <= 3 days as ex
   assert.equal(fortyDays.daysLeft, 40);
   assert.equal(fortyDays.label, '1m 10d');
   assert.equal(fortyDays.isExpiringSoon, false);
+});
+
+test('i18n detects device language automatically and respects saved preference', () => {
+  assert.equal(detectDeviceLanguage({ language: 'es-EC' }), 'es');
+  assert.equal(detectDeviceLanguage({ language: 'en-US' }), 'en');
+  assert.equal(detectDeviceLanguage({ language: 'fr-FR', languages: ['fr-FR', 'es-ES'] }), 'es');
+  assert.equal(detectDeviceLanguage({ language: 'pt-BR' }), 'en');
+
+  const storage = createMemoryStorage();
+  assert.equal(getInitialLanguage(storage, { language: 'en-GB' }), 'en');
+  storage.setItem('pvs_lang', 'es');
+  assert.equal(getInitialLanguage(storage, { language: 'en-GB' }), 'es');
+  assert.equal(t('topbar.title', 'es'), 'Editor de video');
+  assert.equal(t('topbar.title', 'en'), 'Video Editor');
 });

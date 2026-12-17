@@ -24,6 +24,12 @@ import {
 } from './export.js';
 import { runDiagnostics } from './diagnostics.js';
 import {
+  applyTranslations,
+  getCurrentLanguage,
+  setCurrentLanguage,
+  t,
+} from './i18n.js';
+import {
   createEmptyProject,
   deleteProject,
   loadActiveProject,
@@ -524,7 +530,7 @@ function toast(message) {
   el.textContent = message;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1200);
 }
 
 // Theme switcher (Original / Negro / Blanco)
@@ -1387,7 +1393,27 @@ function renderCurrentFrame(forceExportMode = false, preResolved = null) {
         for (let i = overlapping.length - 1; i >= 1; i--) {
           const lowerLayer = overlapping[i];
           const lowerEl = getVideoElementForClip(lowerLayer.clip);
-          if (!lowerEl || !lowerEl.videoWidth || lowerEl.readyState < 2) continue;
+          if (!lowerEl) continue;
+          if (!lowerEl.videoWidth || lowerEl.readyState < 2) {
+            if (!lowerEl.dataset.pendingRenderSeek) {
+              lowerEl.dataset.pendingRenderSeek = '1';
+              lowerEl.addEventListener(
+                'canplay',
+                () => {
+                  delete lowerEl.dataset.pendingRenderSeek;
+                  requestRender();
+                },
+                { once: true }
+              );
+            }
+            continue;
+          }
+          if (!masterPlaying && Math.abs((lowerEl.currentTime || 0) - lowerLayer.sourceTime) > 0.08 && !lowerEl.seeking) {
+            lowerEl.addEventListener('seeked', () => requestRender(), { once: true });
+            try {
+              lowerEl.currentTime = Math.max(0, lowerLayer.sourceTime);
+            } catch {}
+          }
           const lowerSettings = lowerLayer.clip.settings
             ? { ...DEFAULT_SETTINGS, ...lowerLayer.clip.settings }
             : DEFAULT_SETTINGS;
@@ -1673,6 +1699,7 @@ function startPlaybackLoop() {
 }
 
 function requestRender() {
+  if (isExportRendering) return;
   invalidateUiStateCache();
   // Persist UI adjustments into the currently selected clip independently (unless its track is locked)
   const sel = getSelectedClip();
@@ -3515,6 +3542,12 @@ $('relinkAssetInput')?.addEventListener('change', async (e) => {
 });
 
 function savePangeaProjectFile() {
+  const st = billing.getState();
+  if (!st?.isPro) {
+    toast(t('toast.proOnlyProjectDownload'));
+    openUpgradeModal();
+    return;
+  }
   const content = serializePangeaProject({
     project: {
       ...currentProject,
@@ -4934,7 +4967,13 @@ const exporter = createExportController({
         if (el) el.disabled = Boolean(exporting);
       }
     );
-    syncGlobalExportBar({ active: exporting, percent, label, canCancel: true });
+    const inEditor = !$('editorView')?.classList.contains('hidden');
+    syncGlobalExportBar({ active: exporting && !inEditor, percent, label, canCancel: true });
+
+    const viewerOverlay = $('viewerRenderOverlay');
+    const ringFill = $('viewerRenderRingFill');
+    const ringPct = $('viewerRenderPct');
+    const ringLbl = $('viewerRenderLabel');
 
     if (exporting) {
       btn.textContent = 'Exportando…';
@@ -4943,7 +4982,20 @@ const exporter = createExportController({
       progressLabel.textContent = label || `Procesando ${percent}%…`;
       $('downloadLink').hidden = true;
       $('nativeExportResult').classList.add('hidden');
+
+      const pctNum = Math.max(0, Math.min(100, Number(percent || 0)));
+      if (viewerOverlay) viewerOverlay.classList.remove('hidden');
+      if (ringFill) ringFill.style.strokeDashoffset = String(226.19 * (1 - pctNum / 100));
+      if (ringPct) ringPct.textContent = `${Math.round(pctNum)}%`;
+      if (ringLbl) ringLbl.textContent = label || `Procesando ${Math.round(pctNum)}%…`;
     } else {
+      const ghost = $('transitionGhostCanvas');
+      if (ghost) {
+        ghost.style.zIndex = '';
+        ghost.classList.add('hidden');
+      }
+      if (viewerOverlay) viewerOverlay.classList.add('hidden');
+      if (ringFill) ringFill.style.strokeDashoffset = '226.19';
       btn.innerHTML = 'Exportar video <span>↗</span>';
       progressWrap.classList.add('hidden');
       progressFill.style.width = '0%';
@@ -5236,7 +5288,7 @@ function renderAccountStatusPill(st) {
     const showGreeting = greetings.length > 0 && promoCycleStep % 3 === 2;
     if (showGreeting) {
       const phrase = greetings[Math.floor(promoCycleStep / 3) % greetings.length];
-      textEl.textContent = `${basePlan} · ${phrase}`;
+      textEl.textContent = phrase;
     } else if (rem) {
       textEl.textContent = `${basePlan} · ${rem.label}`;
     } else {
@@ -7353,9 +7405,79 @@ $('mobileAccountBtn')?.addEventListener('click', () => {
   }
 });
 
-const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.1';
+const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.2';
 if ($('appVersionBadge')) $('appVersionBadge').textContent = `v${appVersion}`;
-if ($('sidebarVersion')) $('sidebarVersion').textContent = `Pangea Studio · v${appVersion}`;
+if ($('sidebarVersion')) $('sidebarVersion').textContent = `v${appVersion}`;
+
+const UI_MODE_KEY = 'pvs_ui_mode';
+function applyUiMode(mode) {
+  const isClassic = mode === 'classic';
+  document.body.classList.toggle('ui-classic', isClassic);
+  const btn = $('uiModeToggleBtn');
+  if (btn) {
+    btn.setAttribute('aria-pressed', isClassic ? 'true' : 'false');
+    btn.title = isClassic ? 'Volver a interfaz Studio' : 'Cambiar a interfaz Clásica';
+  }
+}
+try {
+  applyUiMode(localStorage.getItem(UI_MODE_KEY) || 'studio');
+} catch {
+  applyUiMode('studio');
+}
+$('uiModeToggleBtn')?.addEventListener('click', () => {
+  const next = document.body.classList.contains('ui-classic') ? 'studio' : 'classic';
+  applyUiMode(next);
+  try {
+    localStorage.setItem(UI_MODE_KEY, next);
+  } catch {}
+  toast(next === 'classic' ? t('toast.classicOn') : t('toast.studioOn'));
+});
+
+applyTranslations(document, getCurrentLanguage());
+$('langToggleBtn')?.addEventListener('click', () => {
+  const next = getCurrentLanguage() === 'es' ? 'en' : 'es';
+  setCurrentLanguage(next);
+  applyTranslations(document, next);
+  toast(t('toast.langChanged', next));
+});
+
+$('viewerCancelRenderBtn')?.addEventListener('click', () => {
+  $('cancelExportBtn')?.click();
+});
+
+// Cerrar menús/modales con Esc y borrar clips seleccionados con Supr / Backspace
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    $('moreMenu')?.classList.add('hidden');
+    document.querySelectorAll('.modal:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+    return;
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+    if (document.querySelector('.modal:not(.hidden)') || isExportRendering) return;
+    if (timelineClips.length === 0) return;
+    e.preventDefault();
+    if (multiSelectedClipIds.size > 1) {
+      const remaining = timelineClips.filter((c) => !multiSelectedClipIds.has(c.id));
+      if (remaining.length === 0) {
+        toast('Debe quedar al menos 1 clip en el proyecto');
+        return;
+      }
+      pushTimelineHistory();
+      const count = multiSelectedClipIds.size;
+      timelineClips = remaining;
+      multiSelectedClipIds.clear();
+      const nextSel = timelineClips.find((c) => !c.isLinkedAudio) || timelineClips[0];
+      selectTimelineClip(nextSel?.id || null);
+      scheduleProjectSave();
+      scheduleWorkspaceAutosave();
+      toast(`${count} clips eliminados`);
+    } else {
+      $('deleteClipBtn')?.click();
+    }
+  }
+});
 loadProjectIntoEditor(currentProject);
 renderCustomPresets();
 updateExportPreviewInfo();
