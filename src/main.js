@@ -7519,41 +7519,42 @@ $('langToggleBtn')?.addEventListener('click', () => {
         ? 'Updating interface, menus, and tools'
         : 'Actualizando interfaz, menús y herramientas';
   }
-  if (fill) {
-    fill.style.transition = 'none';
-    fill.style.width = '0%';
-  }
   overlay?.classList.remove('hidden');
-  requestAnimationFrame(() => {
-    if (fill) {
-      fill.style.transition = '';
-      fill.style.width = '100%';
-    }
-  });
+  if (fill) {
+    fill.classList.remove('animate');
+    void fill.offsetWidth;
+    fill.classList.add('animate');
+  }
 
   if (langSwitchTimer) clearTimeout(langSwitchTimer);
   langSwitchTimer = setTimeout(() => {
-    setCurrentLanguage(next);
-    applyTranslations(document, next);
-    syncCustomBrandUi();
-    renderTimeline();
-    renderProjectsList();
-    renderGallery();
-    updateBatchSummary();
-    if (!$('resourcesPanel')?.classList.contains('hidden')) {
-      runDiagnostics({
-        canvas,
-        video,
-        renderer,
-        bannerEl: $('diagnosticBanner'),
-        gridEl: $('diagnosticGrid'),
-      });
+    try {
+      setCurrentLanguage(next);
+      applyTranslations(document, next);
+      try { syncCustomBrandUi(); } catch {}
+      try { renderTimeline(); } catch {}
+      try { renderProjectsList(); } catch {}
+      try { renderGallery(); } catch {}
+      try { updateBatchSummary(); } catch {}
+      if (!$('resourcesPanel')?.classList.contains('hidden')) {
+        try {
+          runDiagnostics({
+            canvas,
+            video,
+            renderer,
+            bannerEl: $('diagnosticBanner'),
+            gridEl: $('diagnosticGrid'),
+          });
+        } catch {}
+      }
+      if (!$('upgradeModal')?.classList.contains('hidden')) openUpgradeModal();
+      if (!$('changelogModal')?.classList.contains('hidden')) openChangelogModal();
+      toast(t('toast.langChanged', next));
+    } finally {
+      overlay?.classList.add('hidden');
+      fill?.classList.remove('animate');
     }
-    if (!$('upgradeModal')?.classList.contains('hidden')) openUpgradeModal();
-    if (!$('changelogModal')?.classList.contains('hidden')) openChangelogModal();
-    overlay?.classList.add('hidden');
-    toast(t('toast.langChanged', next));
-  }, 620);
+  }, 650);
 });
 
 $('viewerCancelRenderBtn')?.addEventListener('click', () => {
