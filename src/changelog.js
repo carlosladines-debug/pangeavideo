@@ -49,6 +49,57 @@ export const RELEASE_CHANGELOG = {
   ],
 };
 
+const RELEASE_CHANGELOG_EN = {
+  version: '1.0.2',
+  date: 'December 2026',
+  title: 'Pangea Video Studio v1.0.2',
+  thanksTitle: '100% Local Privacy · Thank you to the community',
+  thanksMessage:
+    'Your videos, audio, and edits are never uploaded to the cloud: everything is processed 100% on your device to protect your privacy. Thank you for supporting Pangea Video Studio!',
+  items: [
+    {
+      badge: 'New v1.0.2',
+      title: 'New Studio interface, circular viewer progress, and bilingual ES/EN',
+      description:
+        'Refreshed workspace with compact sidebar, blurred viewer render overlay with circular progress, Delete/Backspace clip removal, and automatic ES/EN language switching.',
+    },
+    {
+      badge: 'New v1.0.1',
+      title: 'Full multiclip export, Glitch transition, and MP3/WAV audio',
+      description:
+        'Render the entire timeline (layers, cuts, transitions with new Glitch effect, and MP3/WAV audio), 1–12 month coupons, and Pro indicator with remaining time and renewal notice.',
+    },
+    {
+      badge: 'New v1.0.0',
+      title: 'Multi-track timeline by channels (Video & Audio)',
+      description:
+        'Organize multiple video and audio tracks in independent channels (V1, V2, A1, A2…) with lock, hide, and mute controls per channel.',
+    },
+    {
+      badge: 'Media v1.0.0',
+      title: 'Project media attachments gallery',
+      description:
+        'Import multiple videos and audio files into the project and add them directly to any timeline channel.',
+    },
+    {
+      badge: 'Projects v1.0.0',
+      title: 'Local project file (.pangea)',
+      description:
+        'Save and reopen your projects with all edits, channels, cuts, color adjustments, and subject tracking.',
+    },
+    {
+      badge: 'Local AI v1.0.0',
+      title: 'Automatic subject tracking in all aspect ratios',
+      description:
+        'Point to a subject in Original, 16:9, 9:16, 4:5, or 1:1 and keep smooth framing in preview and 4K export.',
+    },
+  ],
+};
+
+export function getLocalizedChangelog(lang = 'es') {
+  return lang === 'en' ? RELEASE_CHANGELOG_EN : RELEASE_CHANGELOG;
+}
+
 const CHANGELOG_SEEN_KEY = 'pangea_changelog_seen_v2';
 
 export function getLocalDateKey(now = new Date()) {

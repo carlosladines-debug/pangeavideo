@@ -73,7 +73,7 @@ import {
   detectVideoFps,
   restartApplication,
 } from './startup-check.js';
-import { RELEASE_CHANGELOG, markChangelogSeen, shouldShowChangelog } from './changelog.js';
+import { RELEASE_CHANGELOG, getLocalizedChangelog, markChangelogSeen, shouldShowChangelog } from './changelog.js';
 import {
   addTimelineTrack,
   createDefaultTracks,
@@ -1966,7 +1966,7 @@ function updateTimelinePlayheadUi() {
   }
   if ($('timelineSummary')) {
     const count = timelineClips.length;
-    $('timelineSummary').textContent = `${formatTime(posSec)} / ${formatTime(total)} · ${count} ${count === 1 ? 'clip' : 'clips'} · ${timelineTracks.length} canales`;
+    $('timelineSummary').textContent = `${formatTime(posSec)} / ${formatTime(total)} · ${count} ${count === 1 ? 'clip' : 'clips'} · ${timelineTracks.length} ${t('timeline.tracksWord')}`;
   }
 }
 
@@ -2161,7 +2161,7 @@ function renderMediaLibrary() {
     <div class="media-asset-scrim">
       <div class="media-asset-info">
         <strong title="${masterName}">${masterName}</strong>
-        <small>${timelineClips.length} clips · ${timelineTracks.length} canales</small>
+        <small>${timelineClips.length} clips · ${timelineTracks.length} ${t('timeline.tracksWord')}</small>
       </div>
     </div>
   `;
@@ -4319,8 +4319,7 @@ async function renderGalleryView() {
     if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'muted-note';
-      empty.textContent =
-        'Aún no has tomado capturas. Pulsa "Captura" debajo del video en el Editor para guardar fotogramas aquí.';
+      empty.textContent = t('gallery.empty');
       grid.replaceChildren(empty);
       return;
     }
@@ -4688,6 +4687,46 @@ async function seekExportVideoElement(el, timeSec) {
 }
 
 let exportCompositeCanvas = null;
+function drawTrialWatermark(ctx, w, h) {
+  if (!ctx || !w || !h) return;
+  const minDim = Math.min(w, h);
+  const fontSize = Math.max(12, Math.round(minDim * 0.026));
+  const padX = Math.round(fontSize * 0.85);
+  const padY = Math.round(fontSize * 0.45);
+  const margin = Math.max(14, Math.round(minDim * 0.032));
+  const label = 'Pangea Video Studio';
+
+  ctx.save();
+  ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  const textW = ctx.measureText(label).width;
+  const dotR = Math.max(3, Math.round(fontSize * 0.22));
+  const dotGap = Math.round(fontSize * 0.45);
+  const boxW = Math.round(padX * 2 + dotR * 2 + dotGap + textW);
+  const boxH = Math.round(fontSize + padY * 2);
+  const x = w - margin - boxW;
+  const y = h - margin - boxH;
+  const r = Math.round(boxH * 0.36);
+
+  ctx.fillStyle = 'rgba(15, 12, 13, 0.54)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, boxW, boxH, r);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = Math.max(1, Math.round(fontSize * 0.08));
+  ctx.stroke();
+
+  ctx.fillStyle = '#ed2f00';
+  ctx.beginPath();
+  ctx.arc(x + padX + dotR, y + boxH / 2, dotR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + padX + dotR * 2 + dotGap, y + boxH / 2 + 0.5);
+  ctx.restore();
+}
+
 function getTimelineExportHooks() {
   if (timelineClips.length === 0) return null;
   const totalDuration = getEffectiveTimelineDuration();
@@ -4843,7 +4882,16 @@ function getTimelineExportHooks() {
         }
       }
 
-      return overlapping.length > 1 || usedCompositeForTrans ? exportCompositeCanvas : outCanvas;
+      const needsWatermark = !billing.getState()?.isPro;
+      let resultCanvas = overlapping.length > 1 || usedCompositeForTrans ? exportCompositeCanvas : outCanvas;
+      if (needsWatermark && compCtx) {
+        if (resultCanvas !== exportCompositeCanvas) {
+          compCtx.drawImage(outCanvas, 0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
+          resultCanvas = exportCompositeCanvas;
+        }
+        drawTrialWatermark(compCtx, exportCompositeCanvas.width, exportCompositeCanvas.height);
+      }
+      return resultCanvas;
     },
     async mixAudio(totalDur, muteAudio) {
       if (muteAudio) return null;
@@ -5086,9 +5134,9 @@ function syncCustomBrandUi(st = billing.getState()) {
   if (uploadBtn) {
     uploadBtn.textContent = hasAnnualBrand
       ? customBrand?.dataUrl
-        ? 'Cambiar logo'
-        : 'Subir logo'
-      : 'Solo Pro Anual';
+        ? t('upgrade.changeLogo')
+        : t('upgrade.uploadLogo')
+      : t('upgrade.annualOnly');
   }
 
   const paletteRow = $('brandPaletteRow');
@@ -5110,12 +5158,12 @@ function syncCustomBrandUi(st = billing.getState()) {
 async function loadAndRenderAdminCoupons() {
   const listEl = $('adminCouponsList');
   if (!listEl) return;
-  listEl.innerHTML = '<small class="muted-text">Cargando cupones…</small>';
+  listEl.innerHTML = `<small class="muted-text">${t('upgrade.adminLoading')}</small>`;
   try {
     const data = await billing.listAdminCoupons();
     const discounts = Array.isArray(data) ? data : Array.isArray(data?.discounts) ? data.discounts : [];
     if (!discounts.length) {
-      listEl.innerHTML = '<small class="muted-text">No hay cupones creados todavía.</small>';
+      listEl.innerHTML = `<small class="muted-text">${t('upgrade.adminEmpty')}</small>`;
       return;
     }
     listEl.innerHTML = '';
@@ -5130,25 +5178,28 @@ async function loadAndRenderAdminCoupons() {
       if (max !== null && Number.isFinite(max)) {
         const remaining = Math.max(0, max - count);
         if (remaining === 0) {
-          usageLabel = `Agotado (${count}/${max} · 0 restantes)`;
+          usageLabel = `${t('upgrade.adminExhausted')} (${count}/${max} · 0 ${t('upgrade.adminRemaining')})`;
         } else if (count > 0) {
-          usageLabel = `Usado ${count}/${max} · ${remaining} restantes`;
+          usageLabel = `${t('upgrade.adminUsed')} ${count}/${max} · ${remaining} ${t('upgrade.adminRemaining')}`;
         } else {
-          usageLabel = `Sin usar · ${remaining} disponibles`;
+          usageLabel = `${t('upgrade.adminUnused')} · ${remaining} ${t('upgrade.adminAvailable')}`;
         }
       } else {
-        usageLabel = count > 0 ? `Usado ${count}× · Ilimitado` : 'Sin usar · Ilimitado';
+        usageLabel =
+          count > 0
+            ? `${t('upgrade.adminUsed')} ${count}× · ${t('upgrade.adminUnlimited')}`
+            : `${t('upgrade.adminUnused')} · ${t('upgrade.adminUnlimited')}`;
       }
       const durLabel =
         d.duration === 'forever'
-          ? 'Siempre'
+          ? t('upgrade.adminForever')
           : d.duration === 'repeating' && d.durationInMonths
             ? `${d.durationInMonths}m`
-            : '1er cobro';
-      const expLabel = d.endsAt ? ` · hasta ${String(d.endsAt).slice(0, 10)}` : '';
+            : t('upgrade.adminOnce');
+      const expLabel = d.endsAt ? ` · ${String(d.endsAt).slice(0, 10)}` : '';
       item.innerHTML = `
         <span><span class="admin-coupon-code">${d.code}</span> · ${pct} · ${durLabel} · <strong>${usageLabel}</strong>${expLabel}</span>
-        <button class="text-btn" type="button" data-delete-coupon="${d.id}">Eliminar</button>
+        <button class="text-btn" type="button" data-delete-coupon="${d.id}">${t('upgrade.adminDelete')}</button>
       `;
       item.querySelector('[data-delete-coupon]')?.addEventListener('click', async () => {
         try {
@@ -5180,19 +5231,23 @@ function openUpgradeModal() {
   const st = billing.getState();
   const rem = st.isPro ? formatRemainingMembership(st.currentPeriodEnd) : null;
   if (st.isPro && rem?.isExpiringSoon) {
-    $('upgradeLead').textContent = `Aviso de renovación: tu membresía Pro vence en ${rem.label}. Renueva ahora para evitar interrupciones en tus exportaciones y marca personalizada.`;
+    $('upgradeLead').textContent = t('upgrade.leadExpiring').replace('{days}', rem.label);
   } else {
     $('upgradeLead').textContent =
       st.freeRendersRemaining <= 0 && !st.isPro
-        ? 'Has usado tus 3 renders gratuitos de prueba. Suscríbete a Pangea Pro para exportar sin límites y apoyar el desarrollo continuo de la interfaz.'
-        : 'Tu membresía financia directamente nuevas funciones, filtros, lentes y mejoras de IA local — manteniendo tus videos 100% privados en tu equipo.';
+        ? t('upgrade.leadExhausted')
+        : t('upgrade.lead');
   }
   $('accountFooterRow').classList.toggle('hidden', !st.user);
   if (st.user) {
+    const planLabel = st.plan === 'pro_annual' ? t('upgrade.planAnnual') : t('upgrade.planMonthly');
+    const remText = rem ? ` · ${t('upgrade.remaining').replace('{days}', rem.label)}` : '';
     const planText = st.isPro
-      ? `${st.plan === 'pro_annual' ? 'Plan PRO Anual' : 'Plan PRO Mensual'}${rem ? ` · ${rem.label} restantes` : ''}`
-      : `${st.freeRendersRemaining}/${TRIAL_RENDER_LIMIT} renders de prueba`;
-    $('accountEmailLabel').textContent = `Conectado como ${st.user.email} · ${planText}`;
+      ? `${planLabel}${remText}`
+      : t('upgrade.trialCount').replace('{n}', String(st.freeRendersRemaining)).replace('{max}', String(TRIAL_RENDER_LIMIT));
+    $('accountEmailLabel').textContent = t('upgrade.signedInAs')
+      .replace('{email}', st.user.email)
+      .replace('{plan}', planText);
   }
   syncCustomBrandUi(st);
   syncAdminCouponsUi(st);
@@ -5626,7 +5681,13 @@ function updateBatchSummary() {
   const aspectName = ASPECT_RATIOS[state.aspectRatio]?.label || 'Original';
   const format = $('format').value.toUpperCase();
   const res = $('resolution').value === 'source' ? 'Original' : `${$('resolution').value}p`;
-  $('batchSummaryBanner').textContent = `Perfil activo para lote: Look ${lookName} · Lente ${lensName} · Encuadre ${aspectName} · Salida ${res} ${format} · Próximo índice Pangeast${getNextExportIndex()}`;
+  $('batchSummaryBanner').textContent = t('batch.banner')
+    .replace('{look}', lookName)
+    .replace('{lens}', lensName)
+    .replace('{aspect}', aspectName)
+    .replace('{res}', res)
+    .replace('{fmt}', format)
+    .replace('{idx}', String(getNextExportIndex()));
 }
 
 function renderBatchQueue() {
@@ -5927,7 +5988,7 @@ function renderProjectsList() {
     const cachedSnap = projectRuntimeCache.get(proj.id);
     const mediaCount = cachedSnap ? cachedSnap.mediaAssets.length : proj.mediaAssets?.length || 0;
     const clipCount = cachedSnap ? cachedSnap.timelineClips.length : proj.clips?.length || 0;
-    const countsPart = mediaCount || clipCount ? `${mediaCount} medios · ${clipCount} clips · ` : '';
+    const countsPart = mediaCount || clipCount ? `${mediaCount} ${t('projects.mediaWord')} · ${clipCount} clips · ` : '';
     dateLine.textContent = `${countsPart}${proj.fileName ? `${proj.fileName} · ` : ''}${updated}`;
 
     const actions = document.createElement('div');
@@ -5936,7 +5997,7 @@ function renderProjectsList() {
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = 'outline-btn';
-    openBtn.textContent = proj.id === currentProject.id ? 'Activo' : 'Abrir';
+    openBtn.textContent = proj.id === currentProject.id ? t('projects.active') : t('projects.open');
     openBtn.addEventListener('click', () => {
       loadProjectIntoEditor(proj);
       switchView('editor');
@@ -5946,7 +6007,7 @@ function renderProjectsList() {
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'outline-btn';
-    delBtn.textContent = 'Eliminar';
+    delBtn.textContent = t('projects.delete');
     delBtn.addEventListener('click', () => {
       projectRuntimeCache.delete(proj.id);
       const remaining = deleteProject(proj.id);
@@ -6080,13 +6141,14 @@ $('menuOpenShortcuts').addEventListener('click', () => {
 $('appVersionBadge')?.addEventListener('click', () => openChangelogModal());
 
 function openChangelogModal() {
-  $('changelogVersionLabel').textContent = `v${RELEASE_CHANGELOG.version}`;
-  $('changelogTitle').textContent = RELEASE_CHANGELOG.title;
-  $('changelogThanksTitle').textContent = RELEASE_CHANGELOG.thanksTitle;
-  $('changelogThanksMsg').textContent = RELEASE_CHANGELOG.thanksMessage;
+  const cl = getLocalizedChangelog(getCurrentLanguage());
+  $('changelogVersionLabel').textContent = `v${cl.version}`;
+  $('changelogTitle').textContent = cl.title;
+  $('changelogThanksTitle').textContent = cl.thanksTitle;
+  $('changelogThanksMsg').textContent = cl.thanksMessage;
   const list = $('changelogList');
   list.innerHTML = '';
-  RELEASE_CHANGELOG.items.forEach((item) => {
+  cl.items.forEach((item) => {
     const li = document.createElement('li');
     li.className = 'changelog-item';
     li.innerHTML = `
@@ -7373,7 +7435,11 @@ async function restoreWorkspaceAutosave() {
     pendingAutosavePayload = saved;
     const when = saved.savedAt ? new Date(saved.savedAt).toLocaleString() : 'sesión anterior';
     if ($('resumeProjectMeta')) {
-      $('resumeProjectMeta').textContent = `"${saved.projectName || 'Proyecto sin título'}" · ${saved.clips.length} clip(s) · ${saved.tracks?.length || 2} canales (guardado ${when}).`;
+      $('resumeProjectMeta').textContent = t('resume.meta')
+        .replace('{name}', saved.projectName || t('topbar.untitled'))
+        .replace('{clips}', String(saved.clips.length))
+        .replace('{tracks}', String(saved.tracks?.length || 2))
+        .replace('{when}', when);
     }
     $('resumeProjectModal')?.classList.remove('hidden');
   } catch {
@@ -7420,11 +7486,13 @@ function applyUiMode(mode) {
   }
 }
 try {
-  applyUiMode(localStorage.getItem(UI_MODE_KEY) || 'studio');
+  // Deshabilitado momentáneamente: mantener interfaz Studio activa
+  applyUiMode('studio');
 } catch {
   applyUiMode('studio');
 }
 $('uiModeToggleBtn')?.addEventListener('click', () => {
+  if ($('uiModeToggleBtn')?.disabled) return;
   const next = document.body.classList.contains('ui-classic') ? 'studio' : 'classic';
   applyUiMode(next);
   try {
@@ -7434,11 +7502,89 @@ $('uiModeToggleBtn')?.addEventListener('click', () => {
 });
 
 applyTranslations(document, getCurrentLanguage());
+(function runInitialSplash() {
+  const splash = $('appSplashOverlay');
+  const fill = $('appSplashFill');
+  const statusEl = $('appSplashStatus');
+  if (!splash) return;
+  const isEn = getCurrentLanguage() === 'en';
+  const steps = isEn
+    ? [
+        { pct: 32, text: 'Initializing WebGL2 graphics engine…', delay: 120 },
+        { pct: 68, text: 'Loading filters, lenses & local AI…', delay: 460 },
+        { pct: 92, text: 'Preparing multitrack timeline…', delay: 800 },
+        { pct: 100, text: 'Ready!', delay: 1080 },
+      ]
+    : [
+        { pct: 32, text: 'Iniciando motor gráfico WebGL2…', delay: 120 },
+        { pct: 68, text: 'Cargando filtros, lentes e IA local…', delay: 460 },
+        { pct: 92, text: 'Preparando línea de tiempo…', delay: 800 },
+        { pct: 100, text: '¡Listo!', delay: 1080 },
+      ];
+  steps.forEach((s) => {
+    setTimeout(() => {
+      if (fill) fill.style.width = `${s.pct}%`;
+      if (statusEl) statusEl.textContent = s.text;
+    }, s.delay);
+  });
+  setTimeout(() => {
+    splash.classList.add('is-closing');
+    setTimeout(() => splash.classList.add('hidden'), 360);
+  }, 1260);
+})();
+let langSwitchTimer = null;
 $('langToggleBtn')?.addEventListener('click', () => {
   const next = getCurrentLanguage() === 'es' ? 'en' : 'es';
-  setCurrentLanguage(next);
-  applyTranslations(document, next);
-  toast(t('toast.langChanged', next));
+  const overlay = $('langSwitchOverlay');
+  const fill = $('langSwitchFill');
+  const titleEl = $('langSwitchTitle');
+  const descEl = $('langSwitchDesc');
+
+  if (titleEl) {
+    titleEl.textContent = next === 'en' ? 'Switching to English…' : 'Cambiando a Español…';
+  }
+  if (descEl) {
+    descEl.textContent =
+      next === 'en'
+        ? 'Updating interface, menus, and tools'
+        : 'Actualizando interfaz, menús y herramientas';
+  }
+  overlay?.classList.remove('hidden');
+  if (fill) {
+    fill.classList.remove('animate');
+    void fill.offsetWidth;
+    fill.classList.add('animate');
+  }
+
+  if (langSwitchTimer) clearTimeout(langSwitchTimer);
+  langSwitchTimer = setTimeout(() => {
+    try {
+      setCurrentLanguage(next);
+      applyTranslations(document, next);
+      try { syncCustomBrandUi(); } catch {}
+      try { renderTimeline(); } catch {}
+      try { renderProjectsList(); } catch {}
+      try { renderGallery(); } catch {}
+      try { updateBatchSummary(); } catch {}
+      if (!$('resourcesPanel')?.classList.contains('hidden')) {
+        try {
+          runDiagnostics({
+            canvas,
+            video,
+            renderer,
+            bannerEl: $('diagnosticBanner'),
+            gridEl: $('diagnosticGrid'),
+          });
+        } catch {}
+      }
+      if (!$('upgradeModal')?.classList.contains('hidden')) openUpgradeModal();
+      if (!$('changelogModal')?.classList.contains('hidden')) openChangelogModal();
+      toast(t('toast.langChanged', next));
+    } finally {
+      overlay?.classList.add('hidden');
+      fill?.classList.remove('animate');
+    }
+  }, 650);
 });
 
 $('viewerCancelRenderBtn')?.addEventListener('click', () => {
