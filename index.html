@@ -12,7 +12,15 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <div id="langSwitchBar" class="lang-switch-bar" aria-hidden="true"></div>
+    <div id="langSwitchOverlay" class="lang-switch-overlay hidden" role="status" aria-live="polite">
+      <div class="lang-switch-card">
+        <strong id="langSwitchTitle">Cambiando idioma…</strong>
+        <p id="langSwitchDesc">Actualizando interfaz y herramientas</p>
+        <div class="lang-switch-track">
+          <div id="langSwitchFill" class="lang-switch-fill"></div>
+        </div>
+      </div>
+    </div>
     <main id="appShell" class="app-shell">
       <aside class="sidebar">
         <nav aria-label="Navegación principal">

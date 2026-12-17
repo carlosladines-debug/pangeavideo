@@ -73,7 +73,7 @@ import {
   detectVideoFps,
   restartApplication,
 } from './startup-check.js';
-import { RELEASE_CHANGELOG, markChangelogSeen, shouldShowChangelog } from './changelog.js';
+import { RELEASE_CHANGELOG, getLocalizedChangelog, markChangelogSeen, shouldShowChangelog } from './changelog.js';
 import {
   addTimelineTrack,
   createDefaultTracks,
@@ -6141,13 +6141,14 @@ $('menuOpenShortcuts').addEventListener('click', () => {
 $('appVersionBadge')?.addEventListener('click', () => openChangelogModal());
 
 function openChangelogModal() {
-  $('changelogVersionLabel').textContent = `v${RELEASE_CHANGELOG.version}`;
-  $('changelogTitle').textContent = RELEASE_CHANGELOG.title;
-  $('changelogThanksTitle').textContent = RELEASE_CHANGELOG.thanksTitle;
-  $('changelogThanksMsg').textContent = RELEASE_CHANGELOG.thanksMessage;
+  const cl = getLocalizedChangelog(getCurrentLanguage());
+  $('changelogVersionLabel').textContent = `v${cl.version}`;
+  $('changelogTitle').textContent = cl.title;
+  $('changelogThanksTitle').textContent = cl.thanksTitle;
+  $('changelogThanksMsg').textContent = cl.thanksMessage;
   const list = $('changelogList');
   list.innerHTML = '';
-  RELEASE_CHANGELOG.items.forEach((item) => {
+  cl.items.forEach((item) => {
     const li = document.createElement('li');
     li.className = 'changelog-item';
     li.innerHTML = `
@@ -7501,32 +7502,58 @@ $('uiModeToggleBtn')?.addEventListener('click', () => {
 });
 
 applyTranslations(document, getCurrentLanguage());
+let langSwitchTimer = null;
 $('langToggleBtn')?.addEventListener('click', () => {
   const next = getCurrentLanguage() === 'es' ? 'en' : 'es';
-  const bar = $('langSwitchBar');
-  if (bar) {
-    bar.classList.remove('active');
-    void bar.offsetWidth;
-    bar.classList.add('active');
+  const overlay = $('langSwitchOverlay');
+  const fill = $('langSwitchFill');
+  const titleEl = $('langSwitchTitle');
+  const descEl = $('langSwitchDesc');
+
+  if (titleEl) {
+    titleEl.textContent = next === 'en' ? 'Switching to English…' : 'Cambiando a Español…';
   }
-  setCurrentLanguage(next);
-  applyTranslations(document, next);
-  syncCustomBrandUi();
-  renderTimeline();
-  renderProjectsList();
-  renderGallery();
-  updateBatchSummary();
-  if (!$('resourcesPanel')?.classList.contains('hidden')) {
-    runDiagnostics({
-      canvas,
-      video,
-      renderer,
-      bannerEl: $('diagnosticBanner'),
-      gridEl: $('diagnosticGrid'),
-    });
+  if (descEl) {
+    descEl.textContent =
+      next === 'en'
+        ? 'Updating interface, menus, and tools'
+        : 'Actualizando interfaz, menús y herramientas';
   }
-  if (!$('upgradeModal')?.classList.contains('hidden')) openUpgradeModal();
-  toast(t('toast.langChanged', next));
+  if (fill) {
+    fill.style.transition = 'none';
+    fill.style.width = '0%';
+  }
+  overlay?.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    if (fill) {
+      fill.style.transition = '';
+      fill.style.width = '100%';
+    }
+  });
+
+  if (langSwitchTimer) clearTimeout(langSwitchTimer);
+  langSwitchTimer = setTimeout(() => {
+    setCurrentLanguage(next);
+    applyTranslations(document, next);
+    syncCustomBrandUi();
+    renderTimeline();
+    renderProjectsList();
+    renderGallery();
+    updateBatchSummary();
+    if (!$('resourcesPanel')?.classList.contains('hidden')) {
+      runDiagnostics({
+        canvas,
+        video,
+        renderer,
+        bannerEl: $('diagnosticBanner'),
+        gridEl: $('diagnosticGrid'),
+      });
+    }
+    if (!$('upgradeModal')?.classList.contains('hidden')) openUpgradeModal();
+    if (!$('changelogModal')?.classList.contains('hidden')) openChangelogModal();
+    overlay?.classList.add('hidden');
+    toast(t('toast.langChanged', next));
+  }, 620);
 });
 
 $('viewerCancelRenderBtn')?.addEventListener('click', () => {
