@@ -1,15 +1,21 @@
 /**
- * Novedades de Pangea Video Studio v1.0.1 (incluye v1.0.0) mostradas una vez al día al abrir.
+ * Novedades de Pangea Video Studio v1.0.2 (incluye v1.0.1 y v1.0.0) mostradas una vez al día al abrir.
  */
 
 export const RELEASE_CHANGELOG = {
-  version: '1.0.1',
+  version: '1.0.2',
   date: 'Diciembre 2026',
-  title: 'Pangea Video Studio v1.0.1',
+  title: 'Pangea Video Studio v1.0.2',
   thanksTitle: 'Privacidad 100% local · Gracias a la comunidad',
   thanksMessage:
     'Tus videos, audios y ediciones nunca se suben a la red: todo se procesa 100% en tu equipo para proteger tu privacidad. ¡Gracias por impulsar Pangea Video Studio!',
   items: [
+    {
+      badge: 'Nuevo v1.0.2',
+      title: 'Nueva interfaz Studio, progreso circular en visor y selector Clásica',
+      description:
+        'Espacio de trabajo renovado con barra lateral compacta, visor de renderizado con desenfoque e indicador circular, borrado de clips con Supr/Retroceso y botón para alternar con la interfaz Clásica.',
+    },
     {
       badge: 'Nuevo v1.0.1',
       title: 'Exportación multiclip completa, transición Glitch y audio MP3/WAV',
