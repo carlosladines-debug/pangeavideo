@@ -4657,6 +4657,96 @@ body:not(.ui-classic) .top-actions {
   background: var(--surface-hover);
 }
 
+.app-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, rgba(237, 47, 0, 0.14) 0%, rgba(11, 9, 10, 0.94) 68%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+
+:root[data-theme='light'] .app-splash-overlay {
+  background: radial-gradient(circle at 50% 42%, rgba(237, 47, 0, 0.1) 0%, rgba(246, 244, 243, 0.94) 68%);
+}
+
+.app-splash-overlay.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-splash-overlay.hidden {
+  display: none !important;
+}
+
+.app-splash-card {
+  width: min(340px, 88vw);
+  padding: 26px 24px 22px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.app-splash-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-splash-logo {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+
+.app-splash-product {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 1.4px;
+  text-align: left;
+  color: var(--text);
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
+}
+
+.app-splash-product small {
+  font-size: 8.5px;
+  color: var(--brand);
+  letter-spacing: 1.8px;
+}
+
+.app-splash-track {
+  margin-top: 2px;
+}
+
+.app-splash-fill {
+  width: 10%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand) 0%, #fbbf24 100%);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-splash-status {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  min-height: 16px;
+}
+
 .lang-switch-overlay {
   position: fixed;
   inset: 0;

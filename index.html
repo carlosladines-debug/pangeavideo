@@ -12,6 +12,18 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
+    <div id="appSplashOverlay" class="app-splash-overlay" role="status" aria-live="polite">
+      <div class="app-splash-card">
+        <div class="app-splash-brand">
+          <img src="/assets/pangea-logo.png" alt="Pangea Studio" class="app-splash-logo" />
+          <span class="app-splash-product">VIDEO<br /><small>STUDIO</small></span>
+        </div>
+        <div class="lang-switch-track app-splash-track">
+          <div id="appSplashFill" class="app-splash-fill"></div>
+        </div>
+        <p id="appSplashStatus" class="app-splash-status">Iniciando entorno local…</p>
+      </div>
+    </div>
     <div id="langSwitchOverlay" class="lang-switch-overlay hidden" role="status" aria-live="polite">
       <div class="lang-switch-card">
         <strong id="langSwitchTitle">Cambiando idioma…</strong>

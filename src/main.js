@@ -7502,6 +7502,36 @@ $('uiModeToggleBtn')?.addEventListener('click', () => {
 });
 
 applyTranslations(document, getCurrentLanguage());
+(function runInitialSplash() {
+  const splash = $('appSplashOverlay');
+  const fill = $('appSplashFill');
+  const statusEl = $('appSplashStatus');
+  if (!splash) return;
+  const isEn = getCurrentLanguage() === 'en';
+  const steps = isEn
+    ? [
+        { pct: 32, text: 'Initializing WebGL2 graphics engine…', delay: 120 },
+        { pct: 68, text: 'Loading filters, lenses & local AI…', delay: 460 },
+        { pct: 92, text: 'Preparing multitrack timeline…', delay: 800 },
+        { pct: 100, text: 'Ready!', delay: 1080 },
+      ]
+    : [
+        { pct: 32, text: 'Iniciando motor gráfico WebGL2…', delay: 120 },
+        { pct: 68, text: 'Cargando filtros, lentes e IA local…', delay: 460 },
+        { pct: 92, text: 'Preparando línea de tiempo…', delay: 800 },
+        { pct: 100, text: '¡Listo!', delay: 1080 },
+      ];
+  steps.forEach((s) => {
+    setTimeout(() => {
+      if (fill) fill.style.width = `${s.pct}%`;
+      if (statusEl) statusEl.textContent = s.text;
+    }, s.delay);
+  });
+  setTimeout(() => {
+    splash.classList.add('is-closing');
+    setTimeout(() => splash.classList.add('hidden'), 360);
+  }, 1260);
+})();
 let langSwitchTimer = null;
 $('langToggleBtn')?.addEventListener('click', () => {
   const next = getCurrentLanguage() === 'es' ? 'en' : 'es';
