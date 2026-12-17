@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
+    <div id="langSwitchBar" class="lang-switch-bar" aria-hidden="true"></div>
     <main id="appShell" class="app-shell">
       <aside class="sidebar">
         <nav aria-label="Navegación principal">
@@ -700,9 +701,9 @@
               <label class="select-row">
                 <span data-i18n="export.quality">Calidad</span>
                 <select id="quality">
-                  <option value="high">Alta · 12 Mbps</option>
-                  <option value="medium">Media · 6 Mbps</option>
-                  <option value="small">Ligera · 3 Mbps</option>
+                  <option value="high" data-i18n="export.qHigh">Alta · 12 Mbps</option>
+                  <option value="medium" data-i18n="export.qMed">Media · 6 Mbps</option>
+                  <option value="small" data-i18n="export.qLow">Ligera · 3 Mbps</option>
                 </select>
               </label>
               <label class="switch-row upscale-switch">
@@ -751,8 +752,8 @@
                 <span data-i18n="export.outputFile">Archivo de salida</span>
                 <code id="exportFilenamePreview">Pangeast1_1080p_151226.mp4</code>
               </div>
-              <div class="export-note">
-                ⓘ El índice (<code>Pangeast1</code>, <code>Pangeast2</code>…) aumenta automáticamente con cada nuevo video importado que exportes.
+              <div class="export-note" data-i18n="export.note">
+                ⓘ El índice (Pangeast1, Pangeast2…) aumenta automáticamente con cada nuevo video importado que exportes.
               </div>
               <div id="exportProgress" class="export-progress hidden">
                 <div class="export-progress-track">
@@ -810,8 +811,8 @@
             </div>
           </div>
           <div id="batchSummaryBanner" class="diagnostic-banner ok"></div>
-          <div id="batchDropzone" class="batch-dropzone">
-            Arrastra varios videos aquí o pulsa <strong>+ Añadir videos</strong> para crear la cola de exportación secuencial (<code>PangeastN</code>).
+          <div id="batchDropzone" class="batch-dropzone" data-i18n="batch.dropzone">
+            Arrastra varios videos aquí o pulsa + Añadir videos para crear la cola de exportación secuencial (PangeastN).
           </div>
           <div id="batchProgressWrap" class="export-progress hidden">
             <div class="export-progress-track">
@@ -855,15 +856,15 @@
             <div class="guide-columns">
               <div>
                 <strong>Windows</strong>
-                <p>Windows 10/11, Edge WebView2 (incluido en Windows 11) y FFmpeg en el sistema o junto a la app para exportación nativa.</p>
+                <p data-i18n="resources.winDesc">Windows 10/11, Edge WebView2 (incluido en Windows 11) y FFmpeg en el sistema o junto a la app para exportación nativa.</p>
               </div>
               <div>
                 <strong>macOS</strong>
-                <p>macOS 12 o superior con WebKit y aceleración WebGL2. Instala FFmpeg con Homebrew (<code>brew install ffmpeg</code>) para MP4/MOV/GIF nativos.</p>
+                <p data-i18n="resources.macDesc">macOS 12 o superior con WebKit y aceleración WebGL2. Instala FFmpeg con Homebrew (brew install ffmpeg) para MP4/MOV/GIF nativos.</p>
               </div>
               <div>
-                <strong>Modo escritorio</strong>
-                <p>La app Tauri ejecuta FFmpeg localmente sin subir videos a servidores. El módulo <code>src/enhancer.js</code> mantiene el punto de extensión para modelos ONNX.</p>
+                <strong data-i18n="resources.deskTitle">Modo escritorio</strong>
+                <p data-i18n="resources.deskDesc">La app Tauri ejecuta FFmpeg localmente sin subir videos a servidores. El módulo src/enhancer.js mantiene el punto de extensión para modelos ONNX.</p>
               </div>
             </div>
           </div>
@@ -1089,18 +1090,18 @@
       <div class="modal-card changelog-card">
         <div class="modal-head">
           <div>
-            <p class="eyebrow">NOVEDADES · <span id="changelogVersionLabel">v0.2.3</span></p>
+            <p class="eyebrow"><span data-i18n="changelog.eyebrow">NOVEDADES ·</span> <span id="changelogVersionLabel">v0.2.3</span></p>
             <h2 id="changelogTitle">Pangea Video Studio v0.2.3</h2>
           </div>
           <button id="closeChangelogModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
         </div>
         <div class="changelog-thanks">
-          <strong id="changelogThanksTitle">Gracias a la comunidad</strong>
+          <strong id="changelogThanksTitle" data-i18n="changelog.thanksTitle">Gracias a la comunidad</strong>
           <p id="changelogThanksMsg"></p>
         </div>
         <ul id="changelogList" class="changelog-list"></ul>
         <div class="changelog-actions">
-          <button id="changelogAckBtn" class="primary-btn" type="button">¡Entendido, a editar!</button>
+          <button id="changelogAckBtn" class="primary-btn" type="button" data-i18n="changelog.ack">¡Entendido, a editar!</button>
         </div>
       </div>
     </div>
@@ -1132,8 +1133,8 @@
       <div class="modal-card startup-deps-card">
         <div class="modal-head">
           <div>
-            <p class="eyebrow">SESIÓN LOCAL GUARDADA</p>
-            <h2 id="resumeProjectTitle">¿Continuar tu proyecto anterior?</h2>
+            <p class="eyebrow" data-i18n="resume.eyebrow">SESIÓN LOCAL GUARDADA</p>
+            <h2 id="resumeProjectTitle" data-i18n="resume.title">¿Continuar tu proyecto anterior?</h2>
           </div>
           <button id="closeResumeProjectModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
         </div>
@@ -1141,8 +1142,8 @@
           Tienes una línea de tiempo guardada localmente en este equipo.
         </p>
         <div class="startup-deps-actions">
-          <button id="startFreshProjectBtn" class="outline-btn" type="button">Nuevo proyecto desde cero</button>
-          <button id="resumeProjectBtn" class="primary-btn" type="button">Continuar proyecto anterior</button>
+          <button id="startFreshProjectBtn" class="outline-btn" type="button" data-i18n="resume.fresh">Nuevo proyecto desde cero</button>
+          <button id="resumeProjectBtn" class="primary-btn" type="button" data-i18n="resume.continue">Continuar proyecto anterior</button>
         </div>
       </div>
     </div>
@@ -1152,15 +1153,15 @@
       <div class="modal-card startup-deps-card">
         <div class="modal-head">
           <div>
-            <p id="appConfirmEyebrow" class="eyebrow">CONFIRMACIÓN</p>
-            <h2 id="appConfirmTitle">¿Confirmar acción?</h2>
+            <p id="appConfirmEyebrow" class="eyebrow" data-i18n="confirm.eyebrow">CONFIRMACIÓN</p>
+            <h2 id="appConfirmTitle" data-i18n="confirm.title">¿Confirmar acción?</h2>
           </div>
           <button id="closeAppConfirmModal" class="icon-btn" type="button" aria-label="Cerrar">×</button>
         </div>
         <p id="appConfirmMessage" class="modal-lead"></p>
         <div class="startup-deps-actions">
-          <button id="appConfirmCancelBtn" class="outline-btn" type="button">Cancelar</button>
-          <button id="appConfirmOkBtn" class="primary-btn" type="button">Aceptar</button>
+          <button id="appConfirmCancelBtn" class="outline-btn" type="button" data-i18n="viewer.cancel">Cancelar</button>
+          <button id="appConfirmOkBtn" class="primary-btn" type="button" data-i18n="confirm.ok">Aceptar</button>
         </div>
       </div>
     </div>

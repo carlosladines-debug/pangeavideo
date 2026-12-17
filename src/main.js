@@ -1966,7 +1966,7 @@ function updateTimelinePlayheadUi() {
   }
   if ($('timelineSummary')) {
     const count = timelineClips.length;
-    $('timelineSummary').textContent = `${formatTime(posSec)} / ${formatTime(total)} · ${count} ${count === 1 ? 'clip' : 'clips'} · ${timelineTracks.length} canales`;
+    $('timelineSummary').textContent = `${formatTime(posSec)} / ${formatTime(total)} · ${count} ${count === 1 ? 'clip' : 'clips'} · ${timelineTracks.length} ${t('timeline.tracksWord')}`;
   }
 }
 
@@ -2161,7 +2161,7 @@ function renderMediaLibrary() {
     <div class="media-asset-scrim">
       <div class="media-asset-info">
         <strong title="${masterName}">${masterName}</strong>
-        <small>${timelineClips.length} clips · ${timelineTracks.length} canales</small>
+        <small>${timelineClips.length} clips · ${timelineTracks.length} ${t('timeline.tracksWord')}</small>
       </div>
     </div>
   `;
@@ -4319,8 +4319,7 @@ async function renderGalleryView() {
     if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'muted-note';
-      empty.textContent =
-        'Aún no has tomado capturas. Pulsa "Captura" debajo del video en el Editor para guardar fotogramas aquí.';
+      empty.textContent = t('gallery.empty');
       grid.replaceChildren(empty);
       return;
     }
@@ -5682,7 +5681,13 @@ function updateBatchSummary() {
   const aspectName = ASPECT_RATIOS[state.aspectRatio]?.label || 'Original';
   const format = $('format').value.toUpperCase();
   const res = $('resolution').value === 'source' ? 'Original' : `${$('resolution').value}p`;
-  $('batchSummaryBanner').textContent = `Perfil activo para lote: Look ${lookName} · Lente ${lensName} · Encuadre ${aspectName} · Salida ${res} ${format} · Próximo índice Pangeast${getNextExportIndex()}`;
+  $('batchSummaryBanner').textContent = t('batch.banner')
+    .replace('{look}', lookName)
+    .replace('{lens}', lensName)
+    .replace('{aspect}', aspectName)
+    .replace('{res}', res)
+    .replace('{fmt}', format)
+    .replace('{idx}', String(getNextExportIndex()));
 }
 
 function renderBatchQueue() {
@@ -5983,7 +5988,7 @@ function renderProjectsList() {
     const cachedSnap = projectRuntimeCache.get(proj.id);
     const mediaCount = cachedSnap ? cachedSnap.mediaAssets.length : proj.mediaAssets?.length || 0;
     const clipCount = cachedSnap ? cachedSnap.timelineClips.length : proj.clips?.length || 0;
-    const countsPart = mediaCount || clipCount ? `${mediaCount} medios · ${clipCount} clips · ` : '';
+    const countsPart = mediaCount || clipCount ? `${mediaCount} ${t('projects.mediaWord')} · ${clipCount} clips · ` : '';
     dateLine.textContent = `${countsPart}${proj.fileName ? `${proj.fileName} · ` : ''}${updated}`;
 
     const actions = document.createElement('div');
@@ -5992,7 +5997,7 @@ function renderProjectsList() {
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = 'outline-btn';
-    openBtn.textContent = proj.id === currentProject.id ? 'Activo' : 'Abrir';
+    openBtn.textContent = proj.id === currentProject.id ? t('projects.active') : t('projects.open');
     openBtn.addEventListener('click', () => {
       loadProjectIntoEditor(proj);
       switchView('editor');
@@ -6002,7 +6007,7 @@ function renderProjectsList() {
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'outline-btn';
-    delBtn.textContent = 'Eliminar';
+    delBtn.textContent = t('projects.delete');
     delBtn.addEventListener('click', () => {
       projectRuntimeCache.delete(proj.id);
       const remaining = deleteProject(proj.id);
@@ -7429,7 +7434,11 @@ async function restoreWorkspaceAutosave() {
     pendingAutosavePayload = saved;
     const when = saved.savedAt ? new Date(saved.savedAt).toLocaleString() : 'sesión anterior';
     if ($('resumeProjectMeta')) {
-      $('resumeProjectMeta').textContent = `"${saved.projectName || 'Proyecto sin título'}" · ${saved.clips.length} clip(s) · ${saved.tracks?.length || 2} canales (guardado ${when}).`;
+      $('resumeProjectMeta').textContent = t('resume.meta')
+        .replace('{name}', saved.projectName || t('topbar.untitled'))
+        .replace('{clips}', String(saved.clips.length))
+        .replace('{tracks}', String(saved.tracks?.length || 2))
+        .replace('{when}', when);
     }
     $('resumeProjectModal')?.classList.remove('hidden');
   } catch {
@@ -7494,9 +7503,28 @@ $('uiModeToggleBtn')?.addEventListener('click', () => {
 applyTranslations(document, getCurrentLanguage());
 $('langToggleBtn')?.addEventListener('click', () => {
   const next = getCurrentLanguage() === 'es' ? 'en' : 'es';
+  const bar = $('langSwitchBar');
+  if (bar) {
+    bar.classList.remove('active');
+    void bar.offsetWidth;
+    bar.classList.add('active');
+  }
   setCurrentLanguage(next);
   applyTranslations(document, next);
   syncCustomBrandUi();
+  renderTimeline();
+  renderProjectsList();
+  renderGallery();
+  updateBatchSummary();
+  if (!$('resourcesPanel')?.classList.contains('hidden')) {
+    runDiagnostics({
+      canvas,
+      video,
+      renderer,
+      bannerEl: $('diagnosticBanner'),
+      gridEl: $('diagnosticGrid'),
+    });
+  }
   if (!$('upgradeModal')?.classList.contains('hidden')) openUpgradeModal();
   toast(t('toast.langChanged', next));
 });

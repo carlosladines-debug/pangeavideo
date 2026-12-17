@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { isTauriRuntime, pickSupportedMime } from './export.js';
 import { getNeuralEngineStatus } from './neural-upscaler.js';
 import { isWebCodecsSupported } from './webcodecs-export.js';
+import { t } from './i18n.js';
 
 function formatGpuLabel(rawLabel) {
   if (!rawLabel) return 'WebGL2 GPU';
@@ -69,56 +70,46 @@ export async function runDiagnostics({ canvas, video, renderer, bannerEl, gridEl
 
   const checks = [
     {
-      name: 'Sistema detectado',
+      name: t('diag.sysName'),
       detail: platform,
       status: 'ok',
-      help: 'El diagnóstico adapta las recomendaciones al sistema operativo.',
+      help: t('diag.sysHelp'),
     },
     {
-      name: 'Motor gráfico (WebGL2)',
+      name: t('diag.gpuName'),
       detail: hasWebGL2 ? `WebGL2 (${formatGpuLabel(renderer.gpuLabel)})` : 'Canvas 2D (CPU)',
       status: 'ok',
-      help: hasWebGL2
-        ? 'Filtros CapCut, 13 lentes ópticas y LUTs 3D acelerados por GPU.'
-        : 'WebGL2 no disponible; usando fallback en CPU.',
+      help: hasWebGL2 ? t('diag.gpuOk') : t('diag.gpuWarn'),
     },
     {
-      name: 'IA Neuronal (Real-ESRGAN 4×)',
+      name: t('diag.aiName'),
       detail: neural.hasWebGpu
-        ? `WebGPU activo · ${neural.modelName}`
+        ? `WebGPU · ${neural.modelName}`
         : `WASM SIMD · ${neural.modelName}`,
       status: 'ok',
-      help: hasWebCodecs
-        ? 'Red neuronal convolucional 4× + WebCodecs MP4 H.264 listos localmente.'
-        : 'Red neuronal ONNX lista para vista previa y exportación local.',
+      help: hasWebCodecs ? t('diag.aiWc') : t('diag.aiOnnx'),
     },
     {
-      name: 'Captura y códecs locales',
+      name: t('diag.capName'),
       detail: hasWebCodecs
         ? `WebCodecs MP4 · ${supportedCodecs.join(' · ') || 'MediaRecorder'}`
         : hasMediaRecorder
-          ? `${supportedCodecs.join(' · ') || 'MediaRecorder'} listo`
-          : 'No disponible',
+          ? `${supportedCodecs.join(' · ') || 'MediaRecorder'}`
+          : '—',
       status: canCaptureCanvas && (hasWebCodecs || hasMediaRecorder) ? 'ok' : 'warn',
-      help: hasAudioCapture
-        ? 'Video y audio listos para renderizado y descarga local sin servidor.'
-        : 'Captura de video lista para exportación local.',
+      help: hasAudioCapture ? t('diag.capAudio') : t('diag.capVideo'),
     },
     {
-      name: 'Modo de ejecución',
-      detail: isTauri ? 'App de escritorio Tauri 2' : 'Modo navegador web',
+      name: t('diag.modeName'),
+      detail: isTauri ? t('diag.modeTauri') : t('diag.modeWeb'),
       status: 'ok',
-      help: isTauri
-        ? 'Backend nativo en Rust conectado directamente al sistema.'
-        : 'Todo el editor e IA Real-ESRGAN corren localmente en tu navegador.',
+      help: isTauri ? t('diag.modeHelpTauri') : t('diag.modeHelpWeb'),
     },
     {
-      name: 'FFmpeg nativo',
-      detail: isTauri ? 'Comprobando…' : 'Opcional (modo escritorio)',
+      name: t('diag.ffName'),
+      detail: isTauri ? '…' : t('diag.ffOpt'),
       status: 'info',
-      help: isTauri
-        ? 'Consultando binario FFmpeg en el sistema…'
-        : 'No requerido en navegador. Al ejecutar la app Tauri añade MOV y GIF nativos.',
+      help: isTauri ? '…' : t('diag.ffHelpWeb'),
     },
   ];
 
@@ -126,10 +117,12 @@ export async function runDiagnostics({ canvas, video, renderer, bannerEl, gridEl
     const warnings = checks.filter((item) => item.status === 'warn');
     bannerEl.className = `diagnostic-banner${warnings.length ? '' : ' ok'}`;
     bannerEl.textContent = warnings.length
-      ? `Atención — elementos limitados o no disponibles: ${warnings.map((item) => item.name).join(', ')}. Revisa los requisitos para ${platform}.`
+      ? t('diag.bannerWarn')
+          .replace('{items}', warnings.map((item) => item.name).join(', '))
+          .replace('{platform}', platform)
       : isTauri
-        ? 'Todo lo necesario para editar y exportar nativamente en escritorio está disponible.'
-        : 'Todo listo para editar y exportar localmente en modo navegador.';
+        ? t('diag.bannerOkTauri')
+        : t('diag.bannerOkWeb');
 
     gridEl.replaceChildren(...checks.map(createCardElement));
   };
