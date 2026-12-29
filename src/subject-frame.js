@@ -18,6 +18,35 @@ function clamp(v, min, max) {
 }
 
 /**
+ * Exact inverse of the Cinema Flow stage CSS transform (`contain` fit + scalePct + posX/posY).
+ */
+export function mapStageClickToSourceUv(
+  outX,
+  outY,
+  {
+    srcAspect = 16 / 9,
+    targetAspect = 9 / 16,
+    scalePct = 100,
+    posX = 0,
+    posY = 0,
+  } = {}
+) {
+  const ox = clamp(Number(outX) || 0.5, 0, 1);
+  const oy = clamp(Number(outY) || 0.5, 0, 1);
+  const sA = Math.max(0.1, Number(srcAspect) || 1);
+  const tA = Math.max(0.1, Number(targetAspect) || 1);
+  const boxW = sA > tA ? 1 : Math.max(0.08, sA / tA);
+  const boxH = sA > tA ? Math.max(0.08, tA / sA) : 1;
+  const sc = Math.max(0.1, Number(scalePct || 100) / 100);
+  const txFrac = (Number(posX || 0) * 0.5) / 100;
+  const tyFrac = (Number(posY || 0) * 0.5) / 100;
+
+  const u = 0.5 + (ox - 0.5 - txFrac) / (boxW * sc);
+  const v = 0.5 + (oy - 0.5 - tyFrac) / (boxH * sc);
+  return { x: clamp(u, 0.04, 0.96), y: clamp(v, 0.04, 0.96) };
+}
+
+/**
  * Exact inverse of the WebGL2 mapReframeUv shader: converts a click point (outX, outY in 0..1)
  * on the currently displayed preview canvas into exact source video coordinates (0..1).
  */
@@ -117,13 +146,59 @@ export function computeSafeZoneSubjectReframe({
 }
 
 /**
- * Applies multi-pass 5-tap Gaussian temporal smoothing to tracked (x, y) keyframes
- * for gimbal-smooth camera reframing with zero jitter.
+ * Applies deadzone (tolerance window) to raw (x, y) trajectory so micro-movements
+ * like breathing or slight head bobs do not cause annoying camera jitter.
+ * Hard-cut indices (in cutSet) bypass deadzone/smoothing so cuts snap cleanly.
  */
-export function smoothSubjectKeyframes(points, passes = 2) {
-  if (!Array.isArray(points) || points.length < 3) return points ? points.map((p) => ({ ...p })) : [];
+export function applySubjectDeadzone(points, deadzoneRadius = 0.04, cutIndices = null) {
+  if (!Array.isArray(points) || points.length === 0) return [];
+  const r = Math.max(0, Number(deadzoneRadius) || 0);
+  if (r <= 0.001) return points.map((p) => ({ ...p }));
+
+  const out = [{ ...points[0] }];
+  let anchorX = points[0].x;
+  let anchorY = points[0].y;
+
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i];
+    if (cutIndices && cutIndices.has(i)) {
+      anchorX = p.x;
+      anchorY = p.y;
+      out.push({ ...p });
+      continue;
+    }
+    const dx = p.x - anchorX;
+    const dy = p.y - anchorY;
+    const dist = Math.hypot(dx, dy);
+    if (dist > r) {
+      // Softly pull anchor to the edge of the deadzone (fluid-head tripod feel)
+      const moveRatio = (dist - r) / dist;
+      anchorX += dx * moveRatio;
+      anchorY += dy * moveRatio;
+    }
+    out.push({ ...p, x: anchorX, y: anchorY });
+  }
+  return out;
+}
+
+/**
+ * Applies multi-pass 5-tap Gaussian temporal smoothing to tracked (x, y) keyframes
+ * for gimbal-smooth camera reframing with zero jitter. Respects hard scene cuts.
+ */
+export function smoothSubjectKeyframes(points, passes = 2, cutIndices = null) {
+  if (!Array.isArray(points) || points.length < 3 || passes <= 0) {
+    return points ? points.map((p) => ({ ...p })) : [];
+  }
   let cur = points.map((p) => ({ ...p }));
   const weights = [1, 4, 6, 4, 1];
+
+  // Build segment boundaries around hard cuts so smoothing never smears across a cut
+  const segId = new Int32Array(cur.length);
+  let s = 0;
+  for (let i = 0; i < cur.length; i++) {
+    if (i > 0 && cutIndices && cutIndices.has(i)) s++;
+    segId[i] = s;
+  }
 
   for (let pass = 0; pass < passes; pass++) {
     const next = cur.map((p) => ({ ...p }));
@@ -133,18 +208,25 @@ export function smoothSubjectKeyframes(points, passes = 2) {
       let ySum = 0;
       for (let k = -2; k <= 2; k++) {
         const idx = clamp(i + k, 0, cur.length - 1);
+        if (segId[idx] !== segId[i]) continue;
         const w = weights[k + 2];
         wSum += w;
         xSum += cur[idx].x * w;
         ySum += cur[idx].y * w;
       }
-      next[i].x = xSum / wSum;
-      next[i].y = ySum / wSum;
+      next[i].x = wSum > 0 ? xSum / wSum : cur[i].x;
+      next[i].y = wSum > 0 ? ySum / wSum : cur[i].y;
     }
     cur = next;
   }
   return cur;
 }
+
+export const SUBJECT_MOTION_PRESETS = {
+  slow: { deadzone: 0.065, smoothPasses: 5 },
+  default: { deadzone: 0.035, smoothPasses: 3 },
+  fast: { deadzone: 0.012, smoothPasses: 1 },
+};
 
 /**
  * Smoothly interpolates { reframeX, reframeY, reframeZoom } from a tracked keyframe array
@@ -154,6 +236,8 @@ export function interpolateSubjectTrack(track, timeSec = 0) {
   if (!Array.isArray(track) || track.length === 0) return null;
   if (track.length === 1 || timeSec <= track[0].t) {
     return {
+      x: track[0].x ?? 0.5,
+      y: track[0].y ?? 0.45,
       reframeX: track[0].reframeX,
       reframeY: track[0].reframeY,
       reframeZoom: track[0].reframeZoom,
@@ -162,6 +246,8 @@ export function interpolateSubjectTrack(track, timeSec = 0) {
   const last = track[track.length - 1];
   if (timeSec >= last.t) {
     return {
+      x: last.x ?? 0.5,
+      y: last.y ?? 0.45,
       reframeX: last.reframeX,
       reframeY: last.reframeY,
       reframeZoom: last.reframeZoom,
@@ -181,10 +267,22 @@ export function interpolateSubjectTrack(track, timeSec = 0) {
   const b = track[hi];
   const span = Math.max(0.0001, b.t - a.t);
   const rawT = clamp((timeSec - a.t) / span, 0, 1);
+  // Snap across hard scene cuts instead of panning over them
+  if (b.isCut) {
+    return {
+      x: a.x,
+      y: a.y,
+      reframeX: a.reframeX,
+      reframeY: a.reframeY,
+      reframeZoom: a.reframeZoom,
+    };
+  }
   // Subtle Hermite ease for silky camera transitions
   const t = rawT * rawT * (3 - 2 * rawT);
 
   return {
+    x: a.x != null && b.x != null ? a.x + (b.x - a.x) * t : a.x ?? 0.5,
+    y: a.y != null && b.y != null ? a.y + (b.y - a.y) * t : a.y ?? 0.45,
     reframeX: a.reframeX + (b.reframeX - a.reframeX) * t,
     reframeY: a.reframeY + (b.reframeY - a.reframeY) * t,
     reframeZoom: a.reframeZoom + (b.reframeZoom - a.reframeZoom) * t,
@@ -235,9 +333,16 @@ export async function detectSubjectCentroid(source) {
   let salX = 0;
   let salY = 0;
 
+  // Coarse 16x12 density grid to isolate the strongest head/face cluster (avoids hands/walls pulling centroid)
+  const gridCols = 16;
+  const gridRows = 12;
+  const faceGrid = new Float32Array(gridCols * gridRows);
+
   for (let y = 1; y < ph - 1; y++) {
     const ny = y / ph;
-    const yPrior = 0.65 + 0.35 * Math.exp(-Math.pow((ny - 0.42) / 0.38, 2));
+    // Strong prior on upper-center head/face band (12%..65% height)
+    const yPrior = 0.35 + 0.65 * Math.exp(-Math.pow((ny - 0.34) / 0.24, 2));
+    const gyIdx = Math.min(gridRows - 1, Math.floor(ny * gridRows));
     for (let x = 1; x < pw - 1; x++) {
       const nx = x / pw;
       const idx = (y * pw + x) * 4;
@@ -248,13 +353,17 @@ export async function detectSubjectCentroid(source) {
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
       const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-      const isSkin = lum > 35 && lum < 245 && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173;
+      const isSkin = lum > 40 && lum < 240 && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173;
 
       if (isSkin) {
-        const w = yPrior * (1.0 - Math.abs(nx - 0.5) * 0.25);
+        const w = yPrior * (0.8 + 0.2 * Math.exp(-Math.pow((nx - 0.5) / 0.45, 2)));
         skinW += w;
         skinX += nx * w;
         skinY += ny * w;
+        if (ny >= 0.08 && ny <= 0.72) {
+          const gxIdx = Math.min(gridCols - 1, Math.floor(nx * gridCols));
+          faceGrid[gyIdx * gridCols + gxIdx] += w;
+        }
       }
 
       const rightIdx = idx + 4;
@@ -272,6 +381,34 @@ export async function detectSubjectCentroid(source) {
     }
   }
 
+  // Find peak 3x3 skin cluster (best proxy for a face/head when native FaceDetector is unavailable)
+  let bestScore = 0;
+  let bestCx = 0.5;
+  let bestCy = 0.38;
+  for (let gy = 1; gy < gridRows - 1; gy++) {
+    for (let gx = 1; gx < gridCols - 1; gx++) {
+      let score = 0;
+      let sumX = 0;
+      let sumY = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const val = faceGrid[(gy + dy) * gridCols + (gx + dx)];
+          score += val;
+          sumX += val * ((gx + dx + 0.5) / gridCols);
+          sumY += val * ((gy + dy + 0.5) / gridRows);
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestCx = score > 0 ? sumX / score : 0.5;
+        bestCy = score > 0 ? sumY / score : 0.38;
+      }
+    }
+  }
+
+  if (bestScore > (pw * ph) / (gridCols * gridRows) * 0.45) {
+    return { x: clamp(bestCx, 0.08, 0.92), y: clamp(bestCy, 0.1, 0.85), method: 'face-cluster' };
+  }
   if (skinW > pw * ph * 0.015) {
     return { x: clamp(skinX / skinW, 0.08, 0.92), y: clamp(skinY / skinW, 0.08, 0.90), method: 'skin' };
   }
@@ -386,9 +523,23 @@ function seekOffscreenVideo(videoEl, timeSec) {
   });
 }
 
+function computeFrameMad(rgbaA, rgbaB) {
+  if (!rgbaA || !rgbaB || rgbaA.length !== rgbaB.length) return 0;
+  let sum = 0;
+  let cnt = 0;
+  for (let i = 0; i < rgbaA.length; i += 16) {
+    sum +=
+      Math.abs(rgbaA[i] - rgbaB[i]) +
+      Math.abs(rgbaA[i + 1] - rgbaB[i + 1]) +
+      Math.abs(rgbaA[i + 2] - rgbaB[i + 2]);
+    cnt += 3;
+  }
+  return cnt > 0 ? sum / cnt : 0;
+}
+
 /**
- * Tracks a user-clicked subject (anchorX, anchorY in 0..1 at anchorTime) forward and backward
- * across the entire video (or active trim range), producing a smooth Reel Safe-Zone track.
+ * Tracks a user-clicked or auto-detected subject forward and backward across the video,
+ * with hard-cut detection, Premiere-style motion presets (deadzone + smoothing), and DaVinci axis lock.
  */
 export async function trackSubjectAcrossVideo({
   videoUrl,
@@ -401,6 +552,8 @@ export async function trackSubjectAcrossVideo({
   targetAspect = 9 / 16,
   safeZone = 'instagram',
   baseZoom = 112,
+  motionPreset = 'default',
+  axisLock = 'both',
   signal = null,
   onProgress = null,
 }) {
@@ -434,7 +587,7 @@ export async function trackSubjectAcrossVideo({
       times.push(safeStart + (span * i) / Math.max(1, sampleCount - 1));
     }
 
-    // Find sample index closest to anchorTime where the user clicked the subject
+    // Find sample index closest to anchorTime where the subject is anchored
     const safeAnchorT = clamp(Number(anchorTime) || safeStart, safeStart, safeEnd);
     let anchorIdx = 0;
     let bestDt = Infinity;
@@ -454,19 +607,20 @@ export async function trackSubjectAcrossVideo({
     canvas.height = ph;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-    const radius = Math.max(6, Math.min(11, Math.round(Math.min(pw, ph) * 0.09)));
-    const searchRx = Math.round(pw * 0.20);
+    const radius = Math.max(6, Math.min(12, Math.round(Math.min(pw, ph) * 0.095)));
+    const searchRx = Math.round(pw * 0.22);
     const searchRy = Math.round(ph * 0.18);
 
     // 1) Capture reference template right at anchorTime
     await seekOffscreenVideo(probeVideo, safeAnchorT);
     ctx.drawImage(probeVideo, 0, 0, pw, ph);
-    const anchorFrame = ctx.getImageData(0, 0, pw, ph).data;
+    const anchorFrame = new Uint8ClampedArray(ctx.getImageData(0, 0, pw, ph).data);
     const axPx = clamp(Math.round(anchorX * pw), radius, pw - 1 - radius);
     const ayPx = clamp(Math.round(anchorY * ph), radius, ph - 1 - radius);
     const baseTemplate = extractRgbPatch(anchorFrame, pw, ph, axPx, ayPx, radius);
 
     const rawPoints = new Array(times.length);
+    const cutIndices = new Set();
     rawPoints[anchorIdx] = { t: safeAnchorT, x: anchorX, y: anchorY };
 
     let processed = 1;
@@ -475,61 +629,72 @@ export async function trackSubjectAcrossVideo({
     };
     report();
 
-    // 2) Track forward from anchorIdx -> end
-    let tpl = new Float32Array(baseTemplate);
-    let prevX = axPx;
-    let prevY = ayPx;
-    for (let i = anchorIdx + 1; i < times.length; i++) {
-      if (signal?.aborted) throw new DOMException('Seguimiento cancelado', 'AbortError');
-      await seekOffscreenVideo(probeVideo, times[i]);
-      ctx.drawImage(probeVideo, 0, 0, pw, ph);
-      const rgba = ctx.getImageData(0, 0, pw, ph).data;
-      const match = findBestPatchMatch(rgba, pw, ph, tpl, prevX, prevY, radius, searchRx, searchRy);
-      prevX = match.x;
-      prevY = match.y;
-      rawPoints[i] = { t: times[i], x: clamp(match.x / pw, 0.06, 0.94), y: clamp(match.y / ph, 0.06, 0.94) };
+    const stepTrack = async (indices) => {
+      let tpl = new Float32Array(baseTemplate);
+      let prevX = axPx;
+      let prevY = ayPx;
+      let prevRgba = anchorFrame;
 
-      // Gently adapt template on high-confidence matches so head turns stay locked
-      if (match.score < 42) {
-        const fresh = extractRgbPatch(rgba, pw, ph, match.x, match.y, radius);
-        for (let k = 0; k < tpl.length; k++) {
-          tpl[k] = tpl[k] * 0.9 + fresh[k] * 0.1;
+      for (const i of indices) {
+        if (signal?.aborted) throw new DOMException('Seguimiento cancelado', 'AbortError');
+        await seekOffscreenVideo(probeVideo, times[i]);
+        ctx.drawImage(probeVideo, 0, 0, pw, ph);
+        const rgba = new Uint8ClampedArray(ctx.getImageData(0, 0, pw, ph).data);
+        const frameMad = computeFrameMad(prevRgba, rgba);
+
+        if (frameMad > 36) {
+          // Hard scene cut detected: re-detect main subject on the new shot and snap cleanly
+          cutIndices.add(i);
+          const det = await detectSubjectCentroid(canvas);
+          prevX = clamp(Math.round(det.x * pw), radius, pw - 1 - radius);
+          prevY = clamp(Math.round(det.y * ph), radius, ph - 1 - radius);
+          tpl = extractRgbPatch(rgba, pw, ph, prevX, prevY, radius);
+          rawPoints[i] = { t: times[i], x: clamp(det.x, 0.06, 0.94), y: clamp(det.y, 0.06, 0.94), isCut: true };
+        } else {
+          const match = findBestPatchMatch(rgba, pw, ph, tpl, prevX, prevY, radius, searchRx, searchRy);
+          prevX = match.x;
+          prevY = match.y;
+          rawPoints[i] = {
+            t: times[i],
+            x: clamp(match.x / pw, 0.06, 0.94),
+            y: clamp(match.y / ph, 0.06, 0.94),
+          };
+          // Anchor 10% to baseTemplate to prevent background drift while adapting to head turns
+          if (match.score < 38) {
+            const fresh = extractRgbPatch(rgba, pw, ph, match.x, match.y, radius);
+            for (let k = 0; k < tpl.length; k++) {
+              tpl[k] = tpl[k] * 0.8 + baseTemplate[k] * 0.1 + fresh[k] * 0.1;
+            }
+          }
         }
+        prevRgba = rgba;
+        processed++;
+        report();
       }
-      processed++;
-      report();
-    }
+    };
 
-    // 3) Track backward from anchorIdx -> start
-    tpl = new Float32Array(baseTemplate);
-    prevX = axPx;
-    prevY = ayPx;
-    for (let i = anchorIdx - 1; i >= 0; i--) {
-      if (signal?.aborted) throw new DOMException('Seguimiento cancelado', 'AbortError');
-      await seekOffscreenVideo(probeVideo, times[i]);
-      ctx.drawImage(probeVideo, 0, 0, pw, ph);
-      const rgba = ctx.getImageData(0, 0, pw, ph).data;
-      const match = findBestPatchMatch(rgba, pw, ph, tpl, prevX, prevY, radius, searchRx, searchRy);
-      prevX = match.x;
-      prevY = match.y;
-      rawPoints[i] = { t: times[i], x: clamp(match.x / pw, 0.06, 0.94), y: clamp(match.y / ph, 0.06, 0.94) };
+    const fwdIndices = [];
+    for (let i = anchorIdx + 1; i < times.length; i++) fwdIndices.push(i);
+    const bwdIndices = [];
+    for (let i = anchorIdx - 1; i >= 0; i--) bwdIndices.push(i);
 
-      if (match.score < 42) {
-        const fresh = extractRgbPatch(rgba, pw, ph, match.x, match.y, radius);
-        for (let k = 0; k < tpl.length; k++) {
-          tpl[k] = tpl[k] * 0.9 + fresh[k] * 0.1;
-        }
-      }
-      processed++;
-      report();
-    }
+    await stepTrack(fwdIndices);
+    await stepTrack(bwdIndices);
 
-    // 4) Gimbal-smooth the trajectory and convert to Reel Safe-Zone reframe keyframes
-    const smoothed = smoothSubjectKeyframes(rawPoints, 2);
-    // Keep a consistent zoom level across the entire clip so the camera never "breathes" awkwardly
+    // 4) Apply Premiere-style deadzone + cut-aware Gaussian smoothing + DaVinci axis lock
+    const presetCfg = SUBJECT_MOTION_PRESETS[motionPreset] || SUBJECT_MOTION_PRESETS.default;
+    const deadzoned = applySubjectDeadzone(rawPoints, presetCfg.deadzone, cutIndices);
+    const smoothed = smoothSubjectKeyframes(deadzoned, presetCfg.smoothPasses, cutIndices);
+
+    const locked = smoothed.map((pt) => ({
+      ...pt,
+      x: axisLock === 'tilt' ? anchorX : pt.x,
+      y: axisLock === 'pan' ? anchorY : pt.y,
+    }));
+
     const safeZoom = clamp(Number(baseZoom) || 114, 108, 220);
 
-    return smoothed.map((pt) => {
+    return locked.map((pt) => {
       const ref = computeSafeZoneSubjectReframe({
         subjectX: pt.x,
         subjectY: pt.y,
@@ -542,6 +707,7 @@ export async function trackSubjectAcrossVideo({
         t: Number(pt.t.toFixed(3)),
         x: Number(pt.x.toFixed(4)),
         y: Number(pt.y.toFixed(4)),
+        isCut: Boolean(pt.isCut),
         reframeX: ref.reframeX,
         reframeY: ref.reframeY,
         reframeZoom: safeZoom,

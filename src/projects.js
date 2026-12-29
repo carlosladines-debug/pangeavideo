@@ -104,38 +104,59 @@ export function serializePangeaProject({
   mediaAssets = [],
   subjectTrack = null,
 }) {
-  const safeClips = (clips || []).map((c) => ({
-    id: c.id,
-    trackId: c.trackId || (c.mediaKind === 'audio' ? 'A1' : 'V1'),
-    mediaId: c.mediaId || null,
-    mediaKind: c.mediaKind === 'audio' ? 'audio' : 'video',
-    name: c.name,
-    duration: c.duration,
-    inSec: c.inSec,
-    outSec: c.outSec,
-    startSec: c.startSec,
-    color: c.color,
-    settings: c.settings || null,
-    volume: c.volume ?? 100,
-    muted: Boolean(c.muted),
-    subjectTrack: c.subjectTrack || null,
-    linkedClipId: c.linkedClipId || null,
-    isLinkedAudio: Boolean(c.isLinkedAudio),
-    transitionIn: c.transitionIn || null,
-    transitionOut: c.transitionOut || null,
-    seamTrimmedIn: Boolean(c.seamTrimmedIn),
-    seamTrimmedOut: Boolean(c.seamTrimmedOut),
-  }));
+  const safeClips = (clips || []).map((c) => {
+    const startVal = c.startSec ?? c.start ?? 0;
+    const inVal = c.inSec ?? c.inPoint ?? 0;
+    const outVal = c.outSec ?? c.outPoint ?? (inVal + (c.duration || 0));
+    const kindVal = c.mediaKind || c.kind || 'video';
+    const trackVal = c.trackId || c.track || (kindVal === 'audio' ? 'A1' : kindVal === 'subtitle' ? 'T1' : 'V1');
+    return {
+      id: c.id,
+      trackId: trackVal,
+      track: trackVal,
+      mediaId: c.mediaId || null,
+      mediaKind: kindVal === 'audio' ? 'audio' : kindVal === 'subtitle' ? 'subtitle' : kindVal === 'image' ? 'image' : 'video',
+      kind: c.kind || kindVal,
+      name: c.name,
+      text: c.text ?? null,
+      duration: c.duration,
+      sourceDuration: c.sourceDuration ?? null,
+      width: c.width || 0,
+      height: c.height || 0,
+      inSec: inVal,
+      inPoint: inVal,
+      outSec: outVal,
+      outPoint: outVal,
+      startSec: startVal,
+      start: startVal,
+      color: c.color,
+      settings: c.settings ? { ...c.settings } : null,
+      volume: c.volume ?? c.settings?.clipVol ?? 100,
+      muted: Boolean(c.muted),
+      subjectTrack: c.subjectTrack || null,
+      linkedClipId: c.linkedClipId || null,
+      isLinkedAudio: Boolean(c.isLinkedAudio),
+      transitionIn: c.transitionIn || null,
+      transitionOut: c.transitionOut || null,
+      transitionDur: c.transitionDur ?? 0.6,
+      transitionInDur: c.transitionInDur ?? c.transitionDur ?? 0.6,
+      transitionOutDur: c.transitionOutDur ?? c.transitionDur ?? 0.6,
+      seamTrimmedIn: Boolean(c.seamTrimmedIn),
+      seamTrimmedOut: Boolean(c.seamTrimmedOut),
+    };
+  });
 
   return JSON.stringify(
     {
       format: PANGEA_PROJECT_FORMAT,
-      appVersion: '1.0.0',
+      appVersion: '2.0.0-lab',
       savedAt: new Date().toISOString(),
       project: {
         id: project?.id || createId(),
         name: project?.name || 'Proyecto Pangea',
         fileName: project?.fileName || null,
+        aspect: project?.aspect || null,
+        socialSafe: project?.socialSafe || null,
       },
       settings: settings || { ...DEFAULT_SETTINGS },
       exportOptions: exportOptions || {
@@ -143,14 +164,17 @@ export function serializePangeaProject({
         format: 'mp4',
         quality: 'high',
       },
-      tracks: (tracks || []).map((t) => ({
-        id: t.id,
-        kind: t.kind,
-        name: t.name,
-        locked: Boolean(t.locked),
-        hidden: Boolean(t.hidden),
-        muted: Boolean(t.muted),
-      })),
+      tracks: Array.isArray(tracks)
+        ? tracks.map((t) => ({
+            id: t.id,
+            kind: t.kind,
+            name: t.name,
+            locked: Boolean(t.locked),
+            hidden: Boolean(t.hidden),
+            muted: Boolean(t.muted),
+            solo: Boolean(t.solo),
+          }))
+        : [],
       clips: safeClips,
       mediaAssets: (mediaAssets || []).map((m) => ({
         id: m.id,

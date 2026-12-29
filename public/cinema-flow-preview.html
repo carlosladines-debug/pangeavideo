@@ -1,0 +1,3932 @@
+<!doctype html>
+<html lang="es" data-theme="original">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pangea Video Studio · Cinema Flow (Versión Final UI)</title>
+    <style>
+      :root {
+        --bg: #0c0a0b;
+        --panel: #151213;
+        --panel2: #1d181a;
+        --line: #2e2527;
+        --ink: #f6f1ef;
+        --muted: #9f9291;
+        --brand: #ed2f00;
+        --brand-soft: rgba(237, 47, 0, 0.16);
+        --ok: #2eb872;
+        --cyan: #06b6d4;
+        --purple: #8b5cf6;
+        --amber: #f59e0b;
+        --pink: #ec4899;
+      }
+
+      :root[data-theme='black'] {
+        --bg: #000000;
+        --panel: #080808;
+        --panel2: #111111;
+        --line: #222222;
+      }
+
+      :root[data-theme='light'] {
+        --bg: #f3efed;
+        --panel: #ffffff;
+        --panel2: #f6f1ef;
+        --line: #dfd7d4;
+        --ink: #171415;
+        --muted: #6e6463;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+        overflow: hidden;
+      }
+
+      svg.ico {
+        width: 14px;
+        height: 14px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+
+      svg.ico-sm {
+        width: 12px;
+        height: 12px;
+      }
+
+      svg.ico-lg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .app-shell {
+        height: 100vh;
+        width: 100vw;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+      }
+
+      /* Topbar */
+      .app-topbar {
+        height: 46px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        justify-self: start;
+      }
+
+      .brand-lockup img {
+        height: 25px;
+        width: auto;
+        display: block;
+      }
+
+      :root[data-theme='light'] .brand-lockup img {
+        filter: invert(1) hue-rotate(180deg) contrast(1.1);
+      }
+
+      .brand-sep {
+        width: 1px;
+        height: 22px;
+        background: var(--line);
+      }
+
+      .brand-sub {
+        font: 800 10px/1.15 sans-serif;
+        letter-spacing: 1.5px;
+      }
+
+      .brand-sub small {
+        display: block;
+        color: var(--brand);
+        letter-spacing: 1.9px;
+      }
+
+      .top-center {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        justify-self: center;
+      }
+
+      .proj-pill {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 7px;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ver-tag {
+        font: 700 9px ui-monospace, monospace;
+        padding: 2px 6px;
+        border-radius: 99px;
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .top-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        justify-self: end;
+      }
+
+      .meta-pill {
+        font: 600 10px ui-monospace, monospace;
+        padding: 4px 9px;
+        border-radius: 99px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .status-pill {
+        width: 192px;
+        height: 30px;
+        font: 800 10px ui-monospace, monospace;
+        letter-spacing: 0.4px;
+        padding: 0 9px;
+        border-radius: 2px;
+        border: 2px solid #fbbf24;
+        background:
+          repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 1px, transparent 1px, transparent 2px),
+          linear-gradient(180deg, #26160c 0%, #110b08 100%);
+        color: #fef08a;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        flex-shrink: 0;
+        position: relative;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 2px #0c0a0b,
+          0 0 14px rgba(251, 191, 36, 0.35),
+          inset 0 0 8px rgba(237, 47, 0, 0.3);
+        animation: pixelScreenGlow 2.4s ease-in-out infinite;
+        transition: border-color 0.2s ease, transform 0.12s ease;
+      }
+
+      @keyframes pixelScreenGlow {
+        0%, 100% {
+          box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 12px rgba(251, 191, 36, 0.32), inset 0 0 8px rgba(237, 47, 0, 0.28);
+        }
+        50% {
+          box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 20px rgba(237, 47, 0, 0.55), inset 0 0 12px rgba(251, 191, 36, 0.35);
+        }
+      }
+
+      .status-pill:hover {
+        border-color: var(--brand);
+        transform: translateY(-1px);
+      }
+
+      .pro-mini-tag {
+        font: 900 8px ui-monospace, monospace;
+        padding: 2px 5px;
+        border-radius: 2px;
+        background: var(--brand);
+        color: #fff;
+        letter-spacing: 0.6px;
+        box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65);
+        flex-shrink: 0;
+      }
+
+      .status-pill.promo-pro {
+        border-color: var(--brand);
+      }
+
+      .status-pill.expiring {
+        border-color: #ef4444;
+        color: #fca5a5;
+        animation: pulseWarn 1.6s infinite;
+      }
+
+      @keyframes pulseWarn {
+        0%, 100% { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 14px rgba(239, 68, 68, 0.55); }
+        50% { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 22px rgba(239, 68, 68, 0.8); }
+      }
+
+      :root[data-theme='light'] .status-pill {
+        background:
+          repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.04) 0px, rgba(0, 0, 0, 0.04) 1px, transparent 1px, transparent 2px),
+          linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+        color: #78350f;
+        border-color: #d97706;
+        box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.35), 0 0 14px rgba(245, 158, 11, 0.35);
+      }
+
+      .pixel-canvas {
+        width: 16px;
+        height: 16px;
+        image-rendering: pixelated;
+        display: block;
+      }
+
+      .pro-hero {
+        position: relative;
+        overflow: hidden;
+        border-radius: 11px;
+        padding: 14px 16px;
+        background: linear-gradient(125deg, #2a0c06 0%, #1a1214 55%, #2b1808 100%);
+        border: 1px solid rgba(237, 47, 0, 0.45);
+        margin-bottom: 10px;
+      }
+
+      .pro-hero::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.08) 50%, transparent 75%);
+        transform: translateX(-100%);
+        animation: heroShimmer 3.6s infinite;
+        pointer-events: none;
+      }
+
+      @keyframes heroShimmer {
+        0% { transform: translateX(-100%); }
+        60%, 100% { transform: translateX(100%); }
+      }
+
+      .pro-plan-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        gap: 10px;
+        margin-top: 6px;
+      }
+
+      .pro-plan-card {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        border-radius: 11px;
+        padding: 12px;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        cursor: pointer;
+      }
+
+      .pro-plan-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--muted);
+      }
+
+      .pro-plan-card.featured {
+        border: 1.5px solid var(--brand);
+        background: linear-gradient(155deg, rgba(237, 47, 0, 0.2), var(--panel2) 65%);
+        animation: proGlow 2.4s ease-in-out infinite;
+      }
+
+      .pro-plan-card.featured:hover {
+        transform: translateY(-3px);
+      }
+
+      @keyframes proGlow {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(237, 47, 0, 0.24), 0 10px 24px rgba(237, 47, 0, 0.14); }
+        50% { box-shadow: 0 0 22px 3px rgba(237, 47, 0, 0.36), 0 14px 28px rgba(237, 47, 0, 0.22); }
+      }
+
+      .pro-badge {
+        position: absolute;
+        top: -9px;
+        right: 10px;
+        background: linear-gradient(90deg, var(--brand), #f59e0b);
+        color: #fff;
+        font-size: 8px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
+        padding: 3px 8px;
+        border-radius: 99px;
+        box-shadow: 0 4px 12px rgba(237, 47, 0, 0.45);
+      }
+
+      .pro-feat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 4px 0 6px;
+        font-size: 10px;
+        color: var(--ink);
+      }
+
+      .pro-feat-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .pro-feat-item svg {
+        color: var(--ok);
+      }
+
+      .pro-cta-shimmer {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .pro-cta-shimmer::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%);
+        transform: translateX(-100%);
+        animation: heroShimmer 2.8s infinite;
+      }
+
+      .theme-group {
+        display: inline-flex;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 2px;
+        gap: 2px;
+      }
+
+      .theme-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 4px 8px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+
+      .theme-btn.active {
+        background: var(--brand);
+        color: #fff;
+      }
+
+      .btn-export {
+        background: var(--brand);
+        color: #fff;
+        border: 0;
+        padding: 6px 13px;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      /* Body */
+      .app-body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+      }
+
+      .app-body.vertical-reel {
+        display: grid;
+        grid-template-columns: 54px minmax(420px, 1.2fr) minmax(290px, 1fr) 318px;
+        grid-template-rows: 1fr 258px;
+      }
+
+      /* Segmented 3-step bar for Subtitles */
+      .step-seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 2px;
+        gap: 2px;
+        margin-bottom: 8px;
+      }
+
+      .step-seg-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 700;
+        padding: 5px 4px;
+        border-radius: 5px;
+        cursor: pointer;
+        text-align: center;
+      }
+
+      .step-seg-btn.active {
+        background: var(--panel2);
+        color: var(--ink);
+        box-shadow: inset 0 -2px 0 var(--brand);
+      }
+
+      /* Custom App Context Menu */
+      .ctx-menu {
+        position: fixed;
+        min-width: 210px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 5px;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+        z-index: 80;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .ctx-item {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font-size: 11px;
+        font-weight: 600;
+        padding: 6px 9px;
+        border-radius: 6px;
+        text-align: left;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ctx-item:hover {
+        background: var(--panel2);
+        color: var(--brand);
+      }
+
+      .ctx-sep {
+        height: 1px;
+        background: var(--line);
+        margin: 3px 4px;
+      }
+
+      .app-body.vertical-reel .mini-rail {
+        grid-column: 1;
+        grid-row: 1 / 3;
+      }
+
+      .app-body.vertical-reel .left-lib {
+        grid-column: 2;
+        grid-row: 1;
+        width: 100%;
+        border-right: 1px solid var(--line);
+      }
+
+      .app-body.vertical-reel .timeline-dock {
+        grid-column: 2;
+        grid-row: 2;
+        height: 100% !important;
+        min-height: 0;
+        max-height: none;
+        border-right: 1px solid var(--line);
+      }
+
+      .app-body.vertical-reel .center-col {
+        display: contents;
+      }
+
+      .app-body.vertical-reel .viewer-zone {
+        grid-column: 3;
+        grid-row: 1 / 3;
+        padding: 10px 12px;
+        border-right: 1px solid var(--line);
+      }
+
+      .app-body.vertical-reel .inspector {
+        grid-column: 4;
+        grid-row: 1 / 3;
+        width: 100%;
+        border-left: 0;
+      }
+
+      .app-body.vertical-reel .lib-footer-theme {
+        display: none;
+      }
+
+      /* Floating Theme Slider Popover above Local in Reel view */
+      .rail-theme-pop {
+        position: fixed;
+        left: 62px;
+        bottom: 104px;
+        width: 214px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 13px;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+        z-index: 70;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .theme-swatch-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+      }
+
+      .theme-swatch-btn {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+        border-radius: 6px;
+        padding: 4px 2px;
+        font-size: 9px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+      }
+
+      .theme-swatch-btn.active {
+        border-color: var(--brand);
+        color: var(--ink);
+        background: var(--brand-soft);
+      }
+
+      /* 56px Rail */
+      .mini-rail {
+        width: 54px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 5px;
+        flex-shrink: 0;
+      }
+
+      .rail-group {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .rail-btn {
+        width: 42px;
+        height: 40px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        cursor: pointer;
+      }
+
+      .rail-btn:hover {
+        background: var(--panel2);
+        color: var(--ink);
+      }
+
+      .rail-btn span {
+        font-size: 8px;
+        font-weight: 600;
+      }
+
+      .rail-btn.active {
+        background: var(--brand-soft);
+        border-color: rgba(237, 47, 0, 0.45);
+        color: var(--brand);
+      }
+
+      /* Left Unified Library (Filmora icon-top tabs + DaVinci clean bins) */
+      .left-lib {
+        width: 296px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        transition: width 0.2s ease, opacity 0.2s ease;
+      }
+
+      .left-lib.collapsed {
+        width: 0;
+        opacity: 0;
+        border-right: 0;
+        overflow: hidden;
+      }
+
+      .lib-tabs {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 2px;
+        padding: 6px 6px 4px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel2);
+      }
+
+      .lib-tab {
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-size: 9px;
+        font-weight: 600;
+        padding: 5px 2px 6px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+      }
+
+      .lib-tab:hover {
+        color: var(--ink);
+      }
+
+      .lib-tab.active {
+        color: var(--ink);
+        border-bottom-color: var(--brand);
+      }
+
+      .lib-tab.active svg {
+        color: var(--brand);
+      }
+
+      .lib-search {
+        padding: 8px 10px 4px;
+        position: relative;
+      }
+
+      .lib-search svg {
+        position: absolute;
+        left: 19px;
+        top: 15px;
+        color: var(--muted);
+        pointer-events: none;
+      }
+
+      .lib-search input {
+        width: 100%;
+        padding: 6px 9px 6px 28px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 11px;
+        outline: none;
+      }
+
+      .filter-pills {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 2px;
+        gap: 2px;
+        margin: 4px 10px 6px;
+      }
+
+      .f-pill {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 9px;
+        font-weight: 700;
+        padding: 5px 4px;
+        border-radius: 5px;
+        cursor: pointer;
+        text-align: center;
+      }
+
+      .f-pill.active {
+        background: var(--panel2);
+        color: var(--ink);
+        box-shadow: inset 0 -2px 0 var(--brand);
+      }
+
+      .lib-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px 10px;
+      }
+
+      .media-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        gap: 6px;
+      }
+
+      .media-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .media-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .m-list-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        cursor: pointer;
+        font-size: 10px;
+      }
+
+      .m-list-row:hover {
+        border-color: var(--brand);
+      }
+
+      .m-card {
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        overflow: hidden;
+        cursor: pointer;
+      }
+
+      .m-card:hover {
+        border-color: var(--brand);
+      }
+
+      .m-thumb {
+        height: 58px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(255, 255, 255, 0.78);
+      }
+
+      .m-badge {
+        position: absolute;
+        top: 5px;
+        left: 5px;
+        font: 700 8px ui-monospace, monospace;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+      }
+
+      .m-dur {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        font: 600 8px ui-monospace, monospace;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+      }
+
+      .m-tag {
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 99px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+      }
+
+      .m-name {
+        padding: 5px 7px;
+        font-size: 10px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sub-style-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin-top: 8px;
+      }
+
+      .sub-card {
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: #0d0b0c;
+        padding: 10px 6px;
+        text-align: center;
+        cursor: pointer;
+      }
+
+      .sub-card.active {
+        border-color: var(--brand);
+        box-shadow: 0 0 0 1px var(--brand);
+      }
+
+      .lib-footer-theme {
+        padding: 8px 10px;
+        border-top: 1px solid var(--line);
+        background: var(--panel2);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .lib-footer-theme label {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      /* Center Viewer */
+      .center-col {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .viewer-zone {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 8px 14px 8px;
+        gap: 7px;
+        position: relative;
+      }
+
+      .viewer-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .stage-wrap {
+        flex: 1;
+        min-height: 0;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: radial-gradient(circle at 50% 42%, #1d1517, #060506);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .video-stage {
+        height: 92%;
+        aspect-ratio: 9 / 16;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: linear-gradient(155deg, #2b1d1c 0%, #152132 52%, #0e1015 100%);
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+        transition: aspect-ratio 0.2s ease;
+      }
+
+      .video-stage.landscape {
+        height: auto;
+        width: 78%;
+        max-height: 92%;
+        aspect-ratio: 16 / 9;
+      }
+
+      .split-compare-line {
+        position: absolute;
+        inset: 0 50% 0 0;
+        border-right: 2px solid var(--brand);
+        background: rgba(0, 0, 0, 0.22);
+        pointer-events: none;
+      }
+
+      .split-compare-line::before {
+        content: 'ORIGINAL';
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        font: 700 8px ui-monospace, monospace;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.68);
+        color: #fff;
+      }
+
+      .split-compare-line::after {
+        content: '4K IA';
+        position: absolute;
+        top: 8px;
+        right: -40px;
+        font: 700 8px ui-monospace, monospace;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: var(--brand);
+        color: #fff;
+      }
+
+      .safe-frame {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.18) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.18) 1px, transparent 1px);
+        background-size: 33.333% 33.333%;
+      }
+
+      .safe-yt-frame {
+        position: absolute;
+        inset: 7%;
+        border: 1.5px dashed rgba(239, 68, 68, 0.75);
+        border-radius: 4px;
+        pointer-events: none;
+      }
+
+      .safe-yt-frame::before {
+        content: 'ZONA SEGURA YOUTUBE (16:9)';
+        position: absolute;
+        top: 4px;
+        left: 6px;
+        font: 700 7px ui-monospace, monospace;
+        color: rgba(255, 255, 255, 0.85);
+        background: rgba(239, 68, 68, 0.55);
+        padding: 1px 4px;
+        border-radius: 3px;
+      }
+
+      .safe-social-top {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 14%;
+        background: rgba(237, 47, 0, 0.14);
+        border-bottom: 1px dashed rgba(237, 47, 0, 0.65);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding-bottom: 3px;
+        font: 700 7px ui-monospace, monospace;
+        color: rgba(255, 255, 255, 0.85);
+        pointer-events: none;
+      }
+
+      .safe-social-bottom {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 18%;
+        height: 22%;
+        background: rgba(237, 47, 0, 0.14);
+        border-top: 1px dashed rgba(237, 47, 0, 0.65);
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-start;
+        padding: 4px 6px;
+        font: 700 7px ui-monospace, monospace;
+        color: rgba(255, 255, 255, 0.85);
+        pointer-events: none;
+      }
+
+      .safe-social-right {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 18%;
+        height: 44%;
+        background: rgba(245, 158, 11, 0.16);
+        border-left: 1px dashed rgba(245, 158, 11, 0.7);
+        border-top: 1px dashed rgba(245, 158, 11, 0.7);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-evenly;
+        padding: 6px 0;
+        pointer-events: none;
+      }
+
+      .safe-social-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.65);
+        background: rgba(0, 0, 0, 0.35);
+      }
+
+      .img-sticker-badge {
+        position: absolute;
+        top: 12%;
+        right: 10%;
+        padding: 5px 8px;
+        border-radius: 6px;
+        background: rgba(237, 47, 0, 0.85);
+        border: 1.5px solid #fff;
+        color: #fff;
+        font-size: 9px;
+        font-weight: 700;
+        cursor: move;
+      }
+
+      .subject-sil {
+        position: absolute;
+        left: 50%;
+        bottom: 16%;
+        width: 44%;
+        height: 48%;
+        transform: translateX(-50%);
+        border-radius: 46% 46% 18% 18%;
+        background: radial-gradient(circle at 50% 24%, rgba(255, 224, 200, 0.9) 0%, rgba(210, 120, 90, 0.35) 38%, rgba(20, 26, 38, 0.88) 76%);
+      }
+
+      .sub-pill {
+        position: absolute;
+        left: 50%;
+        bottom: 8%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.78);
+        color: #fff;
+        padding: 5px 10px;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .sub-pill b {
+        color: #facc15;
+      }
+
+      .q-chip {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 4px 9px;
+        border-radius: 99px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .q-chip.hot {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .player-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 600 11px ui-monospace, monospace;
+        color: var(--muted);
+      }
+
+      .transport-btns {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+
+      .play-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .scrub {
+        flex: 1;
+        height: 5px;
+        border-radius: 99px;
+        background: var(--line);
+        overflow: hidden;
+        cursor: pointer;
+      }
+
+      .scrub-in {
+        height: 100%;
+        background: var(--brand);
+      }
+
+      /* Bottom Full-Width Timeline (DaVinci + Filmora hybrid) */
+      .timeline-dock {
+        height: 258px;
+        min-height: 160px;
+        max-height: 460px;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        position: relative;
+      }
+
+      .tl-dock-resizer {
+        position: absolute;
+        top: -5px;
+        left: 0;
+        right: 0;
+        height: 10px;
+        cursor: ns-resize;
+        z-index: 12;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .tl-dock-resizer::after {
+        content: '';
+        width: 44px;
+        height: 3px;
+        border-radius: 99px;
+        background: var(--muted);
+        opacity: 0.45;
+        transition: opacity 0.15s ease, background 0.15s ease;
+      }
+
+      .tl-dock-resizer:hover::after {
+        opacity: 1;
+        background: var(--brand);
+      }
+
+      .tl-head {
+        height: 34px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 10px;
+      }
+
+      .tl-group {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .tl-sep {
+        width: 1px;
+        height: 16px;
+        background: var(--line);
+        margin: 0 4px;
+      }
+
+      .tl-icon-btn {
+        width: 26px;
+        height: 24px;
+        border-radius: 5px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .tl-icon-btn:hover {
+        background: var(--panel2);
+        color: var(--ink);
+      }
+
+      .tl-icon-btn.on {
+        border-color: rgba(237, 47, 0, 0.45);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .tl-zoom-bar {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--muted);
+      }
+
+      .tl-zoom-bar input[type='range'] {
+        width: 78px;
+        accent-color: var(--muted);
+        height: 3px;
+      }
+
+      .tl-master-meter {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .meter-track {
+        width: 58px;
+        height: 5px;
+        border-radius: 99px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+
+      .meter-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #22c55e, #84cc16);
+        transition: width 0.15s ease;
+      }
+
+      .tl-dim-btn {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+        font-size: 9px;
+        font-weight: 700;
+        padding: 3px 7px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+
+      .tl-dim-btn.on {
+        border-color: var(--amber);
+        background: rgba(245, 158, 11, 0.14);
+        color: var(--amber);
+      }
+
+      .tl-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        position: relative;
+      }
+
+      .tl-ruler-row {
+        height: 28px;
+        display: flex;
+        align-items: stretch;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel2);
+        flex-shrink: 0;
+      }
+
+      .tl-tc-box {
+        width: 158px;
+        border-right: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font: 700 13px ui-monospace, monospace;
+        letter-spacing: 0.5px;
+        color: var(--ink);
+        flex-shrink: 0;
+      }
+
+      .tl-ruler {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+        padding: 0 8px 3px;
+        font: 600 9px ui-monospace, monospace;
+        color: var(--muted);
+        position: relative;
+        cursor: pointer;
+        background-image: repeating-linear-gradient(
+          90deg,
+          var(--line) 0,
+          var(--line) 1px,
+          transparent 1px,
+          transparent 18px
+        );
+        background-size: 100% 6px;
+        background-repeat: no-repeat;
+        background-position: top;
+      }
+
+      .tl-ruler span {
+        flex: 1;
+      }
+
+      .scene-pin {
+        position: absolute;
+        top: 2px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--amber);
+        box-shadow: 0 0 6px var(--amber);
+      }
+
+      .tl-split-wrap {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+
+      .tl-pane {
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        min-height: 36px;
+      }
+
+      .tl-va-splitter {
+        height: 6px;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: var(--panel2);
+        cursor: row-resize;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .tl-va-splitter::after {
+        content: '';
+        width: 36px;
+        height: 2px;
+        border-radius: 99px;
+        background: var(--muted);
+        opacity: 0.45;
+      }
+
+      .tl-va-splitter:hover {
+        background: var(--brand-soft);
+      }
+
+      .playhead {
+        position: absolute;
+        top: -28px;
+        bottom: 0;
+        width: 2px;
+        background: var(--brand);
+        z-index: 8;
+        pointer-events: none;
+      }
+
+      .playhead::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -5px;
+        width: 12px;
+        height: 10px;
+        background: var(--brand);
+        clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+      }
+
+      /* Filmora-style scissor handle on playhead */
+      .playhead-scissor {
+        position: absolute;
+        top: 34px;
+        left: -10px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--brand);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        pointer-events: auto;
+        cursor: pointer;
+      }
+
+      .t-row {
+        height: 34px;
+        display: flex;
+        align-items: stretch;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.14);
+      }
+
+      .t-hdr {
+        width: 158px;
+        padding: 0 8px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        font: 700 9px ui-monospace, monospace;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .t-badge {
+        padding: 2px 5px;
+        border-radius: 4px;
+        font-size: 9px;
+        font-weight: 800;
+        background: #5c1914;
+        color: #fca5a5;
+        min-width: 24px;
+        text-align: center;
+      }
+
+      .t-badge.sub {
+        background: #613d0a;
+        color: #fcd34d;
+      }
+
+      .t-badge.aud {
+        background: #421d1a;
+        color: #fda4af;
+      }
+
+      .t-ctrl {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 9px;
+      }
+
+      .t-sm {
+        padding: 1px 4px;
+        border-radius: 3px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .t-sm.on {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .t-lane {
+        flex: 1;
+        height: 100%;
+        background: var(--bg);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .t-clip {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        border-radius: 4px;
+        padding: 0 7px;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+      }
+
+      .t-clip-lbl {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .t-clip.audio-clip {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: space-between;
+        padding: 2px 6px 2px;
+      }
+
+      .t-wave {
+        height: 12px;
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        opacity: 0.78;
+      }
+
+      .t-wave i {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.85);
+        border-radius: 1px;
+      }
+
+      .t-audio-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 9px;
+        line-height: 1.1;
+      }
+
+      .t-clip.sel {
+        border: 1.5px solid #fff;
+        box-shadow: 0 0 0 1px var(--brand);
+      }
+
+      /* Right Inspector (DaVinci + Filmora hybrid with category tabs + numeric inputs + switches) */
+      .inspector {
+        width: 318px;
+        border-left: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        transition: width 0.2s ease, opacity 0.2s ease;
+      }
+
+      .inspector.collapsed {
+        width: 0;
+        opacity: 0;
+        border-left: 0;
+        overflow: hidden;
+      }
+
+      .insp-head {
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 11px;
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .insp-tabs {
+        display: flex;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel2);
+        padding: 4px 6px 0;
+        gap: 4px;
+      }
+
+      .insp-tab {
+        flex: 1;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        padding: 6px 4px 7px;
+        font-size: 10px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+      }
+
+      .insp-tab.active {
+        color: var(--ink);
+        border-bottom-color: var(--brand);
+      }
+
+      .insp-tab.active svg {
+        color: var(--brand);
+      }
+
+      .insp-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .acc {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel2);
+        overflow: hidden;
+      }
+
+      .acc-hdr {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        padding: 8px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+      }
+
+      .acc-hdr-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .dot-on {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--brand);
+      }
+
+      .acc-body {
+        padding: 0 10px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .acc.closed .acc-body {
+        display: none;
+      }
+
+      .param-row {
+        display: grid;
+        grid-template-columns: 82px 1fr 48px;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .param-num {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 3px 5px;
+        text-align: right;
+        font: 700 10px ui-monospace, monospace;
+        color: var(--ink);
+      }
+
+      .kv {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .kv b {
+        color: var(--ink);
+        font-family: ui-monospace, monospace;
+      }
+
+      .slider-real,
+      .tl-zoom-bar input[type='range'] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 4px;
+        border-radius: 99px;
+        background: var(--line);
+        outline: none;
+        cursor: pointer;
+      }
+
+      .slider-real::-webkit-slider-thumb,
+      .tl-zoom-bar input[type='range']::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--ink);
+        border: 2px solid var(--brand);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+        transition: transform 0.12s ease;
+      }
+
+      .slider-real::-webkit-slider-thumb:hover,
+      .tl-zoom-bar input[type='range']::-webkit-slider-thumb:hover {
+        transform: scale(1.18);
+      }
+
+      .slider-real:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .select-real {
+        width: 100%;
+        padding: 5px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 10px;
+        font-weight: 600;
+        outline: none;
+      }
+
+      .more-menu-wrap {
+        position: relative;
+      }
+
+      .more-btn {
+        width: 30px;
+        height: 28px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .more-btn:hover {
+        border-color: var(--brand);
+      }
+
+      .more-dropdown {
+        position: absolute;
+        top: 34px;
+        right: 0;
+        width: 230px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+        z-index: 45;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .more-item {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font-size: 11px;
+        font-weight: 600;
+        text-align: left;
+        padding: 7px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .more-item svg {
+        color: var(--muted);
+      }
+
+      .more-item:hover {
+        background: var(--panel2);
+        color: var(--brand);
+      }
+
+      .more-item:hover svg {
+        color: var(--brand);
+      }
+
+      .sim-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.62);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 50;
+      }
+
+      .sim-modal {
+        width: 480px;
+        max-width: 92vw;
+        max-height: 86vh;
+        overflow-y: auto;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+        animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes modalPop {
+        from { opacity: 0; transform: scale(0.96) translateY(6px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+      }
+
+      .news-card {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        border-radius: 9px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .news-card.highlight {
+        border-color: rgba(237, 47, 0, 0.5);
+        background: linear-gradient(135deg, rgba(237, 47, 0, 0.1), var(--panel2));
+      }
+
+      .sim-modal.wide {
+        width: 720px;
+      }
+
+      .ext-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+
+      .ext-card {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .ext-card:hover {
+        border-color: var(--brand);
+      }
+
+      .ext-thumb {
+        height: 66px;
+        border-radius: 7px;
+        background: linear-gradient(135deg, #2b1d1c, #152132);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px;
+        color: #fff;
+      }
+
+      .ext-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        border-radius: 8px;
+      }
+
+      .diag-bar {
+        height: 6px;
+        border-radius: 99px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+
+      .diag-fill {
+        height: 100%;
+        background: var(--ok);
+      }
+
+      .sim-modal-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      .sim-toast {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: var(--panel2);
+        border: 1px solid var(--brand);
+        color: var(--ink);
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 600;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        z-index: 60;
+      }
+
+      ::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+      }
+
+      ::-webkit-scrollbar-button {
+        display: none;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: var(--bg);
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #362f31;
+        border-radius: 99px;
+      }
+
+      :root[data-theme='light'] ::-webkit-scrollbar-thumb {
+        background: #c5bcb9;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--brand);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="appHost" class="app-shell"></div>
+
+    <script>
+      function ico(name, cls = '') {
+        const map = {
+          film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>',
+          folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+          layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>',
+          grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+          list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+          cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>',
+          shield: '<path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><polyline points="9 12 11 14 15 10"/>',
+          help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+          search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+          maximize: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
+          minimize: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>',
+          export: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+          crown: '<path d="M3 18h18l-2-10-4.5 4L12 5 9.5 12 5 8z"/>',
+          undo: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+          redo: '<polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>',
+          cursor: '<path d="M5 3l14 9-6 1.5L10 20z"/>',
+          scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
+          magnet: '<path d="M6 15V7a6 6 0 0 1 12 0v8"/><line x1="6" y1="11" x2="9" y2="11"/><line x1="15" y1="11" x2="18" y2="11"/>',
+          link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+          lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+          flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+          eye: '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+          volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+          play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+          pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+          stop: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
+          stepBack: '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>',
+          stepFwd: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+          camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+          sparkles: '<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z"/>',
+          split: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="2" x2="12" y2="22"/>',
+          subtitle: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="13" x2="14" y2="13"/><line x1="16" y1="13" x2="18" y2="13"/><line x1="6" y1="16" x2="18" y2="16"/>',
+          sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+          wand: '<path d="M15 4l5 5L8 21H3v-5L15 4z"/><path d="M12 7l5 5"/>',
+          image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+          music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+          chevronDown: '<polyline points="6 9 12 15 18 9"/>',
+          close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+          plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+          minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
+          more: '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
+          save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+          reset: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+          target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/>',
+        };
+        return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${map[name] || ''}</svg>`;
+      }
+
+      const state = {
+        theme: 'original',
+        projectName: 'Campaña Navidad 2026',
+        railView: 'editor',
+        modal: null,
+        toast: '',
+        libTab: 'Medios',
+        mediaFilter: 'all',
+        mediaView: 'grid',
+        search: '',
+        inspectorMode: 'clip',
+        inspTab: 'video',
+        selectedKind: 'video-audio',
+        selectedClip: 'Producto_4K.mp4',
+        focusMode: false,
+        workspaceMode: 'horizontal', // 'horizontal' | 'vertical'
+        compareOn: true,
+        guidesOn: true,
+        socialSafe: 'tiktok', // 'off' | 'tiktok' | 'instagram' | 'shorts' | 'youtube'
+        previewQual: '100%',
+        playing: true,
+        playheadPct: 36,
+        aspect: '9:16',
+        subIdx: 0,
+        tlTool: 'select',
+        snapOn: true,
+        linkOn: true,
+        tlLockOn: false,
+        dimAudio: false,
+        tlZoom: 5,
+        tracks: {
+          T1: { locked: false, visible: true },
+          V2: { locked: false, visible: true },
+          V1: { locked: false, visible: true },
+          A1: { locked: false, solo: false, muted: false },
+          A2: { locked: false, solo: false, muted: false },
+        },
+        exposure: 8,
+        contrast: 14,
+        saturation: 6,
+        temperature: 0,
+        vignette: 18,
+        shadows: 0,
+        highlights: -5,
+        subjectTrackOn: false,
+        smartEnhanceOn: false,
+        smartEnhancePct: 50,
+        isoOn: false,
+        isoGrain: 32,
+        lutName: 'Cine_Navidad.cube',
+        lutIntensity: 75,
+        stabMode: 'perspectiva', // 'perspectiva' | 'semejanza' | 'traslacion'
+        stabAnalyzed: true,
+        stabPct: 55,
+        clipVol: 100,
+        rnnoiseOn: true,
+        rnnoise: 80,
+        scalePct: 100,
+        posX: 0,
+        posY: 0,
+        rotDeg: 0,
+        opacityPct: 100,
+        blendMode: 'normal',
+        subStyle: 'Word Pop',
+        subStep: 3, // 1: Analizar, 2: Guion sincronizado, 3: Estilo y generar
+        subWordsCount: 3,
+        subPosX: 0,
+        subPosY: 68,
+        subFont: 'Inter (Sistema)',
+        ctxMenu: null, // { x, y, targetLabel }
+        themePopOpen: false,
+        aiPaddingMs: 180,
+        aiClipAnalyzed: true,
+        videoPaneFlex: 1.45,
+        timelineHeight: 258,
+        memberMode: 'pro_annual', // 'pro_annual' | 'expiring' | 'free'
+        memberTick: 0,
+        promoCode: '',
+        moreOpen: false,
+        exportFormat: 'MP4',
+        exportRes: 'Original (4K)',
+        aiUpscaleOn: false,
+        aiUpscaleTarget: '4K',
+        sourceIs4K: true,
+      };
+
+      const SUB_LINES = [
+        'Edición <b>100% local</b> en tu PC',
+        'IA 4K + <b>Subtítulos</b> dinámicos',
+        'Voz limpia con <b>RNNoise</b>',
+      ];
+
+      function getStageFilterCss() {
+        const b = Math.max(0.4, 1 + state.exposure / 120 + state.highlights / 260);
+        const c = Math.max(0.5, 1 + state.contrast / 110 + (state.smartEnhanceOn ? (state.smartEnhancePct / 100) * 0.18 : 0));
+        const s = Math.max(0, 1 + state.saturation / 100);
+        const lutTint =
+          state.lutName === 'Kodak_2383.cube'
+            ? ` sepia(${(state.lutIntensity / 100) * 0.28})`
+            : state.lutName === 'Teal_Orange.cube'
+              ? ` hue-rotate(${Math.round((state.lutIntensity / 100) * -14)}deg)`
+              : state.lutName === 'Cine_Navidad.cube'
+                ? ` saturate(${(1 + (state.lutIntensity / 100) * 0.22).toFixed(2)})`
+                : '';
+        const tempTint = state.temperature !== 0 ? ` sepia(${Math.min(0.45, Math.abs(state.temperature) / 220).toFixed(2)}) hue-rotate(${state.temperature < 0 ? Math.round(state.temperature * 0.3) : 0}deg)` : '';
+        const blurIso = state.isoOn ? ` blur(${((state.isoGrain / 100) * 0.6).toFixed(2)}px)` : '';
+        return `brightness(${b.toFixed(2)}) contrast(${c.toFixed(2)}) saturate(${s.toFixed(2)})${lutTint}${tempTint}${blurIso}`;
+      }
+
+      function syncStageVisuals() {
+        const content = document.getElementById('stageMediaLayer');
+        const st = document.getElementById('previewOverlaySticker');
+        const vig = document.getElementById('stageVignette');
+        if (content) {
+          content.style.filter = getStageFilterCss();
+          content.style.transform = `translate(${state.posX * 0.5}%, ${state.posY * 0.5}%) scale(${(state.scalePct / 100).toFixed(2)}) rotate(${state.rotDeg}deg)`;
+        }
+        if (st) {
+          st.style.opacity = String(state.opacityPct / 100);
+          st.style.mixBlendMode = state.blendMode;
+        }
+        if (vig) {
+          const v = Math.max(0, Math.min(1, state.vignette / 100));
+          vig.style.background = v > 0 ? `radial-gradient(circle, transparent 48%, rgba(0,0,0,${(v * 0.85).toFixed(2)}) 100%)` : 'none';
+        }
+      }
+      function playRenderDoneSound() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const ctx = new AC();
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          const now = ctx.currentTime;
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            gain.gain.setValueAtTime(0.001, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.08 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.36);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.38);
+          });
+        } catch {}
+      }
+
+      function notify(msg) {
+        state.toast = msg;
+        renderApp();
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => {
+          state.toast = '';
+          renderApp();
+        }, 1100);
+      }
+
+      function renderLibraryBody() {
+        if (state.libTab === 'Subtítulos') {
+          const styles = [
+            ['Word Pop', 'color:#facc15;font-weight:900'],
+            ['Karaoke', 'background:#ed2f00;color:#fff;padding:2px 6px;border-radius:4px;font-weight:800'],
+            ['Cine Clean', 'font-family:serif;letter-spacing:1.4px;color:#f6f1ef;font-weight:600'],
+            ['Neón Glow', 'color:#38bdf8;text-shadow:0 0 8px #38bdf8;font-weight:800'],
+          ];
+          const scriptLines = [
+            { pct: 8, time: '00:02', words: ['Edición', '100%', 'local', 'en', 'tu', 'PC'] },
+            { pct: 34, time: '00:10', words: ['IA', '4K', '+', 'Subtítulos', 'dinámicos'] },
+            { pct: 62, time: '00:19', words: ['Voz', 'limpia', 'con', 'RNNoise'] },
+          ];
+          return `
+            <div class="step-seg">
+              <button class="step-seg-btn ${state.subStep === 1 ? 'active' : ''}" data-substep="1" type="button">1. Analizar</button>
+              <button class="step-seg-btn ${state.subStep === 2 ? 'active' : ''}" data-substep="2" type="button">2. Guion</button>
+              <button class="step-seg-btn ${state.subStep === 3 ? 'active' : ''}" data-substep="3" type="button">3. Estilo</button>
+            </div>
+            ${
+              state.subStep === 1
+                ? `<div class="acc">
+                    <div class="acc-hdr"><span>Paso 1 · Analizar Línea de Tiempo</span></div>
+                    <div class="acc-body">
+                      <div style="line-height:1.4">Analiza las pistas de audio activas (<code>A1</code>, <code>A2</code>) para generar el guion sincronizado palabra por palabra.</div>
+                      <button class="btn-export" id="runSubAnalyzeBtn" style="width:100%" type="button">${ico('sparkles', 'ico-sm')} Analizar toda la línea de tiempo</button>
+                    </div>
+                  </div>`
+                : state.subStep === 2
+                  ? `<div class="acc">
+                      <div class="acc-hdr"><span>Paso 2 · Guion Sincronizado</span><span class="ver-tag">EN VIVO</span></div>
+                      <div class="acc-body">
+                        <div style="font-size:9px;color:var(--muted)">Haz clic en una frase para mover el cabezal o dale Play para ver la palabra activa:</div>
+                        ${scriptLines
+                          .map((ln, idx) => {
+                            const isActiveLine = state.subIdx % scriptLines.length === idx;
+                            return `
+                              <div class="m-list-row" data-seekpct="${ln.pct}" style="flex-direction:column;align-items:flex-start;gap:4px;border-color:${isActiveLine ? 'var(--brand)' : 'var(--line)'}">
+                                <div class="kv" style="width:100%"><b style="color:var(--brand)">${ln.time}</b><span style="font-size:9px;color:var(--muted)">Clic para saltar</span></div>
+                                <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px">
+                                  ${ln.words
+                                    .map((w, wi) => `<span style="padding:1px 4px;border-radius:3px;background:${isActiveLine && wi === 1 ? 'var(--brand)' : 'transparent'};color:${isActiveLine && wi === 1 ? '#fff' : 'var(--ink)'}">${w}</span>`)
+                                    .join('')}
+                                </div>
+                              </div>`;
+                          })
+                          .join('')}
+                        <button class="btn-export" data-substep="3" style="width:100%" type="button">Siguiente: Elegir estilo</button>
+                      </div>
+                    </div>`
+                  : `<div class="sub-style-grid">
+                      ${styles
+                        .map(
+                          ([name, st]) =>
+                            `<div class="sub-card ${state.subStyle === name ? 'active' : ''}" data-substyle="${name}"><span style="font-size:11px;${st}">${name.toUpperCase()}</span></div>`
+                        )
+                        .join('')}
+                    </div>
+                    <div class="acc" style="margin-top:8px">
+                      <div class="acc-hdr"><span>Palabras, Posición Libre & Tipografía</span></div>
+                      <div class="acc-body">
+                        <div class="param-row">
+                          <span>Palabras/bloque</span>
+                          <input id="subWordsCountRange" class="slider-real" type="range" min="1" max="10" value="${state.subWordsCount}" />
+                          <span class="param-num" id="subWordsCountVal">${state.subWordsCount}</span>
+                        </div>
+                        <div class="param-row">
+                          <span>Posición X</span>
+                          <input id="subPosXSlider" class="slider-real" type="range" min="-100" max="100" value="${state.subPosX}" />
+                          <span class="param-num" id="subPosXVal">${state.subPosX}</span>
+                        </div>
+                        <div class="param-row">
+                          <span>Posición Y</span>
+                          <input id="subPosYSlider" class="slider-real" type="range" min="-100" max="100" value="${state.subPosY}" />
+                          <span class="param-num" id="subPosYVal">${state.subPosY}</span>
+                        </div>
+                        <div style="font-size:9px;color:var(--muted)">Los márgenes seguros se activan como guía para ubicar el subtítulo a tu gusto.</div>
+                        <div class="kv"><span>Tipografía local del equipo</span><b>${state.subFont}</b></div>
+                        <select id="subFontSel" class="select-real">
+                          <option>Inter (Sistema)</option>
+                          <option>Montserrat (Local)</option>
+                          <option>SF Pro Display (Local)</option>
+                          <option>Bebas Neue (Local)</option>
+                        </select>
+                        <button class="btn-export" style="width:100%;margin-top:4px" data-toast="Subtítulos generados en pista T1 (haz clic en T1 para editarlos)" type="button">${ico('subtitle', 'ico-sm')} Generar en línea de tiempo</button>
+                      </div>
+                    </div>`
+            }`;
+        }
+        if (state.libTab === 'Transic.') {
+          const list = [
+            ['Disolución', '#8b5cf6'],
+            ['Deslizamiento', '#06b6d4'],
+            ['Zoom suave', '#f59e0b'],
+            ['Barrido', '#10b981'],
+            ['Flash', '#f43f5e'],
+            ['Glitch', '#ec4899'],
+          ];
+          return `<div class="media-grid">${list
+            .map(
+              ([n, c]) =>
+                `<div class="m-card" data-toast="Transición ${n} lista para arrastrar"><div class="m-thumb" style="height:48px;background:linear-gradient(135deg,${c}44,#151213)"><span class="m-tag" style="background:${c}">${n}</span></div></div>`
+            )
+            .join('')}</div>`;
+        }
+        if (state.libTab === 'Filtros') {
+          return `<div class="media-grid">
+            ${[
+              ['Teal & Orange', '#0f766e'],
+              ['Kodak 2383', '#92400e'],
+              ['Cine Frío', '#4c1d95'],
+              ['LUT .cube', '#7f1d1d'],
+            ]
+              .map(
+                ([n, c]) =>
+                  `<div class="m-card" data-toast="Filtro ${n} aplicado en preview"><div class="m-thumb" style="height:50px;background:linear-gradient(135deg,${c},#111827)"><span class="m-tag">${n}</span></div></div>`
+              )
+              .join('')}
+          </div>`;
+        }
+        if (state.libTab === 'Efectos') {
+          return `<div class="media-grid">
+            ${['Anamórfico', 'VHS Retro', 'Halation 35mm', 'Fisheye']
+              .map(
+                (n) =>
+                  `<div class="m-card" data-toast="Efecto ${n} seleccionado"><div class="m-thumb" style="height:48px;background:#1e191b"><span class="m-tag">${n}</span></div></div>`
+              )
+              .join('')}
+          </div>`;
+        }
+        if (state.libTab === 'IA Cortes') {
+          return `
+            <div class="acc">
+              <div class="acc-hdr"><span>Clip seleccionado</span><span class="ver-tag">POR CLIP</span></div>
+              <div class="acc-body">
+                <div class="kv"><span>Objetivo actual</span><b>${state.selectedClip}</b></div>
+                <button class="q-chip hot" style="width:100%;justify-content:center" data-toast="Analizando silencios y escenas de ${state.selectedClip}" type="button">${ico('target', 'ico-sm')} Analizar este clip</button>
+              </div>
+            </div>
+            <div class="acc" style="margin-top:8px">
+              <div class="acc-hdr"><span>Silencios (Ritmo natural)</span><span>4 hallados</span></div>
+              <div class="acc-body">
+                <div class="kv"><span>Respiración entre frases</span><b>+${state.aiPaddingMs} ms</b></div>
+                <div class="kv"><span>Silencio mínimo</span><b>450 ms</b></div>
+                <div style="font-size:9px;color:var(--muted)">Conserva pausas naturales para que no suene acelerado.</div>
+                <button class="btn-export" style="width:100%" data-toast="4 silencios cortados solo en ${state.selectedClip}">${ico('scissors', 'ico-sm')} Aplicar cortes de silencios</button>
+              </div>
+            </div>
+            <div class="acc" style="margin-top:8px">
+              <div class="acc-hdr"><span>Detección de escenas</span><span>3 cambios</span></div>
+              <div class="acc-body">
+                <div class="kv"><span>Puntos hallados</span><b>00:04 · 00:09 · 00:14</b></div>
+                <button class="q-chip" style="width:100%;justify-content:center" data-toast="Clip ${state.selectedClip} dividido en 3 escenas" type="button">${ico('film', 'ico-sm')} Dividir escenas de este clip</button>
+              </div>
+            </div>`;
+        }
+
+        const media = [
+          { tag: 'MP4 4K', dur: '00:18', name: 'Intro_Estudio.mp4', kind: 'video-audio', cat: 'video', icon: 'film', bg: 'linear-gradient(145deg,#3e1e17,#161112)' },
+          { tag: 'MP4 4K', dur: '00:12', name: 'Producto_4K.mp4', kind: 'video-audio', cat: 'video', icon: 'film', bg: 'linear-gradient(145deg,#17334f,#111419)' },
+          { tag: 'PNG', dur: '00:08', name: 'Logo_Marca.png', kind: 'image', cat: 'image', icon: 'image', bg: 'linear-gradient(145deg,#5a1b11,#171113)' },
+          { tag: 'WEBP', dur: '00:06', name: 'Banner_Oferta.webp', kind: 'image', cat: 'image', icon: 'image', bg: 'linear-gradient(145deg,#432818,#161210)' },
+          { tag: 'WAV', dur: '00:30', name: 'Voz_Principal.wav', kind: 'audio', cat: 'audio', icon: 'music', bg: 'linear-gradient(145deg,#133b25,#0f1612)' },
+          { tag: 'MP3', dur: '00:45', name: 'Beat_Navidad.mp3', kind: 'audio', cat: 'audio', icon: 'music', bg: 'linear-gradient(145deg,#3c2b12,#17130d)' },
+        ]
+          .filter((m) => state.mediaFilter === 'all' || m.cat === state.mediaFilter)
+          .filter((m) => !state.search || m.name.toLowerCase().includes(state.search.toLowerCase()));
+
+        const toolbar = `
+          <div class="media-toolbar">
+            <button class="q-chip hot" data-modal="newProject" type="button">${ico('plus', 'ico-sm')} Importar</button>
+            <div class="tl-group">
+              <button class="tl-icon-btn ${state.mediaView === 'grid' ? 'on' : ''}" data-mview="grid" title="Vista cuadrícula">${ico('grid', 'ico-sm')}</button>
+              <button class="tl-icon-btn ${state.mediaView === 'list' ? 'on' : ''}" data-mview="list" title="Vista lista">${ico('list', 'ico-sm')}</button>
+            </div>
+          </div>`;
+
+        if (state.mediaView === 'list') {
+          return `${toolbar}<div class="media-list">${media
+            .map(
+              (m) => `
+            <div class="m-list-row" data-clip="${m.name}" data-kind="${m.kind}">
+              <span style="display:inline-flex;align-items:center;gap:6px;min-width:0">${ico(m.icon, 'ico-sm')} <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.name}</span></span>
+              <span style="color:var(--muted);font:600 9px ui-monospace,monospace">${m.dur}</span>
+            </div>`
+            )
+            .join('')}</div>`;
+        }
+
+        return `${toolbar}<div class="media-grid">${media
+          .map(
+            (m) => `
+          <div class="m-card" data-clip="${m.name}" data-kind="${m.kind}">
+            <div class="m-thumb" style="background:${m.bg}">
+              ${ico(m.icon, 'ico-lg')}
+              <span class="m-badge">${m.tag}</span>
+              <span class="m-dur">${m.dur}</span>
+            </div>
+            <div class="m-name">${m.name}</div>
+          </div>`
+          )
+          .join('')}</div>`;
+      }
+
+      function getInspectorTabsForKind(kind) {
+        if (kind === 'audio') return [['audio', 'Audio', 'music']];
+        if (kind === 'image')
+          return [
+            ['image', 'Imagen', 'image'],
+            ['color', 'Color', 'sliders'],
+          ];
+        if (kind === 'subtitle') return [['subtitle', 'Subtítulos', 'subtitle']];
+        if (kind === 'video')
+          return [
+            ['video', 'Video', 'film'],
+            ['color', 'Color / IA', 'sliders'],
+          ];
+        return [
+          ['video', 'Video', 'film'],
+          ['color', 'Color / IA', 'sliders'],
+          ['audio', 'Audio', 'music'],
+        ];
+      }
+
+      function renderBlendAndTransformAcc() {
+        const modes = [
+          ['normal', 'Normal'],
+          ['multiply', 'Multiplicar'],
+          ['overlay', 'Superponer'],
+          ['screen', 'Trama (Screen)'],
+          ['soft-light', 'Luz suave'],
+          ['darken', 'Oscurecer'],
+          ['lighten', 'Aclarar'],
+          ['difference', 'Diferencia'],
+        ];
+        return `
+          <div class="acc">
+            <div class="acc-hdr">
+              <span class="acc-hdr-left"><i class="dot-on"></i> Transformación</span>
+              <button class="tl-icon-btn" data-toast="Transformación restablecida" title="Restablecer">${ico('reset', 'ico-sm')}</button>
+            </div>
+            <div class="acc-body">
+              <div class="param-row">
+                <span>Escala</span>
+                <input id="scaleSlider" class="slider-real" type="range" min="10" max="200" value="${state.scalePct}" />
+                <span class="param-num" id="scaleVal">${state.scalePct}%</span>
+              </div>
+              <div class="param-row">
+                <span>Posición X</span>
+                <input id="posXSlider" class="slider-real" type="range" min="-100" max="100" value="${state.posX}" />
+                <span class="param-num" id="posXVal">${state.posX}</span>
+              </div>
+              <div class="param-row">
+                <span>Posición Y</span>
+                <input id="posYSlider" class="slider-real" type="range" min="-100" max="100" value="${state.posY}" />
+                <span class="param-num" id="posYVal">${state.posY}</span>
+              </div>
+              <div class="param-row">
+                <span>Rotación</span>
+                <input id="rotSlider" class="slider-real" type="range" min="-180" max="180" value="${state.rotDeg}" />
+                <span class="param-num" id="rotVal">${state.rotDeg}°</span>
+              </div>
+            </div>
+          </div>
+          <div class="acc">
+            <div class="acc-hdr">
+              <span class="acc-hdr-left"><i class="dot-on"></i> Composición & Opacidad</span>
+              <button class="tl-icon-btn" data-toast="Composición restablecida" title="Restablecer">${ico('reset', 'ico-sm')}</button>
+            </div>
+            <div class="acc-body">
+              <div class="param-row">
+                <span>Opacidad</span>
+                <input id="opacitySlider" class="slider-real" type="range" min="0" max="100" value="${state.opacityPct}" />
+                <span class="param-num" id="opacityVal">${state.opacityPct}%</span>
+              </div>
+              <div class="kv"><span>Modo de fusión</span><b>${modes.find((m) => m[0] === state.blendMode)?.[1] || 'Normal'}</b></div>
+              <select id="blendModeSelect" class="select-real">
+                ${modes.map(([v, l]) => `<option value="${v}" ${state.blendMode === v ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+          </div>`;
+      }
+
+      function renderExportInspector() {
+        const aiDisabledBy4K = state.sourceIs4K;
+        return `
+          <div class="acc">
+            <div class="acc-hdr"><span class="acc-hdr-left"><i class="dot-on"></i> Formato & Resolución de Salida</span></div>
+            <div class="acc-body">
+              <div class="kv"><span>Fuente detectada</span><b style="color:${state.sourceIs4K ? 'var(--ok)' : 'var(--amber)'}">${state.sourceIs4K ? '4K (2160p) Nativo' : 'Full HD (1080p)'}</b></div>
+              <div style="display:flex;gap:4px">
+                <button class="f-pill ${state.sourceIs4K ? 'active' : ''}" data-src4k="1" type="button">Simular fuente 4K</button>
+                <button class="f-pill ${!state.sourceIs4K ? 'active' : ''}" data-src4k="0" type="button">Simular fuente 1080p</button>
+              </div>
+              <div class="kv"><span>Formato de archivo</span><b>${state.exportFormat}</b></div>
+              <select id="exportFmtSel" class="select-real">
+                <option ${state.exportFormat === 'MP4' ? 'selected' : ''}>MP4 (H.264 + AAC · Universal)</option>
+                <option ${state.exportFormat === 'MOV' ? 'selected' : ''}>MOV (ProRes / Alta calidad)</option>
+                <option ${state.exportFormat === 'GIF' ? 'selected' : ''}>GIF animado (.gif)</option>
+                <option ${state.exportFormat === 'WebM' ? 'selected' : ''}>WebM (VP9 + Opus)</option>
+              </select>
+              <div class="kv"><span>Resolución base</span><b>${state.exportRes}</b></div>
+              <select id="exportResSel" class="select-real">
+                <option>Original del proyecto</option>
+                <option>Full HD (1080p)</option>
+                <option>2K QHD (1440p)</option>
+                <option>4K UHD (2160p)</option>
+              </select>
+            </div>
+          </div>
+          <div class="acc">
+            <div class="acc-hdr"><span class="acc-hdr-left"><i class="dot-on"></i> Render IA (Mejora Real-ESRGAN)</span></div>
+            <div class="acc-body">
+              ${
+                aiDisabledBy4K
+                  ? `<div style="padding:6px 8px;border-radius:6px;background:rgba(46,184,114,0.12);border:1px solid rgba(46,184,114,0.35);color:var(--ink);line-height:1.4">Tu material ya está en <b>4K nativo</b>. No necesita render IA para evitar gasto extra de GPU y tiempo.</div>`
+                  : `<div style="display:flex;align-items:center;justify-content:space-between">
+                      <span>Activar reescalado IA</span>
+                      <button class="f-pill ${state.aiUpscaleOn ? 'active' : ''}" id="toggleAiUpscaleBtn" type="button">${state.aiUpscaleOn ? 'Activado' : 'Desactivado'}</button>
+                    </div>
+                    <div class="kv"><span>Resolución objetivo IA</span><b>${state.aiUpscaleTarget}</b></div>
+                    <div style="display:flex;gap:4px">
+                      ${['Full HD', '2K', '4K']
+                        .map((r) => `<button class="f-pill ${state.aiUpscaleTarget === r ? 'active' : ''}" data-aitarget="${r}" type="button">${r}</button>`)
+                        .join('')}
+                    </div>`
+              }
+            </div>
+          </div>
+          <div class="acc">
+            <div class="acc-hdr"><span class="acc-hdr-left"><i class="dot-on"></i> Render Local</span></div>
+            <div class="acc-body">
+              <div class="kv"><span>FPS / Bitrate</span><b>60 fps · 24 Mbps</b></div>
+              <div class="kv"><span>Audio</span><b>Estéreo 48 kHz · RNNoise ON</b></div>
+              <button class="btn-export" id="startRenderBtn" style="width:100%;margin-top:4px" type="button">${ico('export', 'ico-sm')} Iniciar render local</button>
+              <button class="q-chip" id="backToClipBtn" style="width:100%;margin-top:4px;justify-content:center" type="button">Volver al inspector del clip</button>
+            </div>
+          </div>`;
+      }
+
+      function renderInspectorBody() {
+        if (state.inspectorMode === 'export') return renderExportInspector();
+
+        const validTabs = getInspectorTabsForKind(state.selectedKind).map((t) => t[0]);
+        const tab = validTabs.includes(state.inspTab) ? state.inspTab : validTabs[0];
+
+        if (tab === 'color') {
+          return `
+            <div class="acc">
+              <div class="acc-hdr">
+                <span class="acc-hdr-left"><i class="dot-on"></i> Luz y Color</span>
+                <button class="tl-icon-btn" data-toast="Luz y color restablecidos" title="Restablecer">${ico('reset', 'ico-sm')}</button>
+              </div>
+              <div class="acc-body">
+                <div class="param-row">
+                  <span>Exposición</span>
+                  <input id="expSlider" class="slider-real" type="range" min="-100" max="100" value="${state.exposure}" />
+                  <span class="param-num" id="expVal">${state.exposure >= 0 ? '+' : ''}${state.exposure}</span>
+                </div>
+                <div class="param-row">
+                  <span>Contraste</span>
+                  <input id="conSlider" class="slider-real" type="range" min="-100" max="100" value="${state.contrast}" />
+                  <span class="param-num" id="conVal">${state.contrast >= 0 ? '+' : ''}${state.contrast}</span>
+                </div>
+                <div class="param-row">
+                  <span>Saturación</span>
+                  <input id="satSlider" class="slider-real" type="range" min="-100" max="100" value="${state.saturation}" />
+                  <span class="param-num" id="satVal">${state.saturation >= 0 ? '+' : ''}${state.saturation}</span>
+                </div>
+                <div class="param-row">
+                  <span>Sombras</span>
+                  <input id="shdSlider" class="slider-real" type="range" min="-100" max="100" value="${state.shadows}" />
+                  <span class="param-num" id="shdVal">${state.shadows >= 0 ? '+' : ''}${state.shadows}</span>
+                </div>
+                <div class="param-row">
+                  <span>Luces</span>
+                  <input id="hiSlider" class="slider-real" type="range" min="-100" max="100" value="${state.highlights}" />
+                  <span class="param-num" id="hiVal">${state.highlights >= 0 ? '+' : ''}${state.highlights}</span>
+                </div>
+                <div class="param-row">
+                  <span>Temperatura</span>
+                  <input id="tempSlider" class="slider-real" type="range" min="-100" max="100" value="${state.temperature}" />
+                  <span class="param-num" id="tempVal">${state.temperature >= 0 ? '+' : ''}${state.temperature}</span>
+                </div>
+                <div class="param-row">
+                  <span>Viñeta</span>
+                  <input id="vigSlider" class="slider-real" type="range" min="0" max="100" value="${state.vignette}" />
+                  <span class="param-num" id="vigVal">${state.vignette}%</span>
+                </div>
+                <button class="q-chip hot" style="width:100%;justify-content:center;margin-top:2px" data-toast="Ajustes de color aplicados a los demás clips de la línea de tiempo" type="button">${ico('layers', 'ico-sm')} Aplicar color a otros clips</button>
+              </div>
+            </div>
+            <div class="acc">
+              <div class="acc-hdr">
+                <span class="acc-hdr-left"><i class="dot-on"></i> LUT (.cube) del Clip</span>
+                <button class="q-chip" data-toast="Selector para subir archivo .cube local" type="button">${ico('plus', 'ico-sm')} Subir .cube</button>
+              </div>
+              <div class="acc-body">
+                <select id="lutSelect" class="select-real">
+                  <option value="Ninguno" ${state.lutName === 'Ninguno' ? 'selected' : ''}>Ninguno (Original)</option>
+                  <option value="Cine_Navidad.cube" ${state.lutName === 'Cine_Navidad.cube' ? 'selected' : ''}>Cine_Navidad.cube</option>
+                  <option value="Kodak_2383.cube" ${state.lutName === 'Kodak_2383.cube' ? 'selected' : ''}>Kodak_2383.cube</option>
+                  <option value="Teal_Orange.cube" ${state.lutName === 'Teal_Orange.cube' ? 'selected' : ''}>Teal_Orange.cube</option>
+                </select>
+                <div class="param-row">
+                  <span>Intensidad</span>
+                  <input id="lutSlider" class="slider-real" type="range" min="0" max="100" value="${state.lutIntensity}" />
+                  <span class="param-num" id="lutVal">${state.lutIntensity}%</span>
+                </div>
+              </div>
+            </div>
+            <div class="acc">
+              <div class="acc-hdr">
+                <span class="acc-hdr-left"><i class="dot-on"></i> Mejora Inteligente HD (GPU)</span>
+                <button class="f-pill ${state.smartEnhanceOn ? 'active' : ''}" id="toggleSmartEnhBtn" type="button">${state.smartEnhanceOn ? 'ON' : 'OFF'}</button>
+              </div>
+              <div class="acc-body">
+                <div class="param-row">
+                  <span>Intensidad IA</span>
+                  <input id="enhSlider" class="slider-real" type="range" min="0" max="100" value="${state.smartEnhancePct}" ${state.smartEnhanceOn ? '' : 'disabled'} />
+                  <span class="param-num" id="enhVal">${state.smartEnhancePct}%</span>
+                </div>
+              </div>
+            </div>
+            <div class="acc">
+              <div class="acc-hdr">
+                <span class="acc-hdr-left"><i class="dot-on"></i> Reducción de Ruido (Grano ISO)</span>
+                <button class="f-pill ${state.isoOn ? 'active' : ''}" id="toggleIsoBtn" type="button">${state.isoOn ? 'ON' : 'OFF'}</button>
+              </div>
+              <div class="acc-body">
+                <div class="param-row">
+                  <span>Reducción</span>
+                  <input id="isoSlider" class="slider-real" type="range" min="0" max="100" value="${state.isoGrain}" ${state.isoOn ? '' : 'disabled'} />
+                  <span class="param-num" id="isoVal">${state.isoGrain}%</span>
+                </div>
+              </div>
+            </div>`;
+        }
+
+        if (tab === 'audio') {
+          return `
+            <div class="acc">
+              <div class="acc-hdr">
+                <span class="acc-hdr-left"><i class="dot-on"></i> Control de Sonido</span>
+                <button class="tl-icon-btn" data-toast="Sonido restablecido" title="Restablecer">${ico('reset', 'ico-sm')}</button>
+              </div>
+              <div class="acc-body">
+                <div class="param-row">
+                  <span>Volumen</span>
+                  <input id="volSlider" class="slider-real" type="range" min="0" max="150" value="${state.clipVol}" />
+                  <span class="param-num" id="volVal">${state.clipVol}%</span>
+                </div>
+                <div class="kv"><span>Paneo</span><b>Centro (0.0)</b></div>
+                <div class="kv"><span>Fade In / Fade Out</span><b>0.3s / 0.5s</b></div>
+              </div>
+            </div>
+            <div class="acc">
+              <div class="acc-hdr">
+                <span class="acc-hdr-left"><i class="dot-on"></i> Reductor de Ruido (RNNoise IA)</span>
+                <button class="f-pill ${state.rnnoiseOn ? 'active' : ''}" id="toggleRnnoiseBtn" type="button">${state.rnnoiseOn ? 'ON' : 'OFF'}</button>
+              </div>
+              <div class="acc-body">
+                <div class="param-row">
+                  <span>Intensidad</span>
+                  <input id="rnnSlider" class="slider-real" type="range" min="0" max="100" value="${state.rnnoise}" ${state.rnnoiseOn ? '' : 'disabled'} />
+                  <span class="param-num" id="rnnVal" style="color:${state.rnnoiseOn ? 'var(--ok)' : 'var(--muted)'}">${state.rnnoise}%</span>
+                </div>
+                <div class="kv"><span>Filtro paso-alto voz</span><b>80 Hz</b></div>
+              </div>
+            </div>`;
+        }
+
+        if (tab === 'subtitle') {
+          return (
+            `
+            <div class="acc">
+              <div class="acc-hdr"><span class="acc-hdr-left"><i class="dot-on"></i> Subtítulos Dinámicos</span></div>
+              <div class="acc-body">
+                <div class="kv"><span>Animación</span><b>${state.subStyle}</b></div>
+                <div class="kv"><span>Fuente / Tamaño</span><b>Inter Bold · 36 px</b></div>
+                <div class="kv"><span>Color activo</span><b>#FACC15</b></div>
+                <div class="kv"><span>Área segura</span><b>Reels 9:16</b></div>
+              </div>
+            </div>` + renderBlendAndTransformAcc()
+          );
+        }
+
+        if (tab === 'image') {
+          return (
+            renderBlendAndTransformAcc() +
+            `
+            <div class="acc">
+              <div class="acc-hdr"><span class="acc-hdr-left"><i class="dot-on"></i> Ajustes de Imagen (JPG · PNG · WebP)</span></div>
+              <div class="acc-body">
+                <div class="kv"><span>Bordes redondeados</span><b>0 px</b></div>
+                <div class="kv"><span>Sombra paralela</span><b>Suave (12%)</b></div>
+              </div>
+            </div>`
+          );
+        }
+
+        // 'video' tab
+        return (
+          renderBlendAndTransformAcc() +
+          `
+          <div class="acc">
+            <div class="acc-hdr">
+              <span class="acc-hdr-left"><i class="dot-on"></i> Seguimiento Automático de Sujeto</span>
+              <button class="tl-icon-btn" id="resetSubjectBtn" title="Restablecer">${ico('reset', 'ico-sm')}</button>
+            </div>
+            <div class="acc-body">
+              <div style="font-size:9px;color:var(--muted);line-height:1.35">Señala al sujeto en el visor para mantenerlo centrado automáticamente.</div>
+              <button class="btn-export" id="subjectTrackBtn" style="width:100%" type="button">
+                ${ico('target', 'ico-sm')} ${state.subjectTrackOn ? 'Sujeto fijado · Activo' : 'Encuadre automático (señalar sujeto)'}
+              </button>
+            </div>
+          </div>
+          <div class="acc">
+            <div class="acc-hdr">
+              <span class="acc-hdr-left"><i class="dot-on"></i> Estabilización de Tomas</span>
+              <button class="tl-icon-btn" data-toast="Estabilización restablecida" title="Restablecer">${ico('reset', 'ico-sm')}</button>
+            </div>
+            <div class="acc-body">
+              <div class="kv"><span>Modo de estabilización</span><b>${state.stabMode.toUpperCase()}</b></div>
+              <div style="display:flex;gap:4px">
+                ${[
+                  ['perspectiva', 'Perspectiva'],
+                  ['semejanza', 'Semejanza'],
+                  ['traslacion', 'Traslación'],
+                ]
+                  .map(([k, l]) => `<button class="f-pill ${state.stabMode === k ? 'active' : ''}" data-stabmode="${k}" type="button">${l}</button>`)
+                  .join('')}
+              </div>
+              <button class="btn-export" id="analyzeStabBtn" style="width:100%;margin:2px 0" type="button">
+                ${ico('target', 'ico-sm')} ${state.stabAnalyzed ? 'Re-analizar movimiento del clip' : 'Analizar y estabilizar clip'}
+              </button>
+              <div class="kv"><span>Estado</span><b style="color:${state.stabAnalyzed ? 'var(--ok)' : 'var(--muted)'}">${state.stabAnalyzed ? 'Clip analizado · Activa' : 'Sin analizar'}</b></div>
+              <div class="param-row">
+                <span>Intensidad</span>
+                <input id="stabSlider" class="slider-real" type="range" min="0" max="100" value="${state.stabPct}" />
+                <span class="param-num" id="stabVal">${state.stabPct}%</span>
+              </div>
+              <div class="kv"><span>Auto-zoom compensación</span><b>108%</b></div>
+            </div>
+          </div>`
+        );
+      }
+
+      function renderModal() {
+        if (!state.modal) return '';
+        const titles = {
+          projects: 'Mis Proyectos Locales',
+          batch: 'Procesamiento por Lotes',
+          gallery: 'Galería de Capturas de Clips',
+          diag: 'Recursos y Diagnóstico del Equipo',
+          local: 'Privacidad 100% Local',
+          help: 'Ayuda y Atajos de Teclado',
+          news: 'Novedades · Pangea Video Studio',
+          brand: 'Personalizar Marca y Logo (PRO Anual)',
+          pro: 'Membresía PRO · Pangea Studio',
+          newProject: 'Nombre del Proyecto',
+        };
+        const isMac = navigator.platform.toUpperCase().includes('MAC');
+        const mod = isMac ? 'Cmd' : 'Ctrl';
+        const bodies = {
+          projects: `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+              <span style="color:var(--muted)">Proyectos guardados localmente en este equipo</span>
+              <div style="display:flex;gap:6px">
+                <button class="q-chip" data-toast="Selector para abrir archivo .pangea" type="button">${ico('folder', 'ico-sm')} Abrir .pangea</button>
+                <button class="btn-export" data-modal="newProject" type="button">${ico('plus', 'ico-sm')} Nuevo proyecto</button>
+              </div>
+            </div>
+            <div class="ext-grid">
+              ${[
+                ['Campaña Navidad 2026', '9:16 · 6 clips · 00:30', 'Activo', '#3e1e17'],
+                ['Reel Producto Octubre', '9:16 · 4 clips · 00:22', 'Hace 2h', '#17334f'],
+                ['Podcast Episodio 14', '16:9 · 8 clips · 14:10', 'Ayer', '#133b25'],
+                ['Intro Marca Pangea', '16:9 · 3 clips · 00:12', 'Hace 5d', '#3c2b12'],
+              ]
+                .map(
+                  ([title, meta, badge, bg]) => `
+                <div class="ext-card">
+                  <div class="ext-thumb" style="background:linear-gradient(135deg,${bg},#111)">
+                    ${ico('film', 'ico-lg')}
+                    <span class="ver-tag" style="background:rgba(0,0,0,0.65);color:#fff">${badge}</span>
+                  </div>
+                  <div style="font-weight:800;color:var(--ink);font-size:11px">${title}</div>
+                  <div style="font-size:10px;color:var(--muted)">${meta}</div>
+                  <button class="q-chip hot" style="justify-content:center;margin-top:2px" data-toast="Abriendo ${title} en el Editor" type="button">Abrir en Editor</button>
+                </div>`
+                )
+                .join('')}
+            </div>`,
+          batch: `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+              <span style="color:var(--muted)">3 archivos en cola · Procesamiento 100% local</span>
+              <div style="display:flex;gap:6px">
+                <button class="q-chip" data-toast="Agregar más videos a la cola" type="button">${ico('plus', 'ico-sm')} Agregar</button>
+                <button class="btn-export" id="startBatchBtn" type="button">${ico('play', 'ico-sm')} Procesar todo</button>
+              </div>
+            </div>
+            ${[
+              ['Campaña_Navidad_01.mp4', '4K IA · RNNoise · MP4', 'Listo', 100],
+              ['Reel_Testimonio.mp4', 'Estabilizar · Subtítulos · MP4', 'En cola', 45],
+              ['Entrevista_Raw.mov', 'Grano ISO · RNNoise · MOV', 'Pendiente', 0],
+            ]
+              .map(
+                ([file, opts, st, pct]) => `
+              <div class="ext-row">
+                <div style="flex:1;min-width:0">
+                  <div style="font-weight:700;color:var(--ink);font-size:11px">${file}</div>
+                  <div style="font-size:9px;color:var(--muted);margin:2px 0 4px">${opts}</div>
+                  <div class="diag-bar"><div class="diag-fill" style="width:${pct}%;background:${pct === 100 ? 'var(--ok)' : 'var(--brand)'}"></div></div>
+                </div>
+                <span class="ver-tag">${st}</span>
+              </div>`
+              )
+              .join('')}`,
+          gallery: `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+              <span style="color:var(--muted)">Frames capturados desde los clips de tu línea de tiempo</span>
+              <button class="btn-export" data-toast="Nueva captura PNG guardada desde el visor" type="button">${ico('camera', 'ico-sm')} Capturar frame actual</button>
+            </div>
+            <div class="ext-grid">
+              ${[
+                ['Captura_Producto_4K.png', '00:12 · 2160×3840 (4K)', '#17334f'],
+                ['Captura_Intro_Estudio.png', '00:04 · 2160×3840 (4K)', '#3e1e17'],
+                ['Frame_Logo_Navidad.png', '00:08 · 1080×1920 (HD)', '#5a1b11'],
+                ['Frame_Escena_Final.png', '00:24 · 2160×3840 (4K)', '#133b25'],
+              ]
+                .map(
+                  ([name, meta, col]) => `
+                <div class="ext-card">
+                  <div class="ext-thumb" style="height:62px;background:linear-gradient(135deg,${col},#141213)">
+                    ${ico('image', 'ico-lg')}
+                    <span class="ver-tag" style="background:rgba(0,0,0,0.65);color:#fff">PNG</span>
+                  </div>
+                  <div style="font-weight:700;color:var(--ink);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${name}</div>
+                  <div style="font-size:9px;color:var(--muted)">${meta}</div>
+                  <div style="display:flex;gap:5px;margin-top:2px">
+                    <button class="q-chip" style="flex:1;justify-content:center" data-toast="${name} insertada en V2" type="button">Al timeline</button>
+                    <button class="q-chip hot" style="flex:1;justify-content:center" data-toast="Descargando ${name}" type="button">Descargar</button>
+                  </div>
+                </div>`
+                )
+                .join('')}
+            </div>`,
+          diag: `
+            <div class="ext-grid">
+              <div class="ext-card">
+                <div class="kv"><span style="display:inline-flex;align-items:center;gap:6px">${ico('cpu', 'ico-sm')} Uso CPU / GPU</span><b style="color:var(--ok)">16%</b></div>
+                <div class="diag-bar"><div class="diag-fill" style="width:16%"></div></div>
+                <div style="font-size:9px;color:var(--muted)">Carga óptima para edición fluida</div>
+              </div>
+              <div class="ext-card">
+                <div class="kv"><span style="display:inline-flex;align-items:center;gap:6px">${ico('layers', 'ico-sm')} Memoria asignada</span><b>1.2 GB / 8 GB</b></div>
+                <div class="diag-bar"><div class="diag-fill" style="width:24%;background:var(--cyan)"></div></div>
+                <div style="font-size:9px;color:var(--muted)">Buffer de preview al ${state.previewQual}</div>
+              </div>
+            </div>
+            <div class="ext-row" style="margin-top:4px">
+              <span style="display:inline-flex;align-items:center;gap:6px">${ico('sparkles', 'ico-sm')} Motor gráfico WebGL2 + WebCodecs</span>
+              <b style="color:var(--ok)">Activo y compatible</b>
+            </div>
+            <div class="ext-row">
+              <span style="display:inline-flex;align-items:center;gap:6px">${ico('folder', 'ico-sm')} Caché local de miniaturas y ondas</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <b>142 MB</b>
+                <button class="q-chip" data-toast="Caché temporal limpiada (142 MB liberados)" type="button">Limpiar</button>
+              </div>
+            </div>`,
+          local: `<p style="margin:0;line-height:1.5;color:var(--ink)">Tus videos, imágenes y audios <b>no se suben a la nube</b>. Todo el análisis, edición y exportación se procesa localmente en tu equipo.</p>`,
+          help: `
+            <div class="ext-row"><span style="display:inline-flex;align-items:center;gap:6px">${ico('cursor', 'ico-sm')} Herramienta Selector</span><b>V</b></div>
+            <div class="ext-row"><span style="display:inline-flex;align-items:center;gap:6px">${ico('scissors', 'ico-sm')} Dividir / Cuchilla</span><b>C</b></div>
+            <div class="ext-row"><span style="display:inline-flex;align-items:center;gap:6px">${ico('undo', 'ico-sm')} Deshacer</span><b>${mod} + Z</b></div>
+            <div class="ext-row"><span style="display:inline-flex;align-items:center;gap:6px">${ico('redo', 'ico-sm')} Rehacer</span><b>${mod} + Shift + Z</b></div>
+            <div class="ext-row"><span style="display:inline-flex;align-items:center;gap:6px">${ico('play', 'ico-sm')} Reproducir / Pausa</span><b>Espacio</b></div>
+            <div class="ext-row"><span style="display:inline-flex;align-items:center;gap:6px">${ico('close', 'ico-sm')} Cerrar ventanas</span><b>Esc</b></div>`,
+          news: `
+            <div class="news-card highlight">
+              <div class="kv"><span style="display:inline-flex;align-items:center;gap:6px;color:var(--brand);font-weight:800">${ico('sparkles', 'ico-sm')} Próximamente</span><span class="ver-tag">EN LAB</span></div>
+              <div style="font-size:10px;line-height:1.5;color:var(--ink)">• Subtítulos automáticos dinámicos (Whisper Local)<br>• Cortes automáticos inteligentes (<b>exclusivo PRO Anual</b>)<br>• Estabilización WebGL2, reducción de grano ISO y reductor RNNoise</div>
+            </div>
+            <div class="news-card">
+              <div class="kv"><span style="display:inline-flex;align-items:center;gap:6px;font-weight:800">${ico('crown', 'ico-sm')} Actualización v1.0.1</span><span class="ver-tag" style="background:rgba(46,184,114,0.16);color:var(--ok)">ACTIVA</span></div>
+              <div style="font-size:10px;line-height:1.5">Membresía PRO Mensual/Anual, tiempo restante con aviso de renovación, indicador animado por época y códigos promocionales.</div>
+            </div>
+            <div class="news-card">
+              <div class="kv"><span style="display:inline-flex;align-items:center;gap:6px;font-weight:800">${ico('film', 'ico-sm')} Lanzamiento v1.0.0</span><span class="ver-tag">BASE</span></div>
+              <div style="font-size:10px;line-height:1.5">Editor multipista 100% local, exportación MP4/MOV/GIF/WebM, mejora Real-ESRGAN y guardado de proyecto <code>.pangea</code>.</div>
+            </div>`,
+          brand: `
+            <div class="ext-card">
+              <div class="ext-thumb" style="height:70px;background:linear-gradient(135deg,#1d181a,#0c0a0b);justify-content:center">
+                <img src="/assets/pangea-logo.png" alt="Logo marca" style="height:24px" />
+              </div>
+              <div class="kv"><span>Estado</span><b style="color:var(--ok)">Activo (PRO Anual)</b></div>
+              <div class="kv"><span>Posición predeterminada</span><b>Superior derecha</b></div>
+              <div style="display:flex;gap:6px;margin-top:4px">
+                <button class="q-chip" style="flex:1;justify-content:center" data-toast="Selector para subir tu logo PNG / SVG" type="button">${ico('image', 'ico-sm')} Cambiar logo</button>
+                <button class="btn-export" style="flex:1" data-toast="Marca personalizada guardada" type="button">Guardar marca</button>
+              </div>
+            </div>`,
+          newProject: `
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:11px;color:var(--muted)">Asigna un nombre antes de crear o importar medios al proyecto:</div>
+              <input id="newProjectNameInput" type="text" value="${state.projectName}" placeholder="Ej. Reel Lanzamiento 2026" style="width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12px;font-weight:700;outline:none" />
+              <div style="display:flex;gap:6px">
+                <button class="btn-export" id="confirmNewProjectBtn" style="flex:1" type="button">${ico('folder', 'ico-sm')} Guardar nombre y continuar</button>
+              </div>
+            </div>`,
+          pro: `
+            <div class="pro-hero">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                <div>
+                  <div style="display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;color:#fbbf24;margin-bottom:3px">${ico('crown', 'ico-sm')} PANGEA STUDIO PRO</div>
+                  <div style="font-size:14px;font-weight:900;color:#fff">Edita sin límites, 100% local en tu equipo</div>
+                </div>
+                <span class="ver-tag" style="background:rgba(46,184,114,0.2);color:#4ade80">${state.memberMode === 'pro_annual' ? '11m 12d restantes' : state.memberMode === 'expiring' ? 'Vence en 2 días' : '3 renders gratis'}</span>
+              </div>
+              <div style="display:flex;gap:5px;margin-top:8px">
+                <button class="f-pill ${state.memberMode === 'pro_annual' ? 'active' : ''}" data-mmode="pro_annual" type="button">Vista: PRO Anual</button>
+                <button class="f-pill ${state.memberMode === 'expiring' ? 'active' : ''}" data-mmode="expiring" type="button">Vista: Por vencer (2d)</button>
+                <button class="f-pill ${state.memberMode === 'free' ? 'active' : ''}" data-mmode="free" type="button">Vista: Gratis (3 renders)</button>
+              </div>
+            </div>
+            <div class="pro-plan-grid">
+              <div class="pro-plan-card" data-toast="Plan PRO Mensual seleccionado">
+                <div style="font-weight:800;color:var(--ink);font-size:12px">PRO Mensual</div>
+                <div style="font-size:18px;font-weight:900;color:var(--ink)">\$9.99 <span style="font-size:10px;color:var(--muted);font-weight:600">/mes</span></div>
+                <div class="pro-feat-list">
+                  <div class="pro-feat-item">${ico('shield', 'ico-sm')} Exportación 4K Real-ESRGAN ilimitada</div>
+                  <div class="pro-feat-item">${ico('shield', 'ico-sm')} Subtítulos dinámicos Whisper Local</div>
+                  <div class="pro-feat-item">${ico('shield', 'ico-sm')} Estabilizador WebGL2 + Reductor RNNoise</div>
+                  <div class="pro-feat-item">${ico('shield', 'ico-sm')} Procesamiento por lotes</div>
+                </div>
+                <button class="q-chip" style="margin-top:auto;justify-content:center" type="button">Elegir Mensual</button>
+              </div>
+              <div class="pro-plan-card featured" data-toast="Plan PRO Anual seleccionado">
+                <span class="pro-badge">MEJOR VALOR · AHORRA 33%</span>
+                <div style="font-weight:900;color:var(--ink);font-size:12px;display:flex;align-items:center;gap:5px">${ico('crown', 'ico-sm')} PRO Anual</div>
+                <div style="font-size:20px;font-weight:900;color:var(--brand)">\$79.99 <span style="font-size:10px;color:var(--muted);font-weight:600">/año</span></div>
+                <div class="pro-feat-list">
+                  <div class="pro-feat-item">${ico('shield', 'ico-sm')} <b>Todo lo de PRO Mensual incluido</b></div>
+                  <div class="pro-feat-item">${ico('sparkles', 'ico-sm')} <b>Cortes automáticos inteligentes</b> <span class="ver-tag">ANUAL</span></div>
+                  <div class="pro-feat-item">${ico('sparkles', 'ico-sm')} Detección de silencios y escenas IA</div>
+                  <div class="pro-feat-item">${ico('image', 'ico-sm')} Marca de agua y logo personalizado</div>
+                </div>
+                <button class="btn-export pro-cta-shimmer" style="margin-top:auto;width:100%" type="button">${state.memberMode === 'expiring' ? 'Renovar PRO Anual ahora' : 'Activar PRO Anual'}</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <input id="promoInput" type="text" value="${state.promoCode}" placeholder="Código promocional (prueba: PROMOIA1MES)" style="flex:1;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:11px;outline:none" />
+              <button class="btn-export" id="applyPromoBtn" type="button">Aplicar código</button>
+            </div>`,
+        };
+        const isWide = ['projects', 'batch', 'gallery', 'diag', 'pro'].includes(state.modal);
+        return `
+          <div class="sim-modal-backdrop" id="modalBackdrop">
+            <div class="sim-modal ${isWide ? 'wide' : ''}">
+              <div class="sim-modal-hdr">
+                <span>${titles[state.modal] || 'Vista'}</span>
+                <button class="tl-icon-btn" id="closeModalBtn" type="button">${ico('close')}</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--muted)">
+                ${bodies[state.modal] || ''}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderApp() {
+        const collapsed = state.focusMode;
+        const inspTabs = getInspectorTabsForKind(state.selectedKind);
+        const activeInspTab = inspTabs.some((t) => t[0] === state.inspTab) ? state.inspTab : inspTabs[0][0];
+
+        document.getElementById('appHost').innerHTML = `
+          <header class="app-topbar">
+            <div class="brand-lockup">
+              <img src="/assets/pangea-logo.png" alt="Pangea Studio" />
+              <span class="brand-sep"></span>
+              <span class="brand-sub">VIDEO<small>STUDIO</small></span>
+            </div>
+            <div class="top-center">
+              <button class="proj-pill" data-modal="newProject" title="Clic para renombrar proyecto" style="cursor:pointer;color:var(--ink)" type="button">
+                <span>${state.projectName}</span>
+              </button>
+              <button class="q-chip ${state.workspaceMode === 'vertical' ? 'hot' : ''}" id="workspaceModeBtn" title="Cambiar perspectiva entre Horizontal y Vertical Reel" type="button">
+                ${ico('split', 'ico-sm')}
+                ${state.workspaceMode === 'vertical' ? 'Vista Horizontal' : 'Vista Reel 9:16'}
+              </button>
+              ${
+                state.workspaceMode === 'horizontal'
+                  ? `<button class="q-chip ${state.focusMode ? 'hot' : ''}" id="focusModeBtn" type="button">
+                      ${ico(state.focusMode ? 'minimize' : 'maximize', 'ico-sm')}
+                      ${state.focusMode ? 'Salir Enfoque' : 'Modo Enfoque'}
+                    </button>`
+                  : ''
+              }
+            </div>
+            <div class="top-right">
+              <button class="status-pill ${state.memberMode === 'expiring' ? 'expiring' : ''}" id="accountStatusBtn" data-modal="pro" type="button">
+                <canvas id="seasonalPixelCanvas" class="pixel-canvas" width="16" height="16"></canvas>
+                <span class="pro-mini-tag" id="proMiniTag">PRO</span>
+                <span id="accountStatusText">Anual · 11m 12d</span>
+              </button>
+              <span class="meta-pill">${ico('cpu', 'ico-sm')} 16% · Guardado local</span>
+              <div class="more-menu-wrap">
+                <button class="more-btn" id="moreMenuBtn" title="Opciones del proyecto" type="button">${ico('more')}</button>
+                ${
+                  state.moreOpen
+                    ? `<div class="more-dropdown">
+                        <button class="more-item" data-modal="newProject" type="button">${ico('plus', 'ico-sm')} Nuevo proyecto</button>
+                        <button class="more-item" data-toast="Proyecto guardado como .pangea" type="button">${ico('save', 'ico-sm')} Guardar proyecto (.pangea)</button>
+                        <button class="more-item" data-toast="Selector para abrir archivo .pangea" type="button">${ico('folder', 'ico-sm')} Abrir proyecto (.pangea)</button>
+                        <div class="ctx-sep"></div>
+                        <button class="more-item" data-modal="brand" type="button">${ico('crown', 'ico-sm')} Personalizar marca (Pro Anual)</button>
+                        <button class="more-item" data-toast="Ajustes restablecidos a valores iniciales" type="button">${ico('reset', 'ico-sm')} Restablecer ajustes</button>
+                        <button class="more-item" data-toast="Contador Pangeast1 reiniciado" type="button">${ico('target', 'ico-sm')} Reiniciar contador Pangeast1</button>
+                        <div class="ctx-sep"></div>
+                        <button class="more-item" data-modal="diag" type="button">${ico('cpu', 'ico-sm')} Diagnóstico del equipo</button>
+                        <button class="more-item" data-modal="news" type="button">${ico('sparkles', 'ico-sm')} Novedades v1.0.1</button>
+                        <button class="more-item" data-modal="help" type="button">${ico('help', 'ico-sm')} Atajos de teclado</button>
+                      </div>`
+                    : ''
+                }
+              </div>
+              <button class="btn-export" id="topExportBtn" type="button">${ico('export', 'ico-sm')} Exportar</button>
+            </div>
+          </header>
+
+          <div class="app-body ${state.workspaceMode === 'vertical' ? 'vertical-reel' : ''}" id="appBody" style="${state.workspaceMode === 'vertical' ? `grid-template-rows: 1fr ${state.timelineHeight}px` : ''}">
+            <nav class="mini-rail">
+              <div class="rail-group">
+                <button class="rail-btn ${state.railView === 'editor' ? 'active' : ''}" data-rail="editor" type="button">${ico('film', 'ico-lg')}<span>Editor</span></button>
+                <button class="rail-btn ${state.railView === 'projects' ? 'active' : ''}" data-rail="projects" data-modal="projects" type="button">${ico('folder', 'ico-lg')}<span>Proy.</span></button>
+                <button class="rail-btn ${state.railView === 'batch' ? 'active' : ''}" data-rail="batch" data-modal="batch" type="button">${ico('layers', 'ico-lg')}<span>Lotes</span></button>
+                <button class="rail-btn ${state.railView === 'gallery' ? 'active' : ''}" data-rail="gallery" data-modal="gallery" type="button">${ico('grid', 'ico-lg')}<span>Galería</span></button>
+                <button class="rail-btn ${state.railView === 'diag' ? 'active' : ''}" data-rail="diag" data-modal="diag" type="button">${ico('cpu', 'ico-lg')}<span>Diagn.</span></button>
+              </div>
+              <div class="rail-group">
+                ${
+                  state.workspaceMode === 'vertical'
+                    ? `<button class="rail-btn ${state.themePopOpen ? 'active' : ''}" id="railThemeBtn" title="Cambiar tema" type="button">${ico('sliders', 'ico-lg')}<span>Temas</span></button>`
+                    : ''
+                }
+                <button class="rail-btn" data-modal="local" title="Privacidad 100% Local" type="button">${ico('shield', 'ico-lg')}<span>Local</span></button>
+                <button class="rail-btn" data-modal="help" title="Ayuda y Atajos" type="button">${ico('help', 'ico-lg')}<span>Ayuda</span></button>
+                <span style="font:700 8px ui-monospace,monospace;color:var(--muted);margin-top:2px">v2.0.0</span>
+              </div>
+            </nav>
+
+            <aside class="left-lib ${collapsed ? 'collapsed' : ''}">
+              <div class="lib-tabs">
+                ${[
+                  ['Medios', 'folder'],
+                  ['IA Cortes', 'scissors'],
+                  ['Transic.', 'wand'],
+                  ['Filtros', 'sliders'],
+                  ['Efectos', 'sparkles'],
+                  ['Subtítulos', 'subtitle'],
+                ]
+                  .map(([t, ic]) => `<button class="lib-tab ${state.libTab === t ? 'active' : ''}" data-lib="${t}">${ico(ic)}<span>${t}</span></button>`)
+                  .join('')}
+              </div>
+              ${
+                state.libTab === 'Medios'
+                  ? `<div class="lib-search">${ico('search', 'ico-sm')}<input id="libSearchInput" type="text" value="${state.search}" placeholder="Buscar MP4, JPG, PNG, WebP…" /></div>
+                     <div class="filter-pills">
+                       ${[
+                         ['all', 'Todos'],
+                         ['video', 'Videos'],
+                         ['image', 'Imágenes'],
+                         ['audio', 'Audios'],
+                       ]
+                         .map(([k, l]) => `<button class="f-pill ${state.mediaFilter === k ? 'active' : ''}" data-mfilter="${k}" type="button">${l}</button>`)
+                         .join('')}
+                     </div>`
+                  : ''
+              }
+              <div class="lib-scroll">${renderLibraryBody()}</div>
+              <div class="lib-footer-theme">
+                <label>Tema</label>
+                <div class="theme-group">
+                  ${['original', 'black', 'light']
+                    .map((t) => `<button class="theme-btn ${state.theme === t ? 'active' : ''}" data-th="${t}">${t === 'original' ? 'Original' : t === 'black' ? 'Negro' : 'Blanco'}</button>`)
+                    .join('')}
+                </div>
+              </div>
+            </aside>
+
+            <div class="center-col">
+              <div class="viewer-zone">
+                <div class="viewer-hdr">
+                  <span>Visor · ${state.selectedClip}</span>
+                  <div class="tl-group">
+                    <button class="q-chip ${state.compareOn ? 'hot' : ''}" id="toggleCompareBtn" type="button">${ico('split', 'ico-sm')} Comparar 4K</button>
+                    <button class="q-chip ${state.guidesOn ? 'hot' : ''}" id="toggleGuidesBtn" type="button">${ico('grid', 'ico-sm')} Guías</button>
+                    <select id="socialSafeSel" class="select-real" style="width:auto;padding:3px 7px;border-radius:99px" title="Márgenes seguros según formato (${state.aspect})">
+                      ${
+                        state.aspect === '9:16'
+                          ? `<option value="off" ${state.socialSafe === 'off' ? 'selected' : ''}>Márgenes 9:16: Off</option>
+                             <option value="tiktok" ${state.socialSafe === 'tiktok' ? 'selected' : ''}>TikTok (9:16)</option>
+                             <option value="instagram" ${state.socialSafe === 'instagram' ? 'selected' : ''}>Instagram (9:16)</option>
+                             <option value="shorts" ${state.socialSafe === 'shorts' ? 'selected' : ''}>YT Shorts (9:16)</option>`
+                          : `<option value="off" ${state.socialSafe === 'off' ? 'selected' : ''}>Márgenes 16:9: Off</option>
+                             <option value="youtube" ${state.socialSafe === 'youtube' ? 'selected' : ''}>YouTube (16:9)</option>`
+                      }
+                    </select>
+                    <button class="q-chip" data-toast="Captura PNG guardada en Galería" type="button">${ico('camera', 'ico-sm')} Captura</button>
+                  </div>
+                </div>
+                <div class="stage-wrap">
+                  <div class="video-stage ${state.aspect === '16:9' ? 'landscape' : ''}">
+                    <div id="stageMediaLayer" style="position:absolute;inset:0;filter:${getStageFilterCss()};transform:translate(${state.posX * 0.5}%,${state.posY * 0.5}%) scale(${(state.scalePct / 100).toFixed(2)}) rotate(${state.rotDeg}deg);transition:filter 0.1s ease,transform 0.08s ease">
+                      <div class="img-sticker-badge" id="previewOverlaySticker" style="opacity:${state.opacityPct / 100};mix-blend-mode:${state.blendMode}">Logo_Marca.png</div>
+                      <div class="subject-sil"></div>
+                    </div>
+                    <div id="stageVignette" style="position:absolute;inset:0;pointer-events:none;background:${state.vignette > 0 ? `radial-gradient(circle, transparent 48%, rgba(0,0,0,${((state.vignette / 100) * 0.85).toFixed(2)}) 100%)` : 'none'}"></div>
+                    ${state.compareOn ? '<div class="split-compare-line"></div>' : ''}
+                    ${state.guidesOn ? '<div class="safe-frame"></div>' : ''}
+                    ${
+                      state.socialSafe === 'youtube'
+                        ? '<div class="safe-yt-frame"></div>'
+                        : state.socialSafe !== 'off'
+                          ? `<div class="safe-social-top">ZONA SUPERIOR · ${state.socialSafe.toUpperCase()}</div>
+                             <div class="safe-social-bottom">TEXTO / AUDIO · ${state.socialSafe.toUpperCase()}</div>
+                             <div class="safe-social-right"><i class="safe-social-dot"></i><i class="safe-social-dot"></i><i class="safe-social-dot"></i></div>`
+                          : ''
+                    }
+                    <div class="sub-pill" id="liveSubPill" style="left:${50 + state.subPosX * 0.35}%;top:${50 + state.subPosY * 0.4}%;bottom:auto;transform:translate(-50%,-50%)">${SUB_LINES[state.subIdx % SUB_LINES.length]}</div>
+                  </div>
+                </div>
+                <div class="player-row">
+                  <div class="transport-btns">
+                    <button class="tl-icon-btn" id="stepBackBtn" title="Cuadro anterior" type="button">${ico('stepBack', 'ico-sm')}</button>
+                    <button class="play-btn" id="playBtn" title="Reproducir / Pausa" type="button">${ico(state.playing ? 'pause' : 'play', 'ico-sm')}</button>
+                    <button class="tl-icon-btn" id="stopBtn" title="Detener e ir al inicio" type="button">${ico('stop', 'ico-sm')}</button>
+                    <button class="tl-icon-btn" id="stepFwdBtn" title="Cuadro siguiente" type="button">${ico('stepFwd', 'ico-sm')}</button>
+                  </div>
+                  <div class="scrub" id="playerScrub"><div class="scrub-in" style="width:${state.playheadPct}%"></div></div>
+                  <span id="playerTimeLbl">00:${String(Math.round((state.playheadPct / 100) * 30)).padStart(2, '0')} / 00:30</span>
+                  <button class="q-chip" id="aspectBtn" type="button">${state.aspect}</button>
+                  <button class="q-chip" id="qualBtn" type="button">Preview ${state.previewQual}</button>
+                </div>
+              </div>
+
+              <div class="timeline-dock" id="timelineDock" style="height:${state.timelineHeight}px">
+                <div class="tl-dock-resizer" id="tlDockResizer" title="Arrastra arriba o abajo para ajustar la altura de la línea de tiempo"></div>
+                <div class="tl-head">
+                  <div class="tl-group">
+                    <button class="tl-icon-btn" data-toast="Deshacer" title="Deshacer" type="button">${ico('undo')}</button>
+                    <button class="tl-icon-btn" data-toast="Rehacer" title="Rehacer" type="button">${ico('redo')}</button>
+                    <span class="tl-sep"></span>
+                    <button class="tl-icon-btn ${state.tlTool === 'select' ? 'on' : ''}" data-tltool="select" title="Selector (V)" type="button">${ico('cursor')}</button>
+                    <button class="tl-icon-btn ${state.tlTool === 'cut' ? 'on' : ''}" data-tltool="cut" title="Dividir / Cuchilla (C)" type="button">${ico('scissors')}</button>
+                    <span class="tl-sep"></span>
+                    <button class="tl-icon-btn ${state.snapOn ? 'on' : ''}" id="snapBtn" title="Imán / Ajuste magnético" type="button">${ico('magnet')}</button>
+                    <button class="tl-icon-btn ${state.linkOn ? 'on' : ''}" id="linkBtn" title="Vincular / Desvincular Audio y Video" type="button">${ico('link')}</button>
+                    <button class="tl-icon-btn ${state.tlLockOn ? 'on' : ''}" id="tlLockBtn" title="Bloquear edición de línea de tiempo" type="button">${ico('lock')}</button>
+                    <button class="tl-icon-btn" data-toast="Marcador añadido en el cabezal" title="Añadir marcador" type="button">${ico('flag')}</button>
+                  </div>
+                  <div class="tl-group">
+                    <div class="tl-zoom-bar" title="Zoom de línea de tiempo">
+                      <button class="tl-icon-btn" id="zoomOutBtn" type="button">${ico('minus', 'ico-sm')}</button>
+                      <input id="zoomRange" type="range" min="1" max="10" value="${state.tlZoom}" />
+                      <button class="tl-icon-btn" id="zoomInBtn" type="button">${ico('plus', 'ico-sm')}</button>
+                    </div>
+                    <span class="tl-sep"></span>
+                    <div class="tl-master-meter">
+                      ${ico('volume', 'ico-sm')}
+                      <div class="meter-track"><div class="meter-fill" style="width:${state.dimAudio ? '28%' : '74%'}"></div></div>
+                      <button class="tl-dim-btn ${state.dimAudio ? 'on' : ''}" id="dimBtn" title="Atenuar audio master (-15 dB)" type="button">Atenuar</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="tl-body">
+                  <div class="tl-ruler-row">
+                    <div class="tl-tc-box" id="tlTcDisplay">00:00:10:24</div>
+                    <div class="tl-ruler" id="tlRuler">
+                      <span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span><span>00:30</span>
+                      <i class="scene-pin" style="left:19%"></i><i class="scene-pin" style="left:45%"></i><i class="scene-pin" style="left:71%"></i>
+                    </div>
+                  </div>
+                  <div class="tl-split-wrap" id="tlSplitWrap">
+                    <div class="playhead" style="left:calc(158px + ${state.playheadPct}% * 0.84)">
+                      <span class="playhead-scissor" data-toast="Corte rápido en el cabezal" title="Clic para dividir aquí">${ico('scissors', 'ico-sm')}</span>
+                    </div>
+                    <div class="tl-pane" style="flex:${state.videoPaneFlex}">
+                      <div class="t-row">
+                        <div class="t-hdr">
+                          <span class="t-badge sub">T1</span>
+                          <span style="flex:1">Subtítulos</span>
+                          <span class="t-ctrl">
+                            <button class="t-sm ${state.tracks.T1.locked ? 'on' : ''}" data-tlock="T1" type="button">${ico('lock', 'ico-sm')}</button>
+                            <button class="t-sm ${state.tracks.T1.visible ? 'on' : ''}" data-tvis="T1" type="button">${ico('eye', 'ico-sm')}</button>
+                          </span>
+                        </div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Subtítulo · Word Pop' ? 'sel' : ''}" data-clip="Subtítulo · Word Pop" data-kind="subtitle" style="left:2%;width:26%;background:#b45309">Edición 100% local</div>
+                          <div class="t-clip" data-clip="Subtítulo · Word Pop" data-kind="subtitle" style="left:30%;width:26%;background:#d97706">IA 4K + Subtítulos</div>
+                        </div>
+                      </div>
+                      <div class="t-row">
+                        <div class="t-hdr">
+                          <span class="t-badge">V2</span>
+                          <span style="flex:1">Video 2</span>
+                          <span class="t-ctrl">
+                            <button class="t-sm ${state.tracks.V2.locked ? 'on' : ''}" data-tlock="V2" type="button">${ico('lock', 'ico-sm')}</button>
+                            <button class="t-sm ${state.tracks.V2.visible ? 'on' : ''}" data-tvis="V2" type="button">${ico('eye', 'ico-sm')}</button>
+                          </span>
+                        </div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Logo_Marca.png' ? 'sel' : ''}" data-clip="Logo_Marca.png" data-kind="image" style="left:10%;width:22%;background:#9d174d"><span>Logo_Marca.png</span><span style="font-size:8px;background:rgba(0,0,0,0.45);padding:1px 4px;border-radius:4px">PNG</span></div>
+                          <div class="t-clip ${state.selectedClip === 'Luces_Bokeh.mp4' ? 'sel' : ''}" data-clip="Luces_Bokeh.mp4" data-kind="video" style="left:36%;width:24%;background:#6d28d9"><span>Luces_Bokeh.mp4</span><span style="font-size:8px;background:#ec4899;padding:1px 4px;border-radius:4px">glitch</span></div>
+                        </div>
+                      </div>
+                      <div class="t-row">
+                        <div class="t-hdr">
+                          <span class="t-badge">V1</span>
+                          <span style="flex:1">Video 1</span>
+                          <span class="t-ctrl">
+                            <button class="t-sm ${state.tracks.V1.locked ? 'on' : ''}" data-tlock="V1" type="button">${ico('lock', 'ico-sm')}</button>
+                            <button class="t-sm ${state.tracks.V1.visible ? 'on' : ''}" data-tvis="V1" type="button">${ico('eye', 'ico-sm')}</button>
+                          </span>
+                        </div>
+                        <div class="t-lane">
+                          <div class="t-clip ${state.selectedClip === 'Intro_Estudio.mp4' ? 'sel' : ''}" data-clip="Intro_Estudio.mp4" data-kind="video-audio" style="left:0%;width:45%;background:#1e3a5f"><span class="t-clip-lbl">${state.linkOn ? ico('link', 'ico-sm') : ''} Intro_Estudio.mp4</span><span style="font-size:8px;background:#8b5cf6;padding:1px 4px;border-radius:4px">fade</span></div>
+                          <div class="t-clip ${state.selectedClip === 'Producto_4K.mp4' ? 'sel' : ''}" data-clip="Producto_4K.mp4" data-kind="video-audio" style="left:45%;width:42%;background:#0f4c5c"><span class="t-clip-lbl">${state.linkOn ? ico('link', 'ico-sm') : ''} Producto_4K.mp4</span></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="tl-va-splitter" id="vaSplitter" title="Arrastra para ajustar el espacio entre Video (V) y Audio (A)"></div>
+
+                    <div class="tl-pane" style="flex:1">
+                      <div class="t-row">
+                        <div class="t-hdr">
+                          <span class="t-badge aud">A1</span>
+                          <span class="t-ctrl">
+                            <button class="t-sm ${state.tracks.A1.solo ? 'on' : ''}" data-tsolo="A1" type="button">S</button>
+                            <button class="t-sm ${state.tracks.A1.muted ? 'on' : ''}" data-tmute="A1" type="button">M</button>
+                            <span>2.0</span>
+                          </span>
+                          <span>Audio 1</span>
+                        </div>
+                        <div class="t-lane">
+                          <div class="t-clip audio-clip ${state.selectedClip === 'Voz_Principal.wav' ? 'sel' : ''}" data-clip="Voz_Principal.wav" data-kind="audio" style="left:0%;width:87%;background:#14532d">
+                            <div class="t-wave">${[35,70,95,60,40,85,100,55,25,75,90,50,80,65,30,90,95,60,45,80,60,35,85,70,40,90,65,50].map((h)=>`<i style="height:${h}%"></i>`).join('')}</div>
+                            <div class="t-audio-meta"><span class="t-clip-lbl">${state.linkOn ? ico('link', 'ico-sm') : ''} Voz_Principal.wav</span><span style="font-size:8px;background:rgba(0,0,0,0.45);padding:0 4px;border-radius:3px">RNNoise ON</span></div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="t-row">
+                        <div class="t-hdr">
+                          <span class="t-badge aud">A2</span>
+                          <span class="t-ctrl">
+                            <button class="t-sm ${state.tracks.A2.solo ? 'on' : ''}" data-tsolo="A2" type="button">S</button>
+                            <button class="t-sm ${state.tracks.A2.muted ? 'on' : ''}" data-tmute="A2" type="button">M</button>
+                            <span>2.0</span>
+                          </span>
+                          <span>Audio 2</span>
+                        </div>
+                        <div class="t-lane">
+                          <div class="t-clip audio-clip ${state.selectedClip === 'Beat_Navidad.mp3' ? 'sel' : ''}" data-clip="Beat_Navidad.mp3" data-kind="audio" style="left:0%;width:87%;background:#3f2e12">
+                            <div class="t-wave">${[55,60,70,65,75,80,70,60,65,75,85,70,65,75,80,60,65,70,75,65,60,70,75,80,65,60,70,65].map((h)=>`<i style="height:${h}%"></i>`).join('')}</div>
+                            <div class="t-audio-meta"><span>Beat_Navidad.mp3 (-12 dB)</span></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <aside class="inspector ${collapsed ? 'collapsed' : ''}">
+              <div class="insp-head">
+                <span>${state.inspectorMode === 'export' ? 'Parámetros de Exportación' : `Inspector · ${state.selectedClip}`}</span>
+                <span style="color:var(--brand);font:700 9px ui-monospace,monospace">${state.inspectorMode === 'export' ? 'EXPORTAR' : state.selectedKind.toUpperCase()}</span>
+              </div>
+              ${
+                state.inspectorMode === 'export'
+                  ? ''
+                  : `<div class="insp-tabs">
+                      ${inspTabs
+                        .map(
+                          ([id, lbl, ic]) =>
+                            `<button class="insp-tab ${activeInspTab === id ? 'active' : ''}" data-insptab="${id}" type="button">${ico(ic)}<span>${lbl}</span></button>`
+                        )
+                        .join('')}
+                    </div>`
+              }
+              <div class="insp-body">${renderInspectorBody()}</div>
+            </aside>
+          </div>
+          ${renderModal()}
+          ${
+            state.themePopOpen && state.workspaceMode === 'vertical'
+              ? `<div class="rail-theme-pop">
+                  <div class="kv">
+                    <span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink)">${ico('sliders', 'ico-sm')} Tema</span>
+                    <span class="ver-tag">${state.theme === 'original' ? 'Original' : state.theme === 'black' ? 'Negro' : 'Blanco'}</span>
+                  </div>
+                  <input id="railThemeSlider" class="slider-real" type="range" min="0" max="2" step="1" value="${state.theme === 'original' ? 0 : state.theme === 'black' ? 1 : 2}" />
+                  <div class="theme-swatch-row">
+                    <button class="theme-swatch-btn ${state.theme === 'original' ? 'active' : ''}" data-th="original" type="button"><span style="width:7px;height:7px;border-radius:50%;background:#1d181a;border:1px solid var(--line)"></span>Original</button>
+                    <button class="theme-swatch-btn ${state.theme === 'black' ? 'active' : ''}" data-th="black" type="button"><span style="width:7px;height:7px;border-radius:50%;background:#000;border:1px solid var(--line)"></span>Negro</button>
+                    <button class="theme-swatch-btn ${state.theme === 'light' ? 'active' : ''}" data-th="light" type="button"><span style="width:7px;height:7px;border-radius:50%;background:#f3efed;border:1px solid var(--line)"></span>Blanco</button>
+                  </div>
+                </div>`
+              : ''
+          }
+          ${
+            state.ctxMenu
+              ? `<div class="ctx-menu" style="left:${state.ctxMenu.x}px;top:${state.ctxMenu.y}px">
+                  <div style="font-size:9px;font-weight:800;color:var(--muted);padding:3px 9px">${state.ctxMenu.targetLabel}</div>
+                  <button class="ctx-item" data-toast="Clip dividido en el cabezal" type="button">${ico('scissors', 'ico-sm')} Dividir en cabezal</button>
+                  <button class="ctx-item" data-toast="Clip duplicado en la pista" type="button">${ico('layers', 'ico-sm')} Duplicar clip</button>
+                  <button class="ctx-item" data-toast="Color copiado al portapapeles de clip" type="button">${ico('sliders', 'ico-sm')} Copiar ajustes de color</button>
+                  <button class="ctx-item" data-toast="Audio y video desvinculados" type="button">${ico('link', 'ico-sm')} Desvincular audio/video</button>
+                  <div class="ctx-sep"></div>
+                  <button class="ctx-item" data-toast="Canales vacíos eliminados" type="button">${ico('list', 'ico-sm')} Borrar canales vacíos</button>
+                  <button class="ctx-item" style="color:#f87171" data-toast="Clip eliminado (simulación)" type="button">${ico('close', 'ico-sm')} Eliminar clip</button>
+                </div>`
+              : ''
+          }
+          ${state.toast ? `<div class="sim-toast">${state.toast}</div>` : ''}`;
+
+        bindEvents();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-lib]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.libTab = b.dataset.lib;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-mfilter]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.mediaFilter = b.dataset.mfilter;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-mview]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.mediaView = b.dataset.mview;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-th]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.theme = b.dataset.th;
+            document.documentElement.dataset.theme = state.theme;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-clip]').forEach((el) =>
+          el.addEventListener('click', () => {
+            state.inspectorMode = 'clip';
+            state.selectedClip = el.dataset.clip;
+            state.selectedKind = el.dataset.kind || 'video-audio';
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-insptab]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.inspTab = b.dataset.insptab;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-rail]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.railView = b.dataset.rail;
+            if (b.dataset.modal) state.modal = b.dataset.modal;
+            renderApp();
+          })
+        );
+        document.getElementById('moreMenuBtn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.moreOpen = !state.moreOpen;
+          renderApp();
+        });
+        document.querySelectorAll('[data-modal]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.moreOpen = false;
+            state.modal = b.dataset.modal;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-toast]').forEach((el) =>
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.moreOpen = false;
+            state.ctxMenu = null;
+            notify(el.dataset.toast);
+          })
+        );
+        document.querySelectorAll('[data-substep]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.subStep = Number(b.dataset.substep);
+            if (state.subStep === 3) {
+              state.guidesOn = true;
+              if (state.socialSafe === 'off') state.socialSafe = state.aspect === '16:9' ? 'youtube' : 'tiktok';
+            }
+            renderApp();
+          })
+        );
+        document.getElementById('runSubAnalyzeBtn')?.addEventListener('click', () => {
+          state.subStep = 2;
+          notify('Guion sincronizado generado');
+        });
+        document.querySelectorAll('[data-seekpct]').forEach((el) =>
+          el.addEventListener('click', () => {
+            state.playheadPct = Number(el.dataset.seekpct);
+            updatePlayheadUI();
+          })
+        );
+        document.getElementById('subWordsCountRange')?.addEventListener('input', (e) => {
+          state.subWordsCount = Number(e.target.value);
+          const lbl = document.getElementById('subWordsCountVal');
+          if (lbl) lbl.textContent = String(state.subWordsCount);
+        });
+        document.getElementById('subPosXSlider')?.addEventListener('input', (e) => {
+          state.subPosX = Number(e.target.value);
+          const lbl = document.getElementById('subPosXVal');
+          const pill = document.getElementById('liveSubPill');
+          if (lbl) lbl.textContent = `${state.subPosX > 0 ? '+' : ''}${state.subPosX}`;
+          if (pill) pill.style.left = `${50 + state.subPosX * 0.35}%`;
+        });
+        document.getElementById('subPosYSlider')?.addEventListener('input', (e) => {
+          state.subPosY = Number(e.target.value);
+          const lbl = document.getElementById('subPosYVal');
+          const pill = document.getElementById('liveSubPill');
+          if (lbl) lbl.textContent = `${state.subPosY > 0 ? '+' : ''}${state.subPosY}`;
+          if (pill) pill.style.top = `${50 + state.subPosY * 0.4}%`;
+        });
+        document.getElementById('subFontSel')?.addEventListener('change', (e) => {
+          state.subFont = e.target.value;
+          renderApp();
+        });
+        document.querySelectorAll('[data-substyle]').forEach((el) =>
+          el.addEventListener('click', () => {
+            state.subStyle = el.dataset.substyle;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-tltool]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.tlTool = b.dataset.tltool;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-tlock]').forEach((b) =>
+          b.addEventListener('click', () => {
+            const k = b.dataset.tlock;
+            state.tracks[k].locked = !state.tracks[k].locked;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-tvis]').forEach((b) =>
+          b.addEventListener('click', () => {
+            const k = b.dataset.tvis;
+            state.tracks[k].visible = !state.tracks[k].visible;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-tsolo]').forEach((b) =>
+          b.addEventListener('click', () => {
+            const k = b.dataset.tsolo;
+            state.tracks[k].solo = !state.tracks[k].solo;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-tmute]').forEach((b) =>
+          b.addEventListener('click', () => {
+            const k = b.dataset.tmute;
+            state.tracks[k].muted = !state.tracks[k].muted;
+            renderApp();
+          })
+        );
+
+        document.getElementById('confirmNewProjectBtn')?.addEventListener('click', () => {
+          const val = (document.getElementById('newProjectNameInput')?.value || '').trim();
+          if (val) state.projectName = val;
+          state.modal = null;
+          state.railView = 'editor';
+          notify(`Proyecto "${state.projectName}" listo`);
+        });
+        document.getElementById('closeModalBtn')?.addEventListener('click', () => {
+          state.modal = null;
+          state.railView = 'editor';
+          renderApp();
+        });
+        document.getElementById('topExportBtn')?.addEventListener('click', () => {
+          state.inspectorMode = state.inspectorMode === 'export' ? 'clip' : 'export';
+          if (state.focusMode) state.focusMode = false;
+          renderApp();
+        });
+        document.getElementById('backToClipBtn')?.addEventListener('click', () => {
+          state.inspectorMode = 'clip';
+          renderApp();
+        });
+        document.getElementById('playBtn')?.addEventListener('click', () => {
+          state.playing = !state.playing;
+          renderApp();
+        });
+        document.getElementById('stopBtn')?.addEventListener('click', () => {
+          state.playing = false;
+          state.playheadPct = 0;
+          renderApp();
+        });
+        document.getElementById('stepBackBtn')?.addEventListener('click', () => {
+          state.playing = false;
+          state.playheadPct = Math.max(0, state.playheadPct - 2);
+          updatePlayheadUI();
+        });
+        document.getElementById('stepFwdBtn')?.addEventListener('click', () => {
+          state.playing = false;
+          state.playheadPct = Math.min(90, state.playheadPct + 2);
+          updatePlayheadUI();
+        });
+        document.getElementById('aspectBtn')?.addEventListener('click', () => {
+          state.aspect = state.aspect === '9:16' ? '16:9' : '9:16';
+          if (state.aspect === '16:9' && state.socialSafe !== 'off') state.socialSafe = 'youtube';
+          if (state.aspect === '9:16' && state.socialSafe === 'youtube') state.socialSafe = 'tiktok';
+          renderApp();
+        });
+        document.getElementById('qualBtn')?.addEventListener('click', () => {
+          state.previewQual = state.previewQual === '100%' ? '50%' : state.previewQual === '50%' ? '25%' : '100%';
+          renderApp();
+        });
+        document.getElementById('workspaceModeBtn')?.addEventListener('click', () => {
+          state.workspaceMode = state.workspaceMode === 'horizontal' ? 'vertical' : 'horizontal';
+          state.themePopOpen = false;
+          if (state.workspaceMode === 'vertical') {
+            state.focusMode = false;
+            state.aspect = '9:16';
+            if (state.socialSafe === 'youtube') state.socialSafe = 'tiktok';
+          }
+          renderApp();
+        });
+        document.getElementById('railThemeBtn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.themePopOpen = !state.themePopOpen;
+          renderApp();
+        });
+        document.getElementById('railThemeSlider')?.addEventListener('input', (e) => {
+          const themes = ['original', 'black', 'light'];
+          state.theme = themes[Number(e.target.value)] || 'original';
+          document.documentElement.dataset.theme = state.theme;
+          renderApp();
+        });
+        document.getElementById('startRenderBtn')?.addEventListener('click', () => {
+          playRenderDoneSound();
+          notify('Render completado');
+        });
+        document.getElementById('startBatchBtn')?.addEventListener('click', () => {
+          notify('Procesando lote (3 videos)...');
+          setTimeout(() => {
+            playRenderDoneSound();
+            notify('Lote completado (3/3)');
+          }, 950);
+        });
+        document.getElementById('focusModeBtn')?.addEventListener('click', () => {
+          state.focusMode = !state.focusMode;
+          renderApp();
+        });
+        document.getElementById('toggleCompareBtn')?.addEventListener('click', () => {
+          state.compareOn = !state.compareOn;
+          renderApp();
+        });
+        document.getElementById('toggleGuidesBtn')?.addEventListener('click', () => {
+          state.guidesOn = !state.guidesOn;
+          renderApp();
+        });
+        document.getElementById('socialSafeSel')?.addEventListener('change', (e) => {
+          state.socialSafe = e.target.value;
+          if (state.socialSafe === 'youtube') state.aspect = '16:9';
+          else if (state.socialSafe !== 'off') state.aspect = '9:16';
+          renderApp();
+        });
+        document.getElementById('toggleSmartEnhBtn')?.addEventListener('click', () => {
+          state.smartEnhanceOn = !state.smartEnhanceOn;
+          renderApp();
+        });
+        document.getElementById('toggleIsoBtn')?.addEventListener('click', () => {
+          state.isoOn = !state.isoOn;
+          renderApp();
+        });
+        document.getElementById('lutSelect')?.addEventListener('change', (e) => {
+          state.lutName = e.target.value;
+          syncStageVisuals();
+        });
+        bindSlider('lutSlider', 'lutIntensity', 'lutVal', '%');
+        document.getElementById('toggleRnnoiseBtn')?.addEventListener('click', () => {
+          state.rnnoiseOn = !state.rnnoiseOn;
+          renderApp();
+        });
+        document.querySelectorAll('[data-stabmode]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.stabMode = b.dataset.stabmode;
+            renderApp();
+          })
+        );
+        document.getElementById('analyzeStabBtn')?.addEventListener('click', () => {
+          state.stabAnalyzed = true;
+          notify(`Estabilización (${state.stabMode}) analizada y aplicada`);
+        });
+        document.getElementById('snapBtn')?.addEventListener('click', () => {
+          state.snapOn = !state.snapOn;
+          renderApp();
+        });
+        document.getElementById('linkBtn')?.addEventListener('click', () => {
+          state.linkOn = !state.linkOn;
+          renderApp();
+        });
+        document.getElementById('tlLockBtn')?.addEventListener('click', () => {
+          state.tlLockOn = !state.tlLockOn;
+          renderApp();
+        });
+        document.getElementById('dimBtn')?.addEventListener('click', () => {
+          state.dimAudio = !state.dimAudio;
+          renderApp();
+        });
+        document.getElementById('zoomOutBtn')?.addEventListener('click', () => {
+          state.tlZoom = Math.max(1, state.tlZoom - 1);
+          renderApp();
+        });
+        document.getElementById('zoomInBtn')?.addEventListener('click', () => {
+          state.tlZoom = Math.min(10, state.tlZoom + 1);
+          renderApp();
+        });
+        document.getElementById('zoomRange')?.addEventListener('input', (e) => {
+          state.tlZoom = Number(e.target.value);
+        });
+        document.getElementById('playerScrub')?.addEventListener('click', (e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          state.playheadPct = Math.max(0, Math.min(90, ((e.clientX - r.left) / r.width) * 90));
+          updatePlayheadUI();
+        });
+        document.getElementById('tlRuler')?.addEventListener('click', (e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          state.playheadPct = Math.max(0, Math.min(90, ((e.clientX - r.left) / r.width) * 90));
+          updatePlayheadUI();
+        });
+
+        const bindSlider = (id, key, lblId, suffix = '', plusSign = false) => {
+          document.getElementById(id)?.addEventListener('input', (e) => {
+            state[key] = Number(e.target.value);
+            const lbl = document.getElementById(lblId);
+            if (lbl) lbl.textContent = `${plusSign && state[key] >= 0 ? '+' : ''}${state[key]}${suffix}`;
+            syncStageVisuals();
+          });
+        };
+        bindSlider('scaleSlider', 'scalePct', 'scaleVal', '%');
+        bindSlider('posXSlider', 'posX', 'posXVal', '', true);
+        bindSlider('posYSlider', 'posY', 'posYVal', '', true);
+        bindSlider('rotSlider', 'rotDeg', 'rotVal', '°', true);
+        bindSlider('opacitySlider', 'opacityPct', 'opacityVal', '%');
+        bindSlider('expSlider', 'exposure', 'expVal', '', true);
+        bindSlider('conSlider', 'contrast', 'conVal', '', true);
+        bindSlider('satSlider', 'saturation', 'satVal', '', true);
+        bindSlider('shdSlider', 'shadows', 'shdVal', '', true);
+        bindSlider('hiSlider', 'highlights', 'hiVal', '', true);
+        bindSlider('tempSlider', 'temperature', 'tempVal', '', true);
+        bindSlider('vigSlider', 'vignette', 'vigVal', '%');
+        document.getElementById('subjectTrackBtn')?.addEventListener('click', () => {
+          state.subjectTrackOn = !state.subjectTrackOn;
+          notify(state.subjectTrackOn ? 'Encuadre automático por sujeto activado' : 'Encuadre automático desactivado');
+        });
+        document.getElementById('resetSubjectBtn')?.addEventListener('click', () => {
+          state.subjectTrackOn = false;
+          notify('Encuadre restablecido');
+        });
+        bindSlider('enhSlider', 'smartEnhancePct', 'enhVal', '%');
+        bindSlider('stabSlider', 'stabPct', 'stabVal', '%');
+        bindSlider('isoSlider', 'isoGrain', 'isoVal', '%');
+        bindSlider('volSlider', 'clipVol', 'volVal', '%');
+        bindSlider('rnnSlider', 'rnnoise', 'rnnVal', '%');
+
+        document.getElementById('blendModeSelect')?.addEventListener('change', (e) => {
+          state.blendMode = e.target.value;
+          const st = document.getElementById('previewOverlaySticker');
+          if (st) st.style.mixBlendMode = state.blendMode;
+          renderApp();
+        });
+
+        const dockResizer = document.getElementById('tlDockResizer');
+        if (dockResizer) {
+          dockResizer.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            const startY = ev.clientY;
+            const startH = state.timelineHeight;
+            const onMove = (m) => {
+              const nextH = Math.max(160, Math.min(460, startH + (startY - m.clientY)));
+              state.timelineHeight = Math.round(nextH);
+              const dock = document.getElementById('timelineDock');
+              const body = document.getElementById('appBody');
+              if (state.workspaceMode === 'vertical' && body) {
+                body.style.gridTemplateRows = `1fr ${state.timelineHeight}px`;
+              } else if (dock) {
+                dock.style.height = `${state.timelineHeight}px`;
+              }
+            };
+            const onUp = () => {
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onUp);
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+          });
+        }
+
+        const vaSplitter = document.getElementById('vaSplitter');
+        if (vaSplitter) {
+          vaSplitter.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            const wrap = document.getElementById('tlSplitWrap');
+            if (!wrap) return;
+            const onMove = (m) => {
+              const rect = wrap.getBoundingClientRect();
+              const ratio = Math.max(0.25, Math.min(0.8, (m.clientY - rect.top) / rect.height));
+              state.videoPaneFlex = Number((ratio / (1 - ratio)).toFixed(2));
+              const panes = wrap.querySelectorAll('.tl-pane');
+              if (panes[0]) panes[0].style.flex = String(state.videoPaneFlex);
+            };
+            const onUp = () => {
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onUp);
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+          });
+        }
+
+        document.getElementById('libSearchInput')?.addEventListener('input', (e) => {
+          state.search = e.target.value;
+          renderApp();
+          const inp = document.getElementById('libSearchInput');
+          if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }
+        });
+        document.querySelectorAll('[data-src4k]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.sourceIs4K = b.dataset.src4k === '1';
+            renderApp();
+          })
+        );
+        document.getElementById('toggleAiUpscaleBtn')?.addEventListener('click', () => {
+          state.aiUpscaleOn = !state.aiUpscaleOn;
+          renderApp();
+        });
+        document.querySelectorAll('[data-aitarget]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.aiUpscaleTarget = b.dataset.aitarget;
+            state.aiUpscaleOn = true;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-mmode]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.memberMode = b.dataset.mmode;
+            renderApp();
+          })
+        );
+        document.getElementById('promoInput')?.addEventListener('input', (e) => {
+          state.promoCode = e.target.value;
+        });
+        document.getElementById('applyPromoBtn')?.addEventListener('click', () => {
+          const code = (state.promoCode || '').trim().toUpperCase();
+          if (code === 'PROMOIA1MES') {
+            state.memberMode = 'pro_annual';
+            notify('Código PROMOIA1MES aplicado: 1 mes PRO activado');
+          } else {
+            notify(code ? `Código "${code}" verificado (simulación)` : 'Ingresa un código promocional');
+          }
+        });
+        syncMembershipPillUI();
+      }
+
+      function drawChristmasPixelTree(ctx, tick) {
+        if (!ctx) return;
+        ctx.clearRect(0, 0, 16, 16);
+        const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); };
+        for (let y = 12; y <= 14; y++) { px(7, y, '#8b4513'); px(8, y, '#8b4513'); }
+        const rows = [[7,8],[6,9],[5,10],[6,9],[4,11],[3,12],[5,10],[3,12],[2,13]];
+        rows.forEach(([x0, x1], idx) => {
+          for (let x = x0; x <= x1; x++) px(x, 3 + idx, (x + idx) % 3 === 0 ? '#15803d' : '#22c55e');
+        });
+        const star = tick % 2 === 0 ? '#fde047' : '#fef08a';
+        px(7,1,star); px(8,1,star); px(7,2,star); px(8,2,star);
+        [[7,5,'#ef4444','#facc15'],[5,8,'#38bdf8','#ef4444'],[10,8,'#facc15','#38bdf8'],[6,10,'#ef4444','#22d3ee']].forEach(([lx,ly,a,b],i)=>px(lx,ly,(tick+i)%2===0?a:b));
+        px(1, (tick * 2) % 14, '#ffffff');
+        px(14, (tick * 2 + 7) % 14, '#e0f2fe');
+      }
+
+      function syncMembershipPillUI() {
+        const c = document.getElementById('seasonalPixelCanvas');
+        if (c) drawChristmasPixelTree(c.getContext('2d'), state.memberTick);
+        const pill = document.getElementById('accountStatusBtn');
+        const tag = document.getElementById('proMiniTag');
+        const txt = document.getElementById('accountStatusText');
+        if (!pill || !txt) return;
+        const phase = Math.floor(state.memberTick / 4) % 3;
+        const greetings = ['Ho ho ho!', 'Feliz Navidad'];
+        pill.classList.remove('promo-pro', 'expiring');
+        if (state.memberMode === 'expiring') {
+          pill.classList.add('expiring');
+          if (tag) tag.textContent = 'PRO';
+          txt.textContent = '2d · Renovar';
+        } else if (state.memberMode === 'free') {
+          if (phase === 1) {
+            pill.classList.add('promo-pro');
+            if (tag) tag.textContent = 'PRO';
+            txt.textContent = 'Membresía';
+          } else if (phase === 2) {
+            if (tag) tag.textContent = '3 GRATIS';
+            txt.textContent = greetings[Math.floor(state.memberTick / 12) % greetings.length];
+          } else {
+            if (tag) tag.textContent = 'CUENTA';
+            txt.textContent = '3 renders gratis';
+          }
+        } else {
+          if (tag) tag.textContent = 'PRO';
+          if (phase === 2) {
+            txt.textContent = greetings[Math.floor(state.memberTick / 12) % greetings.length];
+          } else {
+            txt.textContent = 'Anual · 11m 12d';
+          }
+        }
+      }
+
+      function updatePlayheadUI() {
+        state.subIdx = Math.floor(state.playheadPct / 20);
+        const ph = document.querySelector('.playhead');
+        const sc = document.querySelector('.scrub-in');
+        const sub = document.querySelector('.sub-pill');
+        const tc = document.getElementById('tlTcDisplay');
+        const pt = document.getElementById('playerTimeLbl');
+        if (ph) ph.style.left = `calc(158px + ${state.playheadPct}% * 0.84)`;
+        if (sc) sc.style.width = `${state.playheadPct}%`;
+        if (sub) sub.innerHTML = SUB_LINES[state.subIdx % SUB_LINES.length];
+        const totalSec = (state.playheadPct / 100) * 30;
+        const ss = String(Math.floor(totalSec)).padStart(2, '0');
+        const ff = String(Math.floor((totalSec % 1) * 30)).padStart(2, '0');
+        if (tc) tc.textContent = `00:00:${ss}:${ff}`;
+        if (pt) pt.textContent = `00:${ss} / 00:30`;
+      }
+
+      setInterval(() => {
+        state.memberTick += 1;
+        syncMembershipPillUI();
+        if (!state.playing) return;
+        state.playheadPct = (state.playheadPct + 1.4) % 90;
+        updatePlayheadUI();
+      }, 420);
+
+      document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const clipEl = e.target.closest('[data-clip]');
+        const targetLabel = clipEl ? `CLIP · ${clipEl.dataset.clip}` : 'PANGEA · MENÚ RÁPIDO';
+        const x = Math.min(window.innerWidth - 220, e.clientX);
+        const y = Math.min(window.innerHeight - 230, e.clientY);
+        state.ctxMenu = { x, y, targetLabel };
+        renderApp();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          let changed = false;
+          if (state.ctxMenu) {
+            state.ctxMenu = null;
+            changed = true;
+          }
+          if (state.modal) {
+            state.modal = null;
+            state.railView = 'editor';
+            changed = true;
+          }
+          if (state.moreOpen) {
+            state.moreOpen = false;
+            changed = true;
+          }
+          if (state.inspectorMode === 'export') {
+            state.inspectorMode = 'clip';
+            changed = true;
+          }
+          if (changed) renderApp();
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        let changed = false;
+        if (state.moreOpen && !e.target.closest('.more-menu-wrap')) {
+          state.moreOpen = false;
+          changed = true;
+        }
+        if (state.ctxMenu && !e.target.closest('.ctx-menu')) {
+          state.ctxMenu = null;
+          changed = true;
+        }
+        if (state.themePopOpen && !e.target.closest('.rail-theme-pop') && !e.target.closest('#railThemeBtn')) {
+          state.themePopOpen = false;
+          changed = true;
+        }
+        if (changed) renderApp();
+      });
+
+      renderApp();
+    </script>
+  </body>
+</html>

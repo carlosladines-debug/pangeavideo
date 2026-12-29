@@ -7,6 +7,7 @@ import {
   getMaxConcurrentDevices,
   handleCorsPreflight,
   isAdminUser,
+  isTesterUser,
   removeDeviceFromList,
 } from './_lib/supabase-admin.js';
 
@@ -49,7 +50,8 @@ export async function GET(request) {
       profile = created;
     }
 
-    const isPro = profile.subscription_status === 'active';
+    const isTester = isTesterUser(user);
+    const isPro = profile.subscription_status === 'active' || isTester;
     let effectivePeriodEnd = profile.current_period_end;
     if (isPro && !effectivePeriodEnd) {
       const baseTime = new Date(profile.updated_at || profile.created_at || Date.now()).getTime();
@@ -102,6 +104,7 @@ export async function GET(request) {
         subscriptionStatus: profile.subscription_status,
         isPro,
         isAdmin: isAdminUser(user),
+        isTester,
         maxDevices,
         activeDeviceCount: deviceCheck.devices.length,
         freeRendersRemaining: profile.free_renders_remaining,

@@ -2,7 +2,7 @@ import { readFile, access } from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
 
 const html = await readFile('index.html', 'utf8');
-const mainJs = await readFile('src/main.js', 'utf8');
+const appJs = await readFile('src/cinema-flow-app.js', 'utf8');
 const rendererJs = await readFile('src/renderer.js', 'utf8');
 const enhancerJs = await readFile('src/enhancer.js', 'utf8');
 const exportJs = await readFile('src/export.js', 'utf8');
@@ -18,13 +18,18 @@ try {
 assert.equal(publicExists, false, 'public/app.js duplicate must not exist');
 
 assert.match(html, /Pangea Video Studio/);
-assert.match(html, /type="module" src="\/src\/main\.js"/);
-assert.match(html, /data-preview="cinema"/);
-assert.match(html, /id="downloadLink"/);
-assert.match(html, /id="resourcesPanel"/);
-assert.match(html, /id="projectsPanel"/);
-assert.match(html, /id="helpModal"/);
-assert.match(mainJs, /createVideoRenderer/);
+assert.match(html, /type="module" src="\/src\/cinema-flow-app\.js"/);
+assert.match(html, /href="\/src\/cinema-flow\.css"/);
+assert.match(html, /id="appHost"/);
+assert.match(html, /id="cfMediaInput"/);
+assert.match(appJs, /createVideoRenderer/);
+assert.match(appJs, /syncAudioPlayback/);
+assert.match(appJs, /validateTransitionHandles/);
+assert.match(appJs, /transitionInDur/);
+assert.match(appJs, /transitionOutDur/);
+assert.match(appJs, /sourceDuration/);
+assert.match(appJs, /resetPlaybackClock/);
+assert.match(appJs, /drawCanvasLayerWithTransition/);
 assert.match(rendererJs, /#version 300 es/);
 assert.match(enhancerJs, /enhanceImageData/);
 assert.doesNotMatch(enhancerJs, /% 2 === 0/, 'Enhancer must not skip alternate frames');

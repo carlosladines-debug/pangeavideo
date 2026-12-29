@@ -26,11 +26,25 @@ function dedupeOrtWasmPlugin() {
 }
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || '/',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   server: { port: 5173, strictPort: true },
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 650,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@supabase')) return 'vendor-supabase';
+          if (id.includes('node_modules/mp4-muxer')) return 'vendor-muxer';
+          if (id.includes('node_modules/onnxruntime-web')) return 'vendor-onnx';
+        },
+      },
+    },
+  },
   optimizeDeps: {
     exclude: ['onnxruntime-web'],
   },

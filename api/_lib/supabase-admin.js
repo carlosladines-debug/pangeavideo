@@ -33,6 +33,9 @@ export function handleCorsPreflight(request) {
 }
 
 export function isAdminUser(user) {
+  if (user?.app_metadata?.role === 'admin' || user?.app_metadata?.is_admin === true) {
+    return true;
+  }
   const email = (user?.email || '').trim().toLowerCase();
   if (!email) return false;
   const raw = process.env.ADMIN_EMAILS || 'carlos.ladines@gmail.com';
@@ -41,6 +44,10 @@ export function isAdminUser(user) {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   return admins.includes(email);
+}
+
+export function isTesterUser(user) {
+  return user?.app_metadata?.role === 'tester' || user?.app_metadata?.is_tester === true;
 }
 
 export function getMaxConcurrentDevices(plan, isPro) {
@@ -190,4 +197,27 @@ export function verifyPolarWebhookSignature({
     }
   }
   return false;
+}
+
+/**
+ * Stacks remaining paid days when upgrading from Monthly to Annual (capped at 60 days to stay idempotent).
+ */
+export function computeStackedPeriodEnd({
+  existingPlan = 'free',
+  existingPeriodEnd = null,
+  newPlan = 'pro_monthly',
+  incomingPeriodEnd = null,
+  nowMs = Date.now(),
+}) {
+  if (!incomingPeriodEnd) return null;
+  const incMs = new Date(incomingPeriodEnd).getTime();
+  if (!Number.isFinite(incMs)) return incomingPeriodEnd;
+  if (existingPlan === 'pro_monthly' && newPlan === 'pro_annual' && existingPeriodEnd) {
+    const extMs = new Date(existingPeriodEnd).getTime();
+    if (Number.isFinite(extMs) && extMs > nowMs) {
+      const remainingMs = Math.min(60 * 86_400_000, extMs - nowMs);
+      return new Date(incMs + remainingMs).toISOString();
+    }
+  }
+  return new Date(incMs).toISOString();
 }

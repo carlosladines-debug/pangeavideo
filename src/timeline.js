@@ -724,3 +724,38 @@ export function syncLinkedAudioClip(clips, tracks, videoClipId) {
   );
   return { clips: nextClips, tracks: ensured.tracks };
 }
+
+/**
+ * Validates available non-destructive media handles for a transition without mutating clips.
+ * Returns { ok, requiredSec, availableInSec, availableOutSec, availableMinSec, reason }.
+ */
+export function validateTransitionHandles(prevClip, nextClip, durationSec = 0.6) {
+  const req = Math.max(0.1, Number(durationSec) || 0.6);
+  const half = req / 2;
+  const outAvail = prevClip
+    ? Math.max(0, Number(prevClip.sourceDuration ?? prevClip.duration ?? 0) - Number(prevClip.outSec ?? prevClip.outPoint ?? prevClip.duration ?? 0))
+    : Infinity;
+  const inAvail = nextClip
+    ? Math.max(0, Number(nextClip.inSec ?? nextClip.inPoint ?? 0))
+    : Infinity;
+  const minAvail = Math.min(outAvail, inAvail);
+  if (prevClip && nextClip) {
+    const ok = outAvail + 0.001 >= half && inAvail + 0.001 >= half;
+    return {
+      ok,
+      requiredSec: half,
+      availableOutSec: Number(outAvail.toFixed(2)),
+      availableInSec: Number(inAvail.toFixed(2)),
+      availableMinSec: Number(minAvail.toFixed(2)),
+      reason: ok ? null : 'insufficient_handles',
+    };
+  }
+  return {
+    ok: true,
+    requiredSec: req,
+    availableOutSec: Number.isFinite(outAvail) ? Number(outAvail.toFixed(2)) : null,
+    availableInSec: Number.isFinite(inAvail) ? Number(inAvail.toFixed(2)) : null,
+    availableMinSec: Number.isFinite(minAvail) ? Number(minAvail.toFixed(2)) : null,
+    reason: null,
+  };
+}

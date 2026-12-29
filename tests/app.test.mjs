@@ -14,6 +14,40 @@ import {
   getInitialLanguage,
   t,
 } from '../src/i18n.js';
+import { analyzePcmSpeechRanges } from '../src/ai-audio-tools.js';
+import { computeFrameDiffScore, interpolateStabilization } from '../src/ai-video-tools.js';
+import { buildSubtitleBlocks, getActiveSubtitleAt } from '../src/subtitles.js';
+import { validateTransitionHandles } from '../src/timeline.js';
+import {
+  applySubjectDeadzone,
+  smoothSubjectKeyframes,
+  interpolateSubjectTrack,
+  mapStageClickToSourceUv,
+} from '../src/subject-frame.js';
+import {
+  upsertTransformKeyframe,
+  removeTransformKeyframeAt,
+  interpolateClipTransform,
+  upsertPropertyKeyframe,
+  togglePropertyKeyframeAt,
+  setSegmentEasing,
+  interpolateClipVolume,
+  solveCubicBezierY,
+} from '../src/keyframes.js';
+import {
+  getEffectivePlan,
+  isTransitionAnnualOnly,
+  isEffectAnnualOnly,
+  isDynTextStyleAnnualOnly,
+  isFilterAnnualOnly,
+  isSfxAnnualOnly,
+  MONTHLY_SFX,
+} from '../src/plans.js';
+import {
+  SFX_CATALOG,
+  synthesizeSfxBuffer,
+  encodePcmToWavBytes,
+} from '../src/sfx-library.js';
 import {
   buildExportBaseName,
   computeTargetDimensions,
@@ -47,6 +81,7 @@ import {
 } from '../src/neural-upscaler.js';
 import { GALLERY_TTL_MS, isGalleryExpired } from '../src/gallery.js';
 import {
+  computeStackedPeriodEnd,
   evaluateDeviceAccess,
   getMaxConcurrentDevices,
   isAdminUser,
@@ -424,11 +459,11 @@ test('changelog.js tracks seen version and day in storage (once per day)', () =>
   const day1Later = new Date(2026, 11, 15, 22, 30, 0);
   const day2 = new Date(2026, 11, 16, 9, 0, 0);
 
-  assert.equal(RELEASE_CHANGELOG.version, '1.0.2');
-  assert.equal(shouldShowChangelog(storage, '1.0.2', day1), true);
-  markChangelogSeen(storage, '1.0.2', day1);
-  assert.equal(shouldShowChangelog(storage, '1.0.2', day1Later), false);
-  assert.equal(shouldShowChangelog(storage, '1.0.2', day2), true);
+  assert.equal(RELEASE_CHANGELOG.version, '2.0.0');
+  assert.equal(shouldShowChangelog(storage, '2.0.0', day1), true);
+  markChangelogSeen(storage, '2.0.0', day1);
+  assert.equal(shouldShowChangelog(storage, '2.0.0', day1Later), false);
+  assert.equal(shouldShowChangelog(storage, '2.0.0', day2), true);
 });
 
 test('snapVideoFps snaps raw frame rates to standard cinema/broadcast values', () => {
@@ -614,4 +649,298 @@ test('i18n detects device language automatically and respects saved preference',
   assert.equal(getInitialLanguage(storage, { language: 'en-GB' }), 'es');
   assert.equal(t('topbar.title', 'es'), 'Editor de video');
   assert.equal(t('topbar.title', 'en'), 'Video Editor');
+});
+
+test('v2.0.0 local AI engines: speech/silence segmentation, scene diff, stabilization, and subtitles', () => {
+  const sr = 1000;
+  const pcm = new Float32Array(sr * 4);
+  for (let i = 0; i < sr; i++) pcm[i] = 0.25 * Math.sin(i * 0.2);
+  for (let i = sr * 2; i < sr * 3; i++) pcm[i] = 0.25 * Math.sin(i * 0.2);
+  const segs = analyzePcmSpeechRanges(pcm, sr, { pausePaddingMs: 200 });
+  assert.equal(segs.speechRanges.length, 2);
+  assert.ok(segs.silenceRanges.length >= 1);
+
+  const a = new Uint8ClampedArray(16).fill(10);
+  const b = new Uint8ClampedArray(16).fill(200);
+  assert.ok(computeFrameDiffScore(a, b) > 0.5);
+
+  const stab = interpolateStabilization(
+    [
+      { t: 0, dx: 0.02, dy: -0.02, rot: 0 },
+      { t: 2, dx: 0.04, dy: -0.04, rot: 0.01 },
+    ],
+    1,
+    0.5
+  );
+  assert.ok(Math.abs(stab.dx - 0.015) < 1e-6);
+  assert.ok(stab.zoom > 1);
+
+  const blocks = buildSubtitleBlocks([{ start: 0, end: 4, text: 'Hola mundo desde Pangea Studio' }], 2);
+  assert.equal(blocks.length, 3);
+  assert.equal(getActiveSubtitleAt(blocks, 0.5)?.text, 'Hola mundo');
+});
+
+test('H-01: .pangea serialization preserves Cinema Flow v2.0.0 clip & project fields', () => {
+  const json = serializePangeaProject({
+    project: { id: 'p_cf', name: 'Reel Prueba', aspect: '9:16', socialSafe: 'tiktok' },
+    tracks: [{ id: 'V1', kind: 'video', name: 'V1', locked: false, hidden: false }],
+    clips: [
+      {
+        id: 'c1',
+        track: 'V1',
+        kind: 'video-audio',
+        name: 'clip.mp4',
+        start: 1.5,
+        duration: 4,
+        sourceDuration: 10,
+        inPoint: 1,
+        outPoint: 5,
+        transitionIn: 'fade',
+        transitionOut: 'slide',
+        transitionDur: 0.8,
+      },
+      {
+        id: 's1',
+        track: 'T1',
+        kind: 'subtitle',
+        name: 'Sub',
+        text: 'Hola Pangea',
+        start: 0,
+        duration: 2,
+      },
+    ],
+  });
+  const parsed = parsePangeaProject(json);
+  assert.equal(parsed.project.aspect, '9:16');
+  assert.equal(parsed.project.socialSafe, 'tiktok');
+  assert.equal(parsed.clips[0].track, 'V1');
+  assert.equal(parsed.clips[0].start, 1.5);
+  assert.equal(parsed.clips[0].inPoint, 1);
+  assert.equal(parsed.clips[0].outPoint, 5);
+  assert.equal(parsed.clips[0].transitionIn, 'fade');
+  assert.equal(parsed.clips[0].transitionOut, 'slide');
+  assert.equal(parsed.clips[0].transitionDur, 0.8);
+  assert.equal(parsed.clips[1].text, 'Hola Pangea');
+  assert.equal(parsed.clips[1].track, 'T1');
+});
+
+test('H-02: validateTransitionHandles checks non-destructive handles for seam transitions', () => {
+  const prevNoHandle = { duration: 5, sourceDuration: 5, inPoint: 0, outPoint: 5 };
+  const nextNoHandle = { duration: 5, sourceDuration: 5, inPoint: 0, outPoint: 5 };
+  const bad = validateTransitionHandles(prevNoHandle, nextNoHandle, 0.6);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.reason, 'insufficient_handles');
+  assert.equal(bad.requiredSec, 0.3);
+  assert.equal(prevNoHandle.outPoint, 5); // untouched
+
+  const prevWithHandle = { duration: 4, sourceDuration: 10, inPoint: 0, outPoint: 4 };
+  const nextWithHandle = { duration: 4, sourceDuration: 10, inPoint: 1, outPoint: 5 };
+  const good = validateTransitionHandles(prevWithHandle, nextWithHandle, 0.6);
+  assert.equal(good.ok, true);
+  assert.equal(good.availableMinSec, 1);
+});
+
+test('H-02/H-03: split handles and separate transitionInDur/transitionOutDur serialize cleanly', () => {
+  // Simulates a 10s clip split at 5s keeping sourceDuration = 10
+  const leftSplit = { duration: 5, sourceDuration: 10, inPoint: 0, outPoint: 5 };
+  const rightSplit = { duration: 5, sourceDuration: 10, inPoint: 5, outPoint: 10 };
+  const check = validateTransitionHandles(leftSplit, rightSplit, 0.6);
+  assert.equal(check.ok, true);
+  assert.equal(check.availableOutSec, 5);
+  assert.equal(check.availableInSec, 5);
+
+  const json = serializePangeaProject({
+    project: { id: 'p_tr', name: 'Transiciones Independientes' },
+    tracks: [{ id: 'V1', kind: 'video', name: 'V1' }],
+    clips: [
+      {
+        id: 'c_tr',
+        track: 'V1',
+        kind: 'video-audio',
+        name: 'clip.mp4',
+        start: 0,
+        duration: 5,
+        sourceDuration: 10,
+        inPoint: 0,
+        outPoint: 5,
+        transitionIn: 'fade',
+        transitionOut: 'wipe',
+        transitionInDur: 0.4,
+        transitionOutDur: 1.2,
+      },
+    ],
+  });
+  const parsed = parsePangeaProject(json);
+  assert.equal(parsed.clips[0].transitionInDur, 0.4);
+  assert.equal(parsed.clips[0].transitionOutDur, 1.2);
+  assert.equal(parsed.clips[0].sourceDuration, 10);
+});
+
+test('Subject Auto-Reframe: deadzone suppresses micro-jitter, preserves cuts, and maps stage clicks accurately', () => {
+  const raw = [
+    { t: 0, x: 0.5, y: 0.4 },
+    { t: 0.3, x: 0.515, y: 0.41 }, // micro-jitter within 0.05 deadzone
+    { t: 0.6, x: 0.75, y: 0.4, isCut: true }, // hard cut
+    { t: 0.9, x: 0.76, y: 0.405 }, // micro-jitter after cut
+  ];
+  const cuts = new Set([2]);
+  const dz = applySubjectDeadzone(raw, 0.05, cuts);
+  assert.equal(dz[1].x, 0.5); // suppressed micro-jitter
+  assert.equal(dz[2].x, 0.75); // snapped on cut
+  assert.equal(dz[3].x, 0.75); // suppressed after cut
+
+  const sm = smoothSubjectKeyframes(dz, 3, cuts);
+  assert.equal(sm[0].x, 0.5); // pre-cut segment never bleeds into post-cut segment
+  assert.equal(sm[2].x, 0.75);
+
+  const track = [
+    { t: 0, x: 0.3, y: 0.4, reframeX: -40, reframeY: 0, reframeZoom: 112 },
+    { t: 1, x: 0.8, y: 0.5, isCut: true, reframeX: 60, reframeY: 10, reframeZoom: 112 },
+  ];
+  const mid = interpolateSubjectTrack(track, 0.5);
+  assert.equal(mid.x, 0.3); // snaps across hard cut rather than interpolating
+
+  const uv = mapStageClickToSourceUv(0.5, 0.5, {
+    srcAspect: 16 / 9,
+    targetAspect: 9 / 16,
+    scalePct: 316,
+    posX: 0,
+    posY: 0,
+  });
+  assert.ok(Math.abs(uv.x - 0.5) < 0.001);
+  assert.ok(Math.abs(uv.y - 0.5) < 0.001);
+});
+
+test('Transform keyframes interpolate smoothly and update/remove cleanly', () => {
+  const s = { scalePct: 100, posX: 0, posY: 0, rotDeg: 0 };
+  upsertTransformKeyframe(s, 0);
+  s.scalePct = 150;
+  s.posX = 40;
+  upsertTransformKeyframe(s, 2);
+  assert.equal(s.keyframes.length, 2);
+
+  const mid = interpolateClipTransform(s, 1);
+  assert.equal(mid.hasKeyframes, true);
+  assert.equal(mid.scalePct, 125);
+  assert.equal(mid.posX, 20);
+
+  removeTransformKeyframeAt(s, 2);
+  assert.equal(s.keyframes.length, 1);
+});
+
+test('Plan capabilities separate Monthly vs Annual and support Admin lifetime & preview', () => {
+  const adminLife = getEffectivePlan({ isAdmin: true }, 'admin');
+  assert.equal(adminLife.isLifetime, true);
+  assert.equal(adminLife.isAnnual, true);
+
+  const adminMonthly = getEffectivePlan({ isAdmin: true }, 'pro_monthly');
+  assert.equal(adminMonthly.isLifetime, false);
+  assert.equal(adminMonthly.isPro, true);
+  assert.equal(adminMonthly.isAnnual, false);
+
+  const adminFree = getEffectivePlan({ isAdmin: true }, 'free');
+  assert.equal(adminFree.isPro, false);
+
+  assert.equal(isTransitionAnnualOnly('fade'), false);
+  assert.equal(isTransitionAnnualOnly('glitch'), true);
+  assert.equal(isEffectAnnualOnly('edgeGlow'), false);
+  assert.equal(isEffectAnnualOnly('crtRetro'), true);
+  assert.equal(isDynTextStyleAnnualOnly('Pangea Titular'), false);
+  assert.equal(isDynTextStyleAnnualOnly('Pangea Dorado'), true);
+  assert.equal(isDynTextStyleAnnualOnly('Pangea Contador'), true);
+  assert.equal(isFilterAnnualOnly('cinema'), false);
+  assert.equal(isFilterAnnualOnly('tokyoNeon'), true);
+});
+
+test('SFX library has 20 sounds with 7 in Monthly and valid WAV synthesis', () => {
+  assert.equal(SFX_CATALOG.length, 20);
+  assert.equal(MONTHLY_SFX.size, 7);
+  const annualCount = SFX_CATALOG.filter((s) => isSfxAnnualOnly(s.id)).length;
+  assert.equal(annualCount, 13);
+
+  for (const s of SFX_CATALOG) {
+    const pcm = synthesizeSfxBuffer(s.id, 44100);
+    assert.ok(pcm.length >= 1024);
+    const wav = encodePcmToWavBytes(pcm, 44100);
+    assert.equal(String.fromCharCode(wav[0], wav[1], wav[2], wav[3]), 'RIFF');
+    assert.equal(String.fromCharCode(wav[8], wav[9], wav[10], wav[11]), 'WAVE');
+  }
+});
+
+test('computeStackedPeriodEnd adds remaining Monthly days when upgrading to Annual', () => {
+  const nowMs = Date.UTC(2026, 11, 1, 0, 0, 0);
+  const existingEnd = new Date(nowMs + 15 * 86_400_000).toISOString();
+  const incomingEnd = new Date(nowMs + 365 * 86_400_000).toISOString();
+  const stacked = computeStackedPeriodEnd({
+    existingPlan: 'pro_monthly',
+    existingPeriodEnd: existingEnd,
+    newPlan: 'pro_annual',
+    incomingPeriodEnd: incomingEnd,
+    nowMs,
+  });
+  const diffDays = Math.round((new Date(stacked).getTime() - nowMs) / 86_400_000);
+  assert.equal(diffDays, 380);
+});
+
+test('Per-property keyframes (scalePct, pos, rotDeg, clipVol) and custom cubic-bezier curves work independently', () => {
+  const s = { scalePct: 100, posX: 0, posY: 0, rotDeg: 0, clipVol: 100 };
+
+  // Enable only scalePct & clipVol keyframes
+  upsertPropertyKeyframe(s, 'scalePct', 0, { value: 100, easing: 'linear' });
+  upsertPropertyKeyframe(s, 'scalePct', 2, { value: 200 });
+  upsertPropertyKeyframe(s, 'clipVol', 0, { value: 0, easing: 'easeIn' });
+  upsertPropertyKeyframe(s, 'clipVol', 2, { value: 100 });
+
+  const midLinear = interpolateClipTransform(s, 1);
+  assert.equal(midLinear.hasScaleKf, true);
+  assert.equal(midLinear.hasPosKf, false);
+  assert.equal(midLinear.hasRotKf, false);
+  assert.equal(midLinear.hasVolKf, true);
+  assert.equal(midLinear.scalePct, 150);
+  assert.equal(midLinear.posX, 0);
+
+  // easeIn at t=0.5 should be < 50% (starts slow, accelerates)
+  const volMid = interpolateClipVolume(s, 1);
+  assert.ok(volMid > 20 && volMid < 45, `expected easeIn mid volume < 45, got ${volMid}`);
+
+  // Custom bezier curve (fast out)
+  setSegmentEasing(s, 'scalePct', 0, 'custom', [0.1, 0.9, 0.2, 1]);
+  const midFastOut = interpolateClipTransform(s, 1);
+  assert.ok(midFastOut.scalePct > 175, `expected fast-out scale > 175, got ${midFastOut.scalePct}`);
+  assert.ok(solveCubicBezierY(0.5, 0, 0, 1, 1) > 0.49 && solveCubicBezierY(0.5, 0, 0, 1, 1) < 0.51);
+
+  // Toggle pos keyframe on/off at 0.5s
+  const added = togglePropertyKeyframeAt(s, 'pos', 0.5);
+  assert.equal(added.action, 'added');
+  const removed = togglePropertyKeyframeAt(s, 'pos', 0.5);
+  assert.equal(removed.action, 'removed');
+});
+
+test('10 keyframes on one clip each keep their own independent curve', () => {
+  const s = { scalePct: 100 };
+  const presets = [
+    ['linear', [0, 0, 1, 1]],
+    ['easeIn', [0.42, 0, 1, 1]],
+    ['easeOut', [0, 0, 0.58, 1]],
+    ['easeInOut', [0.42, 0, 0.58, 1]],
+    ['expoOut', [0.22, 1, 0.36, 1]],
+    ['custom', [0.1, 0.9, 0.2, 1]],
+    ['custom', [0.8, 0.1, 0.9, 0.2]],
+    ['custom', [0.25, 0.75, 0.75, 0.25]],
+    ['custom', [0.05, 0.95, 0.15, 0.98]],
+    ['linear', [0, 0, 1, 1]],
+  ];
+  for (let i = 0; i < 10; i++) {
+    upsertPropertyKeyframe(s, 'scalePct', i, { value: 100 + i * 10 });
+    setSegmentEasing(s, 'scalePct', i, presets[i][0], presets[i][1]);
+  }
+  assert.equal(s.kfTracks.scalePct.length, 10);
+  // Segment 0 is linear: midpoint 0.5s -> 105
+  assert.equal(interpolateClipTransform(s, 0.5).scalePct, 105);
+  // Segment 1 is easeIn: midpoint 1.5s -> < 115
+  assert.ok(interpolateClipTransform(s, 1.5).scalePct < 115);
+  // Segment 5 is custom fast-out [0.1,0.9,0.2,1]: midpoint 5.5s -> > 157
+  assert.ok(interpolateClipTransform(s, 5.5).scalePct > 157);
+  // Segment 6 is custom slow-start [0.8,0.1,0.9,0.2]: midpoint 6.5s -> < 163
+  assert.ok(interpolateClipTransform(s, 6.5).scalePct < 163);
 });

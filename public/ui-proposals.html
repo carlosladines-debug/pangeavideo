@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="es" data-theme="original">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pangea Video Studio · Presentación de 4 Propuestas UI</title>
+    <style>
+      :root {
+        --bg: #0d0b0c;
+        --panel: #151213;
+        --panel2: #1d181a;
+        --line: #2e2628;
+        --ink: #f6f1ef;
+        --muted: #9e9190;
+        --brand: #ed2f00;
+        --brand-soft: rgba(237, 47, 0, 0.16);
+        --ok: #2eb872;
+        --cyan: #06b6d4;
+        --purple: #8b5cf6;
+        --amber: #f59e0b;
+        --pink: #ec4899;
+      }
+
+      :root[data-theme='black'] {
+        --bg: #000000;
+        --panel: #090909;
+        --panel2: #121212;
+        --line: #222222;
+      }
+
+      :root[data-theme='light'] {
+        --bg: #f3efed;
+        --panel: #ffffff;
+        --panel2: #f6f2f0;
+        --line: #dfd7d4;
+        --ink: #171415;
+        --muted: #6e6463;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #070606;
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+        overflow: hidden;
+      }
+
+      /* Top Presentation Switcher */
+      .pres-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 9px 16px;
+        background: #0b090a;
+        border-bottom: 1px solid #2a2224;
+        color: #f6f1ef;
+      }
+
+      .pres-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .pres-tag {
+        font: 700 10px ui-monospace, monospace;
+        padding: 3px 8px;
+        border-radius: 99px;
+        background: rgba(237, 47, 0, 0.18);
+        color: #ff6944;
+        border: 1px solid rgba(237, 47, 0, 0.45);
+      }
+
+      .pres-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .opt-btn {
+        border: 1px solid #2e2628;
+        background: #171314;
+        color: #a39796;
+        padding: 7px 13px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+
+      .opt-btn:hover {
+        color: #fff;
+        border-color: #4f4144;
+      }
+
+      .opt-btn.active {
+        background: #ed2f00;
+        border-color: #ed2f00;
+        color: #fff;
+        box-shadow: 0 4px 16px rgba(237, 47, 0, 0.35);
+      }
+
+      .pres-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .pres-desc {
+        font-size: 11px;
+        color: #9e9190;
+        max-width: 340px;
+        text-align: right;
+        line-height: 1.3;
+      }
+
+      /* App Canvas Wrapper */
+      .stage-host {
+        height: calc(100vh - 51px);
+        padding: 10px;
+        background: #070606;
+      }
+
+      .app-shell {
+        height: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--bg);
+        color: var(--ink);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      }
+
+      /* App Topbar */
+      .app-topbar {
+        height: 48px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-lockup img {
+        height: 20px;
+        width: auto;
+        display: block;
+      }
+
+      :root[data-theme='light'] .brand-lockup img {
+        filter: invert(1) hue-rotate(180deg) contrast(1.1);
+      }
+
+      .brand-sep {
+        width: 1px;
+        height: 20px;
+        background: var(--line);
+      }
+
+      .brand-sub {
+        font: 800 9px/1.15 sans-serif;
+        letter-spacing: 1.4px;
+        color: var(--ink);
+      }
+
+      .brand-sub small {
+        display: block;
+        color: var(--brand);
+        letter-spacing: 1.8px;
+      }
+
+      .proj-crumb {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .ver-pill {
+        font: 700 10px ui-monospace, monospace;
+        padding: 2px 7px;
+        border-radius: 99px;
+        background: var(--brand-soft);
+        color: var(--brand);
+        border: 1px solid rgba(237, 47, 0, 0.35);
+      }
+
+      .top-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font: 700 10px ui-monospace, monospace;
+        padding: 5px 10px;
+        border-radius: 99px;
+        border: 1px solid rgba(46, 184, 114, 0.45);
+        background: rgba(46, 184, 114, 0.12);
+        color: var(--ok);
+      }
+
+      .meta-pill {
+        font: 600 10px ui-monospace, monospace;
+        padding: 5px 9px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+      }
+
+      .theme-group {
+        display: inline-flex;
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 2px;
+        gap: 2px;
+      }
+
+      .theme-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 4px 8px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+
+      .theme-btn.active {
+        background: var(--brand);
+        color: #fff;
+      }
+
+      .btn-export {
+        background: var(--brand);
+        color: #fff;
+        border: 0;
+        padding: 6px 14px;
+        border-radius: 7px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      /* Main Workspace Body */
+      .app-body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+      }
+
+      /* Mini 56px Rail */
+      .mini-rail {
+        width: 56px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 10px 6px;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .rail-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+
+      .rail-btn span {
+        font-size: 8px;
+        font-weight: 600;
+      }
+
+      .rail-btn.active {
+        background: var(--brand-soft);
+        border-color: rgba(237, 47, 0, 0.4);
+        color: var(--brand);
+      }
+
+      /* Option A Top Workspace Modes */
+      .ws-modes {
+        display: flex;
+        gap: 4px;
+        background: var(--panel2);
+        padding: 3px;
+        border-radius: 9px;
+        border: 1px solid var(--line);
+      }
+
+      .ws-mode-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        padding: 5px 11px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      .ws-mode-btn.active {
+        background: var(--brand);
+        color: #fff;
+      }
+
+      /* Left Unified Library (B & D) */
+      .left-library {
+        width: 268px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+
+      .lib-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        padding: 8px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .lib-tab {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 6px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+        text-align: center;
+      }
+
+      .lib-tab.active {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--ink);
+      }
+
+      .lib-content {
+        flex: 1;
+        min-height: 0;
+        padding: 10px;
+        overflow-y: auto;
+      }
+
+      .media-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .m-card {
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        overflow: hidden;
+        cursor: pointer;
+        transition: border-color 0.15s ease;
+      }
+
+      .m-card:hover {
+        border-color: var(--brand);
+      }
+
+      .m-thumb {
+        height: 68px;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+      }
+
+      .m-badge {
+        align-self: flex-start;
+        font: 700 8px ui-monospace, monospace;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+      }
+
+      .m-dur {
+        align-self: flex-end;
+        font: 600 9px ui-monospace, monospace;
+        color: rgba(255, 255, 255, 0.85);
+        background: rgba(0, 0, 0, 0.55);
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+
+      .m-name {
+        padding: 5px 7px;
+        font-size: 10px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Center Column: Preview + Timeline */
+      .center-col {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .viewer-wrap {
+        flex: 1;
+        min-height: 0;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: radial-gradient(circle at 50% 45%, rgba(237, 47, 0, 0.06), transparent 65%), var(--bg);
+      }
+
+      .preview-stage {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .video-frame {
+        height: 100%;
+        max-height: 290px;
+        aspect-ratio: 9 / 16;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: linear-gradient(170deg, #2b1d1b 0%, #171316 55%, #0d0c0d 100%);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 14px 10px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      }
+
+      .video-frame.landscape {
+        aspect-ratio: 16 / 9;
+        max-height: 260px;
+      }
+
+      .safe-guide {
+        position: absolute;
+        inset: 14% 8% 22% 8%;
+        border: 1px dashed rgba(6, 182, 212, 0.55);
+        border-radius: 6px;
+        pointer-events: none;
+      }
+
+      .safe-guide::after {
+        content: 'ÁREA SEGURA REELS 9:16';
+        position: absolute;
+        top: 4px;
+        left: 6px;
+        font: 700 8px ui-monospace, monospace;
+        color: rgba(6, 182, 212, 0.85);
+      }
+
+      .subject-box {
+        position: absolute;
+        left: 50%;
+        top: 42%;
+        transform: translate(-50%, -50%);
+        width: 74px;
+        height: 112px;
+        border-radius: 40px 40px 18px 18px;
+        background: radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.24), rgba(237, 47, 0, 0.18));
+        border: 1.5px solid rgba(237, 47, 0, 0.75);
+        box-shadow: 0 0 24px rgba(237, 47, 0, 0.22);
+      }
+
+      .subject-box::before {
+        content: '◎ Sujeto IA';
+        position: absolute;
+        top: -18px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        font: 700 8px ui-monospace, monospace;
+        background: var(--brand);
+        color: #fff;
+        padding: 1px 6px;
+        border-radius: 99px;
+      }
+
+      .sub-overlay {
+        position: relative;
+        z-index: 2;
+        margin-top: auto;
+        align-self: center;
+        background: rgba(10, 9, 10, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        color: #fff;
+        text-align: center;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+      }
+
+      .sub-overlay .hi {
+        color: #facc15;
+        transform: scale(1.06);
+        display: inline-block;
+      }
+
+      .player-strip {
+        width: 100%;
+        max-width: 680px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 600 11px ui-monospace, monospace;
+        color: var(--muted);
+      }
+
+      .play-circle {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .scrub-bar {
+        flex: 1;
+        height: 4px;
+        background: var(--line);
+        border-radius: 99px;
+        position: relative;
+      }
+
+      .scrub-fill {
+        height: 100%;
+        background: var(--brand);
+        border-radius: 99px;
+      }
+
+      .quick-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 9px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .q-btn {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 4px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      .q-btn.hot {
+        border-color: rgba(237, 47, 0, 0.5);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      /* Bottom Dock & Timeline */
+      .bottom-dock {
+        height: 230px;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-shrink: 0;
+      }
+
+      .dock-medias {
+        width: 228px;
+        border-right: 1px solid var(--line);
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .timeline-area {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .tl-head {
+        height: 36px;
+        padding: 0 10px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 10px;
+      }
+
+      .tl-chip {
+        padding: 4px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .tl-chip.active {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+
+      .tl-scroll {
+        flex: 1;
+        padding: 6px 10px 10px;
+        overflow: auto;
+        position: relative;
+      }
+
+      .tl-ruler {
+        display: flex;
+        margin-left: 88px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 3px;
+        font: 600 9px ui-monospace, monospace;
+        color: var(--muted);
+      }
+
+      .tl-ruler span {
+        flex: 1;
+      }
+
+      .tl-tracks {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        position: relative;
+      }
+
+      .playhead-line {
+        position: absolute;
+        top: -22px;
+        bottom: 0;
+        width: 2px;
+        background: var(--brand);
+        z-index: 5;
+        pointer-events: none;
+        box-shadow: 0 0 8px rgba(237, 47, 0, 0.7);
+      }
+
+      .playhead-line::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -4px;
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-top: 7px solid var(--brand);
+      }
+
+      .t-row {
+        height: 33px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .t-lbl {
+        width: 80px;
+        font: 700 9px ui-monospace, monospace;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+      }
+
+      .t-lane {
+        flex: 1;
+        height: 100%;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .t-clip {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        border-radius: 5px;
+        padding: 0 8px;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+
+      .t-clip.selected {
+        border: 1.5px solid #fff;
+        box-shadow: 0 0 0 1px var(--brand);
+      }
+
+      .t-trans {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 44px;
+        font: 700 8px ui-monospace, monospace;
+        display: flex;
+        align-items: flex-end;
+        padding: 2px 4px;
+      }
+
+      /* Right Inspector */
+      .inspector {
+        width: 286px;
+        border-left: 1px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+
+      .insp-head {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .insp-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .acc {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel2);
+        overflow: hidden;
+      }
+
+      .acc-hdr {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        padding: 8px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+      }
+
+      .acc-body {
+        padding: 0 10px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .acc.closed .acc-body {
+        display: none;
+      }
+
+      .row-kv {
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+      }
+
+      .row-kv b {
+        color: var(--ink);
+        font-family: ui-monospace, monospace;
+      }
+
+      .bar-track {
+        height: 4px;
+        background: var(--line);
+        border-radius: 99px;
+        position: relative;
+      }
+
+      .bar-fill {
+        height: 100%;
+        background: var(--brand);
+        border-radius: 99px;
+      }
+
+      .mini-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .chip-btn {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 10px;
+        font-weight: 600;
+        padding: 6px 8px;
+        border-radius: 6px;
+        text-align: center;
+      }
+
+      .chip-btn.on {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="pres-bar">
+      <div class="pres-left">
+        <strong>Presentación UI v2 · Pangea Video Studio</strong>
+        <span class="pres-tag">PROYECTO PRUEBA: Campaña Navidad 4K</span>
+      </div>
+      <div class="pres-tabs">
+        <button class="opt-btn active" data-opt="A">A · Studio Workspaces</button>
+        <button class="opt-btn" data-opt="B">B · Creator Hub</button>
+        <button class="opt-btn" data-opt="C">C · Dual-Focus</button>
+        <button class="opt-btn" data-opt="D">D · Híbrido B+C (Recomendado)</button>
+      </div>
+      <div class="pres-right">
+        <div id="presDesc" class="pres-desc"></div>
+      </div>
+    </header>
+
+    <main id="stageHost" class="stage-host"></main>
+
+    <script>
+      const state = {
+        opt: 'A',
+        theme: 'original',
+        wsMode: 'Montaje',
+        libTab: 'Medios',
+        selectedClip: 'Producto_4K.mp4',
+        playing: true,
+        playheadPct: 34,
+        aspect: '9:16',
+        subWordIdx: 0,
+      };
+
+      const SUB_WORDS = [
+        ['Edición', '<b>100% local</b>', 'en tu equipo'],
+        ['Edición 100% local', '<b>en tu equipo</b>', 'sin subir nada'],
+        ['IA 4K +', '<b>Subtítulos</b>', 'dinámicos'],
+      ];
+
+      const OPTIONS = {
+        A: {
+          desc: 'Modos superiores dedicados (Montaje, Color & IA, Audio, Subtítulos, Exportar) sin barra lateral ancha.',
+        },
+        B: {
+          desc: 'Librería izquierda unificada (todo lo arrastrable) + Inspector derecho solo para el clip seleccionado.',
+        },
+        C: {
+          desc: 'Evolución directa de v1.0.1: rail fino de 56 px, barra rápida bajo el visor y acordeones colapsables.',
+        },
+        D: {
+          desc: 'Híbrido B+C (Recomendado): rail 56 px + librería izquierda + barra rápida + timeline a todo lo ancho.',
+        },
+      };
+
+      function renderMediaCards() {
+        const items = [
+          { tag: 'MP4 · 4K', dur: '00:18', name: 'Intro_Estudio.mp4', bg: 'linear-gradient(145deg,#3b1d17,#181213)' },
+          { tag: 'MP4 · 4K', dur: '00:12', name: 'Producto_4K.mp4', bg: 'linear-gradient(145deg,#182f49,#12151a)' },
+          { tag: 'MP4 · B-ROLL', dur: '00:08', name: 'Luces_Bokeh.mp4', bg: 'linear-gradient(145deg,#3a1d42,#161118)' },
+          { tag: 'WAV · 48k', dur: '00:30', name: 'Voz_Principal.wav', bg: 'linear-gradient(145deg,#133925,#0f1713)' },
+          { tag: 'MP3', dur: '00:45', name: 'Beat_Navidad.mp3', bg: 'linear-gradient(145deg,#3a2a12,#18140e)' },
+          { tag: 'LUT', dur: '.cube', name: 'Cine_Calido.cube', bg: 'linear-gradient(145deg,#431922,#181113)' },
+        ];
+        return `<div class="media-grid">${items
+          .map(
+            (m) => `
+          <div class="m-card" data-select-clip="${m.name}">
+            <div class="m-thumb" style="background:${m.bg}">
+              <span class="m-badge">${m.tag}</span>
+              <span class="m-dur">${m.dur}</span>
+            </div>
+            <div class="m-name" title="${m.name}">${m.name}</div>
+          </div>`
+          )
+          .join('')}</div>`;
+      }
+
+      function renderLibraryBody() {
+        if (state.libTab === 'Medios') return renderMediaCards();
+        if (state.libTab === 'Subtítulos') {
+          return `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <button class="btn-export" style="width:100%">✦ Transcribir voz (Whisper local)</button>
+              <div class="acc"><div class="acc-hdr"><span>Estilos dinámicos</span></div>
+                <div class="acc-body">
+                  <div class="mini-grid-2">
+                    <div class="chip-btn on">Word Pop</div>
+                    <div class="chip-btn">Karaoke</div>
+                    <div class="chip-btn">Caja Cine</div>
+                    <div class="chip-btn">Neón</div>
+                  </div>
+                </div>
+              </div>
+              <div class="acc"><div class="acc-hdr"><span>Líneas detectadas (3)</span></div>
+                <div class="acc-body">
+                  <div class="row-kv"><span>00:00–00:04</span><b>Edición 100% local</b></div>
+                  <div class="row-kv"><span>00:04–00:09</span><b>en tu equipo sin nube</b></div>
+                  <div class="row-kv"><span>00:09–00:14</span><b>IA 4K y subtítulos</b></div>
+                </div>
+              </div>
+            </div>`;
+        }
+        if (state.libTab === 'Transic.') {
+          const trs = [
+            ['Disolución', '#8b5cf6'],
+            ['Deslizamiento', '#06b6d4'],
+            ['Zoom suave', '#f59e0b'],
+            ['Barrido', '#10b981'],
+            ['Flash', '#f43f5e'],
+            ['Glitch', '#ec4899'],
+          ];
+          return `<div class="mini-grid-2">${trs
+            .map(
+              ([n, c]) =>
+                `<div class="chip-btn" style="display:flex;align-items:center;gap:6px;justify-content:center"><span style="width:8px;height:8px;border-radius:50%;background:${c}"></span>${n}</div>`
+            )
+            .join('')}</div>`;
+        }
+        if (state.libTab === 'IA Cortes') {
+          return `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="acc"><div class="acc-hdr"><span>Cortes de silencio</span></div>
+                <div class="acc-body">
+                  <div class="row-kv"><span>Umbral</span><b>-36 dB</b></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:62%"></div></div>
+                  <div class="row-kv"><span>Silencios detectados</span><b>7 pausas (-4.2s)</b></div>
+                  <button class="btn-export" style="width:100%">✂ Aplicar cortes</button>
+                </div>
+              </div>
+              <div class="acc"><div class="acc-hdr"><span>Detección de escenas</span></div>
+                <div class="acc-body">
+                  <div class="row-kv"><span>Cambios de plano</span><b>4 cortes</b></div>
+                  <div class="chip-btn">Dividir por escenas</div>
+                </div>
+              </div>
+            </div>`;
+        }
+        return `<div class="mini-grid-2">
+          <div class="chip-btn on">Teal & Orange</div>
+          <div class="chip-btn">Cinematográfico</div>
+          <div class="chip-btn">Kodak 2383</div>
+          <div class="chip-btn">VHS Retro</div>
+          <div class="chip-btn">Anamórfico</div>
+          <div class="chip-btn">Real-ESRGAN 4×</div>
+        </div>`;
+      }
+
+      function renderTimeline(showDockMedias) {
+        return `
+          <div class="bottom-dock">
+            ${
+              showDockMedias
+                ? `<div class="dock-medias">
+                    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700"><span>Medios (6)</span><span style="color:var(--brand)">+</span></div>
+                    <div style="flex:1;overflow:auto">${renderMediaCards()}</div>
+                  </div>`
+                : ''
+            }
+            <div class="timeline-area">
+              <div class="tl-head">
+                <span class="tl-chip active">🖱 Selector (V)</span>
+                <span class="tl-chip">✂ Dividir</span>
+                <span class="tl-chip active">🧲 Imán</span>
+                <span class="tl-chip">+ Canal T</span>
+                <span class="tl-chip">+ Canal V</span>
+                <span class="tl-chip">+ Canal A</span>
+                <span style="margin-left:auto;font-family:ui-monospace,monospace;color:var(--muted)">00:10 / 00:30 · 6 clips · 5 canales</span>
+              </div>
+              <div class="tl-scroll">
+                <div class="tl-ruler">
+                  <span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span><span>00:30</span>
+                </div>
+                <div class="tl-tracks">
+                  <div class="playhead-line" style="left:calc(88px + ${state.playheadPct}% * 0.85)"></div>
+                  <div class="t-row">
+                    <div class="t-lbl"><span>T1 Subt</span><span>👁 🔓</span></div>
+                    <div class="t-lane">
+                      <div class="t-clip" style="left:2%;width:24%;background:#b45309">Edición 100% local</div>
+                      <div class="t-clip" style="left:28%;width:26%;background:#d97706">en tu equipo</div>
+                      <div class="t-clip" style="left:56%;width:24%;background:#b45309">IA 4K + Subtítulos</div>
+                    </div>
+                  </div>
+                  <div class="t-row">
+                    <div class="t-lbl"><span>V2 Over</span><span>👁 🔓</span></div>
+                    <div class="t-lane">
+                      <div class="t-clip ${state.selectedClip === 'Luces_Bokeh.mp4' ? 'selected' : ''}" data-select-clip="Luces_Bokeh.mp4" style="left:22%;width:28%;background:#6d28d9">
+                        <span>Luces_Bokeh.mp4</span>
+                        <span class="t-trans" style="left:0;background:rgba(236,72,153,0.55);border-right:2px solid #ec4899">glitch</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="t-row">
+                    <div class="t-lbl"><span>V1 Video</span><span>👁 🔓</span></div>
+                    <div class="t-lane">
+                      <div class="t-clip ${state.selectedClip === 'Intro_Estudio.mp4' ? 'selected' : ''}" data-select-clip="Intro_Estudio.mp4" style="left:0%;width:45%;background:#1e3a5f">
+                        <span>Intro_Estudio.mp4 (18.0s)</span>
+                        <span class="t-trans" style="right:0;background:rgba(139,92,246,0.55);border-left:2px solid #8b5cf6">fade</span>
+                      </div>
+                      <div class="t-clip ${state.selectedClip === 'Producto_4K.mp4' ? 'selected' : ''}" data-select-clip="Producto_4K.mp4" style="left:45%;width:42%;background:#0f4c5c">
+                        <span>Producto_4K.mp4 (12.0s)</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="t-row">
+                    <div class="t-lbl"><span>A1 Voz</span><span>🔊 🔓</span></div>
+                    <div class="t-lane">
+                      <div class="t-clip" data-select-clip="Voz_Principal.wav" style="left:0%;width:87%;background:#14532d">
+                        <span>Audio · Voz_Principal.wav</span>
+                        <span style="font-size:8px;background:rgba(0,0,0,0.45);padding:1px 5px;border-radius:4px">RNNoise ON</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="t-row">
+                    <div class="t-lbl"><span>A2 Músic</span><span>🔊 🔓</span></div>
+                    <div class="t-lane">
+                      <div class="t-clip" data-select-clip="Beat_Navidad.mp3" style="left:0%;width:87%;background:#3f2e12">
+                        <span>Beat_Navidad.mp3 (-12 dB)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderInspector() {
+        const modeTitle =
+          state.opt === 'A' ? `Modo ${state.wsMode}` : `Inspector · ${state.selectedClip}`;
+        const openColor = state.opt !== 'A' || state.wsMode === 'Color & IA' || state.wsMode === 'Montaje';
+        const openStab = state.opt !== 'A' || state.wsMode === 'Color & IA' || state.wsMode === 'Montaje';
+        const openAudio = state.opt !== 'A' || state.wsMode === 'Audio & Ruido';
+        const openSubs = state.opt !== 'A' || state.wsMode === 'Subtítulos';
+
+        return `
+          <aside class="inspector">
+            <div class="insp-head">
+              <span>${modeTitle}</span>
+              <span style="color:var(--brand);font-family:ui-monospace,monospace">${state.aspect}</span>
+            </div>
+            <div class="insp-body">
+              <div class="acc ${openColor ? '' : 'closed'}">
+                <button class="acc-hdr" type="button"><span>Color, LUT & Mejora HD</span><span>▼</span></button>
+                <div class="acc-body">
+                  <div class="row-kv"><span>Exposición / Contraste</span><b>+8 / +14</b></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:64%"></div></div>
+                  <div class="row-kv"><span>Mejora HD Local (GPU)</span><b>Activa · 55%</b></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:55%"></div></div>
+                </div>
+              </div>
+              <div class="acc ${openStab ? '' : 'closed'}">
+                <button class="acc-hdr" type="button"><span>Estabilizador & Ruido Video</span><span>▼</span></button>
+                <div class="acc-body">
+                  <div class="row-kv"><span>Estabilización WebGL2</span><b>Suave (108% zoom)</b></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:45%"></div></div>
+                  <div class="row-kv"><span>Reductor de grano ISO</span><b>25%</b></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:25%"></div></div>
+                </div>
+              </div>
+              <div class="acc ${openAudio ? '' : 'closed'}">
+                <button class="acc-hdr" type="button"><span>Audio & Reductor de Ruido</span><span>▼</span></button>
+                <div class="acc-body">
+                  <div class="row-kv"><span>Limpieza de voz (RNNoise)</span><b style="color:var(--ok)">Activo · 80%</b></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:80%"></div></div>
+                  <div class="row-kv"><span>Filtro paso-alto</span><b>80 Hz</b></div>
+                </div>
+              </div>
+              <div class="acc ${openSubs ? '' : 'closed'}">
+                <button class="acc-hdr" type="button"><span>Subtítulos Dinámicos</span><span>▼</span></button>
+                <div class="acc-body">
+                  <div class="mini-grid-2">
+                    <div class="chip-btn on">Word Pop</div>
+                    <div class="chip-btn">Amarillo #FACC15</div>
+                  </div>
+                  <div class="row-kv"><span>Posición segura Reels</span><b>78% inferior</b></div>
+                </div>
+              </div>
+            </div>
+          </aside>`;
+      }
+
+      function renderViewer() {
+        const words = SUB_WORDS[state.subWordIdx % SUB_WORDS.length].join(' ');
+        const showQuick = state.opt === 'C' || state.opt === 'D';
+        return `
+          <div class="viewer-wrap">
+            <div class="preview-stage">
+              <div class="video-frame ${state.aspect === '16:9' ? 'landscape' : ''}">
+                <div class="safe-guide"></div>
+                <div class="subject-box"></div>
+                <div class="sub-overlay">${words}</div>
+              </div>
+            </div>
+            <div class="player-strip">
+              <button class="play-circle" id="mockPlayBtn" type="button">${state.playing ? '❚❚' : '▶'}</button>
+              <div class="scrub-bar"><div class="scrub-fill" style="width:${state.playheadPct}%"></div></div>
+              <span>00:${String(Math.round((state.playheadPct / 100) * 30)).padStart(2, '0')} / 00:30</span>
+              <button class="q-btn" id="mockAspectBtn" type="button">${state.aspect}</button>
+            </div>
+            ${
+              showQuick
+                ? `<div class="quick-bar">
+                    <span class="q-btn hot">✂ Cortar silencios</span>
+                    <span class="q-btn hot">💬 Auto-Subtítulos</span>
+                    <span class="q-btn">🎥 Estabilizar</span>
+                    <span class="q-btn">🔇 Quitar ruido voz</span>
+                    <span class="q-btn">◎ Seguir sujeto</span>
+                    <span class="q-btn">Preview 100%</span>
+                  </div>`
+                : ''
+            }
+          </div>`;
+      }
+
+      function renderApp() {
+        const showRail = state.opt !== 'A';
+        const showLeftLib = state.opt === 'B' || state.opt === 'D';
+        const showDockMedias = state.opt === 'A' || state.opt === 'C';
+
+        const wsBar =
+          state.opt === 'A'
+            ? `<div class="ws-modes">${['Montaje', 'Color & IA', 'Audio & Ruido', 'Subtítulos', 'Exportar']
+                .map((m) => `<button class="ws-mode-btn ${state.wsMode === m ? 'active' : ''}" data-ws="${m}">${m}</button>`)
+                .join('')}</div>`
+            : `<div class="proj-crumb"><span>Campaña Navidad 2026</span><span class="ver-pill">v2.0 Lab</span></div>`;
+
+        document.getElementById('presDesc').textContent = OPTIONS[state.opt].desc;
+        document.getElementById('stageHost').innerHTML = `
+          <div class="app-shell">
+            <header class="app-topbar">
+              <div class="brand-lockup">
+                <img src="/assets/pangea-logo.png" alt="Pangea Studio" />
+                <span class="brand-sep"></span>
+                <span class="brand-sub">VIDEO<small>STUDIO</small></span>
+              </div>
+              ${wsBar}
+              <div class="top-right">
+                <span class="meta-pill">⚡ 18% · Guardado local</span>
+                <span class="status-pill">🎄 ★ PRO ANUAL · Ho ho ho!</span>
+                <div class="theme-group">
+                  ${['original', 'black', 'light']
+                    .map((t) => `<button class="theme-btn ${state.theme === t ? 'active' : ''}" data-th="${t}">${t === 'original' ? 'Original' : t === 'black' ? 'Negro' : 'Blanco'}</button>`)
+                    .join('')}
+                </div>
+                <button class="btn-export" type="button">Exportar ↗</button>
+              </div>
+            </header>
+            <div class="app-body">
+              ${
+                showRail
+                  ? `<nav class="mini-rail">
+                      <button class="rail-btn active" type="button">◉<span>Editor</span></button>
+                      <button class="rail-btn" type="button">⌁<span>Proy.</span></button>
+                      <button class="rail-btn" type="button">▧<span>Lotes</span></button>
+                      <button class="rail-btn" type="button">▣<span>Galería</span></button>
+                    </nav>`
+                  : ''
+              }
+              ${
+                showLeftLib
+                  ? `<aside class="left-library">
+                      <div class="lib-tabs">
+                        ${['Medios', 'Subtítulos', 'Transic.', 'Filtros', 'Efectos', 'IA Cortes']
+                          .map((t) => `<button class="lib-tab ${state.libTab === t ? 'active' : ''}" data-lib="${t}">${t}</button>`)
+                          .join('')}
+                      </div>
+                      <div class="lib-content">${renderLibraryBody()}</div>
+                    </aside>`
+                  : ''
+              }
+              <div class="center-col">
+                ${renderViewer()}
+                ${renderTimeline(showDockMedias)}
+              </div>
+              ${renderInspector()}
+            </div>
+          </div>`;
+
+        // Wire interactive demo controls (no heavy processing)
+        document.querySelectorAll('[data-ws]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.wsMode = b.dataset.ws;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-lib]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.libTab = b.dataset.lib;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-th]').forEach((b) =>
+          b.addEventListener('click', () => {
+            state.theme = b.dataset.th;
+            document.documentElement.dataset.theme = state.theme;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('[data-select-clip]').forEach((el) =>
+          el.addEventListener('click', () => {
+            state.selectedClip = el.dataset.selectClip;
+            renderApp();
+          })
+        );
+        document.querySelectorAll('.acc-hdr').forEach((hdr) =>
+          hdr.addEventListener('click', () => hdr.parentElement.classList.toggle('closed'))
+        );
+        document.getElementById('mockPlayBtn')?.addEventListener('click', () => {
+          state.playing = !state.playing;
+          renderApp();
+        });
+        document.getElementById('mockAspectBtn')?.addEventListener('click', () => {
+          state.aspect = state.aspect === '9:16' ? '16:9' : '9:16';
+          renderApp();
+        });
+      }
+
+      document.querySelectorAll('.opt-btn').forEach((b) =>
+        b.addEventListener('click', () => {
+          state.opt = b.dataset.opt;
+          document.querySelectorAll('.opt-btn').forEach((x) => x.classList.toggle('active', x.dataset.opt === state.opt));
+          renderApp();
+        })
+      );
+
+      setInterval(() => {
+        if (!state.playing) return;
+        state.playheadPct = (state.playheadPct + 1.5) % 90;
+        state.subWordIdx = Math.floor(state.playheadPct / 15);
+        const line = document.querySelector('.playhead-line');
+        const fill = document.querySelector('.scrub-fill');
+        const sub = document.querySelector('.sub-overlay');
+        if (line) line.style.left = `calc(88px + ${state.playheadPct}% * 0.85)`;
+        if (fill) fill.style.width = `${state.playheadPct}%`;
+        if (sub) sub.innerHTML = SUB_WORDS[state.subWordIdx % SUB_WORDS.length].join(' ');
+      }, 450);
+
+      renderApp();
+    </script>
+  </body>
+</html>

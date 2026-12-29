@@ -1,97 +1,97 @@
 /**
- * Novedades de Pangea Video Studio v1.0.2 (incluye v1.0.1 y v1.0.0) mostradas una vez al día al abrir.
+ * Novedades de Pangea Video Studio v2.0.0 mostradas una vez al día al abrir.
  */
 
 export const RELEASE_CHANGELOG = {
-  version: '1.0.2',
+  version: '2.0.0',
   date: 'Diciembre 2026',
-  title: 'Pangea Video Studio v1.0.2',
+  title: 'Pangea Video Studio v2.0.0 · Cinema Flow',
   thanksTitle: 'Privacidad 100% local · Gracias a la comunidad',
   thanksMessage:
     'Tus videos, audios y ediciones nunca se suben a la red: todo se procesa 100% en tu equipo para proteger tu privacidad. ¡Gracias por impulsar Pangea Video Studio!',
   items: [
     {
-      badge: 'Nuevo v1.0.2',
-      title: 'Nueva interfaz Studio, progreso circular en visor y selector Clásica',
+      badge: 'Nuevo · Audio',
+      title: 'Biblioteca de 20 Sonidos (SFX) 100% locales sin copyright',
       description:
-        'Espacio de trabajo renovado con barra lateral compacta, visor de renderizado con desenfoque e indicador circular, borrado de clips con Supr/Retroceso y botón para alternar con la interfaz Clásica.',
+        'Nueva pestaña Sonidos con vista previa al instante y arrastre directo a canales A1/A2 (Whoosh, Pop, Boom, Riser, Moneda, Glitch, Obturador y más), integrada en una barra deslizable con íconos ampliados.',
     },
     {
-      badge: 'Nuevo v1.0.1',
-      title: 'Exportación multiclip completa, transición Glitch y audio MP3/WAV',
+      badge: 'Nuevo · Texto',
+      title: 'Textos Dinámicos (3 niveles), Contador animado y Plantillas',
       description:
-        'Renderiza toda la línea de tiempo (capas, cortes, transiciones con nuevo efecto Glitch y audios MP3/WAV), cupones de 1 a 12 meses e indicador Pro con tiempo restante, aviso de renovación y detalles por época.',
+        'Arrástralos a cualquier canal de video (V2, V3…) con 8 animaciones, tipografía, color y tamaño por fila, modo Pangea Contador (inicio, meta, prefijo/sufijo) y plantillas guardadas.',
     },
     {
-      badge: 'Nuevo v1.0.0',
-      title: 'Línea de tiempo multiclip por canales (Video y Audio)',
+      badge: 'Nuevo · Animación',
+      title: 'Keyframes de Transformación y Duplicado rápido (Ctrl/Cmd + D)',
       description:
-        'Organiza múltiples videos y pistas de audio en canales independientes (V1, V2, A1, A2…) con controles para bloquear, ocultar y silenciar cada canal.',
+        'Anima escala, posición X/Y y rotación en el tiempo desde el Inspector o directamente en el visor; duplica cualquier clip al instante con Ctrl/Cmd + D y deshaz/rehace cada cambio paso a paso.',
     },
     {
-      badge: 'Medios v1.0.0',
-      title: 'Galería de archivos adjuntos del proyecto',
+      badge: 'Subtítulos',
+      title: '16 estilos Pangea (incluye Titan Pop, Degradado Pro y Sombra 3D)',
       description:
-        'Importa varios videos y audios al proyecto y añádelos directamente a cualquier canal de la línea de tiempo.',
+        'Subtítulos palabra por palabra con vista previa animada, lectura automática de fuentes instaladas en tu equipo, sombra/borde y relleno de fondo personalizables.',
     },
     {
-      badge: 'Proyectos v1.0.0',
-      title: 'Archivo de proyecto local (.pangea)',
+      badge: 'Visual & IA',
+      title: '27 transiciones, 25 efectos GPU, nuevos filtros y Flujo Óptico',
       description:
-        'Guarda y vuelve a abrir tus proyectos con todos sus procesos, canales, cortes, ajustes de color y seguimiento de sujeto.',
+        'Nuevas transiciones (Destello Luz, Cross Zoom, Aperturas H/V, Espiral, Pixelado), filtros cinematográficos, efectos con shader WebGL2, fluidez de voz sutil y reencuadre por sujeto.',
     },
     {
-      badge: 'IA Local v1.0.0',
-      title: 'Seguimiento automático de sujeto en todos los formatos',
+      badge: 'Estudio & Export',
+      title: '6 temas persistentes, peso estimado y planes Mensual / Anual',
       description:
-        'Señala al sujeto en Original, 16:9, 9:16, 4:5 o 1:1 y mantén el encuadre fluido en vista previa y exportación 4K.',
+        'Elige entre 6 temas que se recuerdan al volver, conoce el peso aproximado antes de exportar y disfruta todo el catálogo ilimitado en PRO Anual.',
     },
   ],
 };
 
 const RELEASE_CHANGELOG_EN = {
-  version: '1.0.2',
+  version: '2.0.0',
   date: 'December 2026',
-  title: 'Pangea Video Studio v1.0.2',
+  title: 'Pangea Video Studio v2.0.0 · Cinema Flow',
   thanksTitle: '100% Local Privacy · Thank you to the community',
   thanksMessage:
     'Your videos, audio, and edits are never uploaded to the cloud: everything is processed 100% on your device to protect your privacy. Thank you for supporting Pangea Video Studio!',
   items: [
     {
-      badge: 'New v1.0.2',
-      title: 'New Studio interface, circular viewer progress, and bilingual ES/EN',
+      badge: 'New · Audio',
+      title: '20 Royalty-Free Local Sound Effects (SFX) Library',
       description:
-        'Refreshed workspace with compact sidebar, blurred viewer render overlay with circular progress, Delete/Backspace clip removal, and automatic ES/EN language switching.',
+        'New Sounds tab with instant preview and drag-and-drop onto A1/A2 tracks (Whoosh, Pop, Boom, Riser, Coin, Glitch, Shutter & more) inside a sleek scrollable icon bar.',
     },
     {
-      badge: 'New v1.0.1',
-      title: 'Full multiclip export, Glitch transition, and MP3/WAV audio',
+      badge: 'New · Text',
+      title: '3-Tier Dynamic Texts, Animated Counter & Saved Templates',
       description:
-        'Render the entire timeline (layers, cuts, transitions with new Glitch effect, and MP3/WAV audio), 1–12 month coupons, and Pro indicator with remaining time and renewal notice.',
+        'Drag onto any video track (V2, V3…) with 8 animations, per-row font/color/size controls, Pangea Counter mode (start, target, prefix/suffix), and reusable templates.',
     },
     {
-      badge: 'New v1.0.0',
-      title: 'Multi-track timeline by channels (Video & Audio)',
+      badge: 'New · Motion',
+      title: 'Transform Keyframes & Quick Duplicate (Ctrl/Cmd + D)',
       description:
-        'Organize multiple video and audio tracks in independent channels (V1, V2, A1, A2…) with lock, hide, and mute controls per channel.',
+        'Animate scale, X/Y position, and rotation over time from the Inspector or directly on the stage; duplicate any clip instantly with Ctrl/Cmd + D with step-by-step undo/redo.',
     },
     {
-      badge: 'Media v1.0.0',
-      title: 'Project media attachments gallery',
+      badge: 'Subtitles',
+      title: '16 Pangea styles (Titan Pop, Gradient Pro, 3D Shadow & more)',
       description:
-        'Import multiple videos and audio files into the project and add them directly to any timeline channel.',
+        'Word-by-word dynamic subtitles with hover preview, automatic local system font detection, customizable shadow/stroke, and background fill.',
     },
     {
-      badge: 'Projects v1.0.0',
-      title: 'Local project file (.pangea)',
+      badge: 'Visuals & AI',
+      title: '27 transitions, 25 GPU effects, new filters & Optical Flow',
       description:
-        'Save and reopen your projects with all edits, channels, cuts, color adjustments, and subject tracking.',
+        'New transitions (Light Flash, Cross Zoom, Split H/V, Swirl, Pixel Fade), cinema color filters, WebGL2 effects, subtle voice speed flow, and subject reframing.',
     },
     {
-      badge: 'Local AI v1.0.0',
-      title: 'Automatic subject tracking in all aspect ratios',
+      badge: 'Studio & Export',
+      title: '6 saved themes, export size estimate & Monthly / Annual tiers',
       description:
-        'Point to a subject in Original, 16:9, 9:16, 4:5, or 1:1 and keep smooth framing in preview and 4K export.',
+        'Switch between 6 persistent UI themes, preview estimated export file size before rendering, and unlock the full studio catalog with PRO Annual.',
     },
   ],
 };
