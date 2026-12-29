@@ -6,26 +6,30 @@ export function isWebCodecsSupported() {
   return typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 }
 
-async function pickH264Config(width, height, bitrate, fps) {
+async function pickH264Config(width, height, bitrate, fps, preferHardware = true) {
   const candidates =
     Math.max(width, height) >= 2560
       ? ['avc1.640033', 'avc1.4d0033', 'avc1.420033', 'avc1.640032', 'avc1.64002a']
       : ['avc1.64002a', 'avc1.4d002a', 'avc1.42002a', 'avc1.42001f'];
 
-  for (const codec of candidates) {
-    const config = {
-      codec,
-      width,
-      height,
-      bitrate,
-      framerate: fps,
-      avc: { format: 'avc' },
-    };
-    try {
-      const support = await VideoEncoder.isConfigSupported(config);
-      if (support?.supported) return support.config || config;
-    } catch {
-      // Try next profile
+  const hwModes = preferHardware ? ['prefer-hardware', 'no-preference'] : ['no-preference'];
+  for (const hardwareAcceleration of hwModes) {
+    for (const codec of candidates) {
+      const config = {
+        codec,
+        width,
+        height,
+        bitrate,
+        framerate: fps,
+        hardwareAcceleration,
+        avc: { format: 'avc' },
+      };
+      try {
+        const support = await VideoEncoder.isConfigSupported(config);
+        if (support?.supported) return support.config || config;
+      } catch {
+        // Try next profile
+      }
     }
   }
   return null;
@@ -327,6 +331,9 @@ export async function exportTimelineWithWebCodecs({
   fps = 30,
   totalDuration,
   useNeural = false,
+  preferHardware = true,
+  keyframeInterval = null,
+  fastStart = true,
   activeLut = null,
   renderTimelineFrame,
   mixedAudio = null,
@@ -344,7 +351,7 @@ export async function exportTimelineWithWebCodecs({
     engineInfo = getNeuralEngineStatus();
   }
 
-  const videoConfig = await pickH264Config(width, height, bitrate, fps);
+  const videoConfig = await pickH264Config(width, height, bitrate, fps, preferHardware);
   if (!videoConfig) {
     throw new Error(`El codificador H.264 del equipo no soporta ${width}×${height}`);
   }
@@ -363,6 +370,22 @@ export async function exportTimelineWithWebCodecs({
   try {
     const span = Math.max(0.1, Number(totalDuration) || 0.1);
     const totalFrames = Math.max(1, Math.round(span * fps));
+    const kfStride = Math.max(1, Number(keyframeInterval) || fps * 2);
+
+    let canEncodeAudio = Boolean(mixedAudio && typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined');
+    if (canEncodeAudio) {
+      try {
+        const aSupport = await AudioEncoder.isConfigSupported({
+          codec: 'mp4a.40.2',
+          sampleRate: mixedAudio.sampleRate,
+          numberOfChannels: mixedAudio.channels,
+          bitrate: 192_000,
+        });
+        canEncodeAudio = Boolean(aSupport?.supported);
+      } catch {
+        canEncodeAudio = false;
+      }
+    }
 
     const target = new ArrayBufferTarget();
     const muxer = new Muxer({
@@ -372,14 +395,14 @@ export async function exportTimelineWithWebCodecs({
         width,
         height,
       },
-      audio: mixedAudio
+      audio: canEncodeAudio
         ? {
             codec: 'aac',
             sampleRate: mixedAudio.sampleRate,
             numberOfChannels: mixedAudio.channels,
           }
         : undefined,
-      fastStart: 'in-memory',
+      fastStart: fastStart ? 'in-memory' : false,
       firstTimestampBehavior: 'offset',
     });
 
@@ -392,7 +415,7 @@ export async function exportTimelineWithWebCodecs({
     });
     videoEncoder.configure(videoConfig);
 
-    if (mixedAudio) {
+    if (canEncodeAudio) {
       audioEncoder = new AudioEncoder({
         output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
         error: () => {},
@@ -447,7 +470,7 @@ export async function exportTimelineWithWebCodecs({
         timestamp: i * frameDurationUs,
         duration: frameDurationUs,
       });
-      videoEncoder.encode(vf, { keyFrame: i % (fps * 2) === 0 });
+      videoEncoder.encode(vf, { keyFrame: i % kfStride === 0 });
       vf.close();
 
       const progressStride = Math.max(10, Math.round(totalFrames / 60));

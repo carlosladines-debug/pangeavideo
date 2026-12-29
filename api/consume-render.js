@@ -7,6 +7,7 @@ import {
   extractDeviceId,
   getMaxConcurrentDevices,
   handleCorsPreflight,
+  isTesterUser,
 } from './_lib/supabase-admin.js';
 
 export async function OPTIONS(request) {
@@ -22,6 +23,19 @@ export async function POST(request) {
       return Response.json(
         { error: error || 'Debes iniciar sesión para exportar' },
         { status: 401, headers }
+      );
+    }
+
+    if (isTesterUser(user)) {
+      metric('renders.consumed', 1, { outcome: 'tester_allowed' });
+      return Response.json(
+        {
+          allowed: true,
+          isPro: true,
+          isTester: true,
+          freeRendersRemaining: 999,
+        },
+        { headers }
       );
     }
 

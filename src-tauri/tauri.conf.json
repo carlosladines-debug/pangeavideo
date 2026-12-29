@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Pangea Video Studio",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "identifier": "com.pangea.videostudio",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: https://asset.localhost; media-src 'self' blob: data: asset: https://asset.localhost; connect-src 'self' blob: data: ipc: http://ipc.localhost https://ipc.localhost https://*.supabase.co https://pangeavideo.vercel.app https://*.vercel.app; object-src 'none'; base-uri 'self'"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: https://asset.localhost; media-src 'self' blob: data: asset: https://asset.localhost; connect-src 'self' blob: data: ipc: http://ipc.localhost https://ipc.localhost https://*.supabase.co https://pangeavideo.vercel.app https://*.vercel.app https://huggingface.co https://*.huggingface.co https://cdn-lfs.hf.co https://cdn-lfs-us-1.hf.co; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {

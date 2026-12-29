@@ -1,5 +1,5 @@
 import { metric } from '@vercel/functions';
-import { getSupabaseAdmin, verifyPolarWebhookSignature } from './_lib/supabase-admin.js';
+import { computeStackedPeriodEnd, getSupabaseAdmin, verifyPolarWebhookSignature } from './_lib/supabase-admin.js';
 
 export async function POST(request) {
   const startedAt = performance.now();
@@ -64,15 +64,30 @@ export async function POST(request) {
     if (activeEvents.has(eventType)) {
       const status = data.status === 'canceled' ? 'canceled' : data.status === 'past_due' ? 'past_due' : 'active';
       const fallbackDays = isAnnual ? 365 : 30;
-      const resolvedPeriodEnd =
+      const newPlan = status === 'active' ? (isAnnual ? 'pro_annual' : 'pro_monthly') : 'free';
+      const rawPeriodEnd =
         data.current_period_end ||
         data.subscription?.current_period_end ||
         data.ends_at ||
         (status === 'active' ? new Date(Date.now() + fallbackDays * 86_400_000).toISOString() : null);
+      const { data: prevProf } = await admin
+        .from('profiles')
+        .select('plan, current_period_end')
+        .eq('id', targetId)
+        .maybeSingle();
+      const resolvedPeriodEnd =
+        status === 'active'
+          ? computeStackedPeriodEnd({
+              existingPlan: prevProf?.plan || 'free',
+              existingPeriodEnd: prevProf?.current_period_end || null,
+              newPlan,
+              incomingPeriodEnd: rawPeriodEnd,
+            })
+          : rawPeriodEnd;
       await admin
         .from('profiles')
         .update({
-          plan: status === 'active' ? (isAnnual ? 'pro_annual' : 'pro_monthly') : 'free',
+          plan: newPlan,
           subscription_status: status,
           polar_customer_id: data.customer_id || data.customer?.id || null,
           polar_subscription_id: data.subscription_id || data.id || null,

@@ -47,7 +47,8 @@ export function computeTargetDimensions(
   if (resolutionSetting === 'source') {
     baseShortSide = Math.min(videoWidth, videoHeight);
   } else {
-    baseShortSide = Number(resolutionSetting);
+    const parsedRes = Number(resolutionSetting);
+    baseShortSide = Number.isFinite(parsedRes) && parsedRes > 0 ? parsedRes : Math.min(videoWidth, videoHeight);
   }
 
   let rawWidth;

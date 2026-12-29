@@ -359,8 +359,8 @@ vec2 mapReframeUv(vec2 outUv, out bool isBackground) {
   bool hasManualReframe = abs(u_reframeX) > 0.001 || abs(u_reframeY) > 0.001 || abs(u_reframeZoom - 1.0) > 0.005;
   if (ratioDiff < 0.015 && !hasManualReframe) return outUv;
 
-  if (u_fitMode == 1) {
-    // Contain inside target frame; outside area uses blurred background
+  if (u_fitMode == 1 || u_fitMode == 2) {
+    // Contain inside target frame (1 = blurred background, 2 = clean original aspect ratio with no crop)
     vec2 uv = outUv;
     if (u_srcAspect > u_aspect) {
       float scaleY = u_srcAspect / u_aspect;
@@ -368,6 +368,10 @@ vec2 mapReframeUv(vec2 outUv, out bool isBackground) {
     } else {
       float scaleX = u_aspect / u_srcAspect;
       uv.x = (outUv.x - 0.5) * scaleX + 0.5;
+    }
+    if (u_fitMode == 2) {
+      // Return raw uv; main() outputs transparent/black outside [0,1] without cropping
+      return uv;
     }
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
       isBackground = true;
@@ -761,6 +765,115 @@ void main() {
     float breath = (sin(u_time * 2.4) * 0.5 + 0.5) * ef;
     float dist = length(v_uv - 0.5);
     color *= 1.0 - smoothstep(0.22, 0.82, dist) * breath * 0.48;
+  } else if (u_effectMode == 10 && ef > 0.005) {
+    // Retro DV camcorder (clearly visible even when paused)
+    float scan = sin(gl_FragCoord.y * 1.5 + u_time * 8.0) * 0.5 + 0.5;
+    float shift = 0.011 * ef;
+    color.r = mix(color.r, sampleClamped(uv + vec2(shift, 0.0)).r, 0.85);
+    color.b = mix(color.b, sampleClamped(uv - vec2(shift, 0.0)).b, 0.85);
+    color = mix(color, color * vec3(1.06, 1.02, 0.86), 0.55 * ef);
+    color *= mix(0.84, 1.05, scan);
+    color = clamp(color + vec3(0.04, 0.025, 0.0) * ef, 0.0, 1.0);
+  } else if (u_effectMode == 11 && ef > 0.005) {
+    // Chromatic RGB radial split (baseline visible even at t=0 + rhythmic pulse)
+    vec2 dir = uv - 0.5;
+    float p = (0.45 + 0.55 * (sin(u_time * 5.0) * 0.5 + 0.5)) * 0.036 * ef;
+    color.r = mix(color.r, sampleClamped(uv + dir * p).r, 0.92);
+    color.b = mix(color.b, sampleClamped(uv - dir * p).b, 0.92);
+  } else if (u_effectMode == 12 && ef > 0.005) {
+    // Strobe Beat (baseline club contrast + rhythmic beat flash)
+    float beat = pow(max(0.0, sin(u_time * 6.28318 * 1.8 + 0.85)), 4.0);
+    float baseBoost = 0.35 + beat * 0.65;
+    color = clamp((color - 0.5) * (1.0 + baseBoost * 0.65 * ef) + 0.5 + beat * 0.22 * ef, 0.0, 1.0);
+  } else if (u_effectMode == 13 && ef > 0.005) {
+    // Soft Blur dreamy edge softness
+    vec3 soft = (sampleBlur8(uv, 7.5 * ef) + sampleBlur8(uv, 14.0 * ef)) * 0.5;
+    float edgeMask = smoothstep(0.08, 0.62, length(v_uv - 0.5));
+    color = mix(color, soft, clamp((0.25 + edgeMask * 0.75) * ef, 0.0, 0.94));
+  } else if (u_effectMode == 14 && ef > 0.005) {
+    // Prisma Espejo symmetric border reflection
+    vec2 centered = uv - 0.5;
+    vec2 mUv = vec2(abs(centered.x), centered.y);
+    vec3 mirrorCol = sampleClamped(vec2(0.5) - mUv * 0.85);
+    float rim = smoothstep(0.18, 0.52, length(v_uv - 0.5));
+    color = mix(color, mirrorCol, clamp(rim * 0.82 * ef, 0.0, 0.9));
+  } else if (u_effectMode == 15 && ef > 0.005) {
+    // VHS Glitch horizontal tracking bands + chromatic bleed
+    float band = sin(v_uv.y * 22.0 + u_time * 9.0) * sin(v_uv.y * 7.0 - u_time * 4.5);
+    float tear = smoothstep(0.55, 0.95, abs(band)) * 0.032 * ef;
+    vec2 vhsUv = vec2(clamp(uv.x + tear * sign(band), 0.0, 1.0), uv.y);
+    vec3 vhsCol = sampleClamped(vhsUv);
+    vhsCol.r = sampleClamped(vhsUv + vec2(0.012 * ef, 0.0)).r;
+    vhsCol.b = sampleClamped(vhsUv - vec2(0.012 * ef, 0.0)).b;
+    float lineNoise = (hash12(vec2(floor(gl_FragCoord.y * 0.5), floor(u_time * 24.0))) - 0.5) * 0.14 * ef;
+    color = clamp(mix(color, vhsCol, 0.88) + vec3(lineNoise), 0.0, 1.0);
+  } else if (u_effectMode == 16 && ef > 0.005) {
+    // Destellos / Dream Sparkle on bright areas
+    vec3 star = sampleStarburst4(uv);
+    float twinkle = 0.72 + 0.28 * sin(u_time * 6.0 + v_uv.x * 12.0);
+    color = 1.0 - (1.0 - color) * (1.0 - clamp(star * (0.75 + ef * 0.9) * twinkle, 0.0, 0.92));
+  } else if (u_effectMode == 17 && ef > 0.005) {
+    // Barras Cine 2.39:1 letterbox + film contrast
+    float barH = 0.115 * ef;
+    color = clamp((color - 0.5) * (1.0 + 0.16 * ef) + 0.5, 0.0, 1.0);
+    if (v_uv.y < barH || v_uv.y > 1.0 - barH) {
+      color = vec3(0.0);
+    }
+  } else if (u_effectMode == 18 && ef > 0.005) {
+    // Térmico infrared heat-map
+    float lum = luma709(color);
+    vec3 therm = lum < 0.25
+      ? mix(vec3(0.06, 0.02, 0.28), vec3(0.45, 0.0, 0.65), lum / 0.25)
+      : lum < 0.55
+        ? mix(vec3(0.45, 0.0, 0.65), vec3(0.95, 0.25, 0.05), (lum - 0.25) / 0.30)
+        : lum < 0.82
+          ? mix(vec3(0.95, 0.25, 0.05), vec3(1.0, 0.88, 0.15), (lum - 0.55) / 0.27)
+          : mix(vec3(1.0, 0.88, 0.15), vec3(1.0, 1.0, 1.0), (lum - 0.82) / 0.18);
+    color = mix(color, therm, clamp(ef * 1.05, 0.0, 1.0));
+  } else if (u_effectMode == 19 && ef > 0.005) {
+    // Espejo 4x full 4-quadrant kaleidoscope
+    vec2 kUv = abs(fract(uv * 2.0) - 0.5) * 2.0;
+    vec3 kCol = sampleClamped(kUv);
+    color = mix(color, kCol, clamp(ef * 1.15, 0.0, 1.0));
+  } else if (u_effectMode == 20 && ef > 0.005) {
+    // Estela Glow radial motion blur + bloom
+    vec2 dir = (uv - 0.5) * 0.038 * ef;
+    vec3 trail = (
+      sampleClamped(uv - dir * 0.25) +
+      sampleClamped(uv - dir * 0.55) +
+      sampleClamped(uv - dir * 0.85) +
+      sampleClamped(uv + dir * 0.35)
+    ) * 0.25;
+    float h = smoothstep(0.45, 0.95, luma709(trail));
+    color = mix(color, trail, 0.72 * ef);
+    color = 1.0 - (1.0 - color) * (1.0 - trail * h * ef * 0.55);
+  } else if (u_effectMode == 21 && ef > 0.005) {
+    // Escáner Neón: animated horizontal cyan/magenta scan beam
+    float beamPos = fract(u_time * 0.38);
+    float dist = abs(uv.y - beamPos);
+    float beam = exp(-dist * 26.0) * ef;
+    vec3 beamCol = mix(vec3(0.1, 0.85, 1.0), vec3(0.95, 0.25, 0.75), uv.x);
+    color += beamCol * beam * 0.65;
+  } else if (u_effectMode == 22 && ef > 0.005) {
+    // Sueño Ámbar: warm golden dreamy bloom
+    vec3 b = (sampleClamped(uv + vec2(0.004, 0.003)) + sampleClamped(uv - vec2(0.004, 0.003))) * 0.5;
+    float hi = smoothstep(0.42, 0.95, luma709(b));
+    color += vec3(1.0, 0.68, 0.24) * hi * ef * 0.42;
+  } else if (u_effectMode == 23 && ef > 0.005) {
+    // Rejilla Cyber: subtle futuristic grid overlay
+    float gx = smoothstep(0.94, 1.0, abs(sin(uv.x * 48.0)));
+    float gy = smoothstep(0.94, 1.0, abs(sin(uv.y * 28.0 + u_time * 0.8)));
+    color += vec3(0.15, 0.88, 0.95) * max(gx, gy) * ef * 0.28;
+  } else if (u_effectMode == 24 && ef > 0.005) {
+    // Halo Anamórfico: horizontal flare streak across highlights
+    vec3 streak = (
+      sampleClamped(uv + vec2(0.015, 0.0)) +
+      sampleClamped(uv - vec2(0.015, 0.0)) +
+      sampleClamped(uv + vec2(0.032, 0.0)) +
+      sampleClamped(uv - vec2(0.032, 0.0))
+    ) * 0.25;
+    float h = smoothstep(0.62, 0.98, luma709(streak));
+    color += vec3(0.35, 0.72, 1.0) * h * ef * 0.52;
   }
 
   // Vignette (plus subtle optical falloff for wide, fisheye, vintage glass, cine35, macro)
@@ -809,6 +922,21 @@ const EFFECT_MODE_MAP = {
   crtRetro: 7,
   flashBeat: 8,
   vignettePulse: 9,
+  retroDv: 10,
+  chromaticPulse: 11,
+  strobeBeat: 12,
+  softBlur: 13,
+  kaleidoscope: 14,
+  vhsGlitch: 15,
+  dreamSparkle: 16,
+  cinemaBars: 17,
+  thermalVision: 18,
+  mirrorSplit: 19,
+  motionBlur: 20,
+  neonScan: 21,
+  amberDream: 22,
+  cyberGrid: 23,
+  cineHalo: 24,
 };
 
 function compileShader(gl, type, source) {
@@ -961,20 +1089,25 @@ function createWebGL2Engine(canvas) {
       ? gl.getParameter(rendererDebug.UNMASKED_RENDERER_WEBGL)
       : 'WebGL2 GPU';
 
+    let lastLutRef = null;
+
     return {
       backend: 'webgl2',
       gpuLabel,
       setLut(parsedLut) {
+        const nextRef = parsedLut && parsedLut.size && parsedLut.data ? parsedLut : null;
+        if (nextRef === lastLutRef) return;
+        lastLutRef = nextRef;
         gl.bindTexture(gl.TEXTURE_3D, lutTexture);
-        if (!parsedLut || !parsedLut.size || !parsedLut.data) {
+        if (!nextRef) {
           activeLutSize = 0;
           gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 2, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, identityLut);
           return;
         }
-        const s = parsedLut.size;
+        const s = nextRef.size;
         activeLutSize = s;
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, s, s, s, 0, gl.RGBA, gl.UNSIGNED_BYTE, parsedLut.data);
+        gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, s, s, s, 0, gl.RGBA, gl.UNSIGNED_BYTE, nextRef.data);
       },
       render(source, state, timeSec = 0, options = {}) {
         const width = canvas.width;
@@ -1040,7 +1173,10 @@ function createWebGL2Engine(canvas) {
         const activeReframeY = tracked ? tracked.reframeY : (effective.reframeY || 0);
         const activeReframeZoom = tracked ? tracked.reframeZoom : (effective.reframeZoom || 100);
 
-        gl.uniform1i(uniforms.u_fitMode, effective.fitMode === 'blur' ? 1 : 0);
+        gl.uniform1i(
+          uniforms.u_fitMode,
+          effective.fitMode === 'blur' ? 1 : effective.fitMode === 'contain' ? 2 : 0
+        );
         gl.uniform1f(uniforms.u_reframeX, activeReframeX / 100);
         gl.uniform1f(uniforms.u_reframeY, activeReframeY / 100);
         gl.uniform1f(uniforms.u_reframeZoom, Math.max(0.3, activeReframeZoom / 100));

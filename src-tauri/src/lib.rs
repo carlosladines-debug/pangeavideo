@@ -1,4 +1,8 @@
 use serde::{Deserialize, Serialize};
+use tauri::{
+    menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
+    Emitter,
+};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -480,6 +484,79 @@ fn transcode_export_session(options: TranscodeOptions) -> Result<TranscodeResult
 }
 
 #[tauri::command]
+async fn transcode_proxy_session(session_id: String, max_dim: Option<u32>) -> Result<tauri::ipc::Response, String> {
+    let input_path = session_temp_path(&session_id)?;
+    if !input_path.exists() {
+        return Err("No existe el archivo temporal de la sesión".to_string());
+    }
+    let ffmpeg = resolve_ffmpeg_path().ok_or_else(|| {
+        let _ = fs::remove_file(&input_path);
+        "FFmpeg no está disponible en este equipo".to_string()
+    })?;
+
+    let dim = max_dim.unwrap_or(720).clamp(360, 1080);
+    let output_path = std::env::temp_dir().join(format!("pangea_proxy_{}.mp4", session_id));
+    let scale_filter = format!(
+        "scale=w={dim}:h={dim}:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2"
+    );
+    let in_str = input_path.to_string_lossy().into_owned();
+    let out_str = output_path.to_string_lossy().into_owned();
+
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let output = Command::new(&ffmpeg)
+            .args([
+                "-y",
+                "-i",
+                &in_str,
+                "-vf",
+                &scale_filter,
+                "-an",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-tune",
+                "zerolatency",
+                "-g",
+                "1",
+                "-bf",
+                "0",
+                "-crf",
+                "24",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                &out_str,
+            ])
+            .output();
+        let _ = fs::remove_file(&input_path);
+        let output = output.map_err(|e| format!("Error al ejecutar FFmpeg: {e}"))?;
+        if !output.status.success() {
+            let _ = fs::remove_file(&output_path);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let tail: String = stderr
+                .lines()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(" | ");
+            return Err(format!("FFmpeg falló al generar proxy: {tail}"));
+        }
+        let bytes = fs::read(&output_path).map_err(|e| format!("Error al leer proxy: {e}"))?;
+        let _ = fs::remove_file(&output_path);
+        Ok(bytes)
+    })
+    .await
+    .map_err(|e| format!("Error de tarea proxy: {e}"))??;
+
+    Ok(tauri::ipc::Response::new(res))
+}
+
+#[tauri::command]
 fn restart_app(app: tauri::AppHandle) {
     app.restart();
 }
@@ -487,6 +564,103 @@ fn restart_app(app: tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            let new_proj = MenuItemBuilder::with_id("menu_new_project", "Nuevo proyecto").accelerator("CmdOrCtrl+N").build(app)?;
+            let import_media = MenuItemBuilder::with_id("menu_import_media", "Importar medios…").accelerator("CmdOrCtrl+I").build(app)?;
+            let open_pangea = MenuItemBuilder::with_id("menu_open_pangea", "Abrir proyecto (.pangea)…").accelerator("CmdOrCtrl+O").build(app)?;
+            let save_pangea = MenuItemBuilder::with_id("menu_save_pangea", "Guardar proyecto (.pangea)").accelerator("CmdOrCtrl+S").build(app)?;
+            let export_vid = MenuItemBuilder::with_id("menu_export", "Exportar video…").accelerator("CmdOrCtrl+E").build(app)?;
+
+            let file_menu = SubmenuBuilder::new(app, "Archivo")
+                .item(&new_proj)
+                .item(&import_media)
+                .separator()
+                .item(&open_pangea)
+                .item(&save_pangea)
+                .separator()
+                .item(&export_vid)
+                .build()?;
+
+            let undo_item = MenuItemBuilder::with_id("menu_undo", "Deshacer").build(app)?;
+            let redo_item = MenuItemBuilder::with_id("menu_redo", "Rehacer").build(app)?;
+            let split_item = MenuItemBuilder::with_id("menu_split", "Dividir clip en cabezal").build(app)?;
+            let dup_item = MenuItemBuilder::with_id("menu_duplicate", "Duplicar clip").build(app)?;
+            let del_item = MenuItemBuilder::with_id("menu_delete", "Eliminar clip").build(app)?;
+
+            let edit_menu = SubmenuBuilder::new(app, "Edición")
+                .item(&undo_item)
+                .item(&redo_item)
+                .separator()
+                .item(&split_item)
+                .item(&dup_item)
+                .item(&del_item)
+                .build()?;
+
+            let tl_master = MenuItemBuilder::with_id("menu_tl_master", "Línea de tiempo Master").build(app)?;
+            let tl_kf = MenuItemBuilder::with_id("menu_tl_keyframes", "Editor de Keyframes y Curvas").build(app)?;
+            let zoom_in = MenuItemBuilder::with_id("menu_zoom_in", "Acercar zoom").build(app)?;
+            let zoom_out = MenuItemBuilder::with_id("menu_zoom_out", "Alejar zoom").build(app)?;
+
+            let timeline_menu = SubmenuBuilder::new(app, "Línea de tiempo")
+                .item(&tl_master)
+                .item(&tl_kf)
+                .separator()
+                .item(&zoom_in)
+                .item(&zoom_out)
+                .build()?;
+
+            let asp_16_9 = MenuItemBuilder::with_id("menu_aspect_16_9", "Horizontal 16:9").build(app)?;
+            let asp_9_16 = MenuItemBuilder::with_id("menu_aspect_9_16", "Vertical 9:16 (Reel)").build(app)?;
+            let asp_1_1 = MenuItemBuilder::with_id("menu_aspect_1_1", "Cuadrado 1:1").build(app)?;
+            let guides_item = MenuItemBuilder::with_id("menu_guides", "Alternar guías seguras").build(app)?;
+
+            let view_menu = SubmenuBuilder::new(app, "Vista")
+                .item(&asp_16_9)
+                .item(&asp_9_16)
+                .item(&asp_1_1)
+                .separator()
+                .item(&guides_item)
+                .build()?;
+
+            let shortcuts_item = MenuItemBuilder::with_id("menu_shortcuts", "Atajos de teclado").build(app)?;
+            let whats_new_item = MenuItemBuilder::with_id("menu_whats_new", "Novedades v2.0.0").build(app)?;
+
+            let help_menu = SubmenuBuilder::new(app, "Ayuda")
+                .item(&shortcuts_item)
+                .item(&whats_new_item)
+                .build()?;
+
+            let mut menu_builder = MenuBuilder::new(app);
+            #[cfg(target_os = "macos")]
+            {
+                let app_menu = SubmenuBuilder::new(app, "Pangea Video Studio")
+                    .item(&PredefinedMenuItem::about(app, Some("Acerca de Pangea Video Studio"), None)?)
+                    .separator()
+                    .item(&PredefinedMenuItem::services(app, None)?)
+                    .separator()
+                    .item(&PredefinedMenuItem::hide(app, None)?)
+                    .item(&PredefinedMenuItem::hide_others(app, None)?)
+                    .item(&PredefinedMenuItem::show_all(app, None)?)
+                    .separator()
+                    .item(&PredefinedMenuItem::quit(app, Some("Salir"))?)
+                    .build()?;
+                menu_builder = menu_builder.item(&app_menu);
+            }
+
+            let menu = menu_builder
+                .item(&file_menu)
+                .item(&edit_menu)
+                .item(&timeline_menu)
+                .item(&view_menu)
+                .item(&help_menu)
+                .build()?;
+
+            app.set_menu(menu)?;
+            app.on_menu_event(|app_handle, event| {
+                let _ = app_handle.emit("pangea-menu", event.id().as_ref());
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             ffmpeg_available,
             check_startup_dependencies,
@@ -496,6 +670,7 @@ pub fn run() {
             begin_export_session,
             append_export_chunk,
             transcode_export_session,
+            transcode_proxy_session,
             cancel_export_session
         ])
         .run(tauri::generate_context!())

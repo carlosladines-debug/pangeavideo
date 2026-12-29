@@ -111,6 +111,7 @@ import {
   createMissingMediaAsset,
   formatBytes,
   isAudioFile,
+  isImageFile,
   isVideoFile,
   probeMediaAsset,
 } from './media-library.js';
@@ -121,6 +122,20 @@ import {
   mapPreviewUvToSourceUv,
   trackSubjectAcrossVideo,
 } from './subject-frame.js';
+import {
+  analyzePcmSpeechRanges,
+  attachRnnoiseFilterChain,
+  decodeAudioUrlToMonoPcm,
+} from './ai-audio-tools.js';
+import {
+  analyzeClipMotion,
+  detectVideoScenes,
+  interpolateStabilization,
+} from './ai-video-tools.js';
+import {
+  buildSubtitleBlocks,
+  drawSubtitleOverlay,
+} from './subtitles.js';
 
 const THEME_KEY = 'pangea_ui_theme_v1';
 const $ = (id) => document.getElementById(id);
@@ -2176,7 +2191,13 @@ function renderMediaLibrary() {
     toast('Secuencia Master activa en el visor');
   });
   list.appendChild(masterCard);
-  mediaAssets.forEach((asset) => {
+  const mediaQuery = ($('mediaSearchInput')?.value || '').trim().toLowerCase();
+  const filteredAssets = mediaAssets.filter((a) => {
+    if (activeMediaKindFilter !== 'all' && a.kind !== activeMediaKindFilter) return false;
+    if (mediaQuery && !String(a.name || '').toLowerCase().includes(mediaQuery)) return false;
+    return true;
+  });
+  filteredAssets.forEach((asset) => {
     const card = document.createElement('div');
     card.className = `media-asset-card${asset.status === 'missing' ? ' missing' : ''}`;
     card.draggable = asset.status !== 'missing';
@@ -2291,9 +2312,9 @@ function addAssetToTimeline(asset) {
 }
 
 async function addMediaFiles(fileList) {
-  const files = Array.from(fileList || []).filter((f) => isVideoFile(f) || isAudioFile(f));
+  const files = Array.from(fileList || []).filter((f) => isVideoFile(f) || isAudioFile(f) || isImageFile(f));
   if (!files.length) {
-    toast('Selecciona archivos de video o audio válidos');
+    toast('Selecciona archivos de video, audio o imagen (JPG/PNG/WEBP) válidos');
     return;
   }
   let addedCount = 0;
@@ -4884,12 +4905,21 @@ function getTimelineExportHooks() {
 
       const needsWatermark = !billing.getState()?.isPro;
       let resultCanvas = overlapping.length > 1 || usedCompositeForTrans ? exportCompositeCanvas : outCanvas;
-      if (needsWatermark && compCtx) {
+      const hasActiveSubs = Array.isArray(activeSubtitleBlocks) && activeSubtitleBlocks.length > 0;
+      if ((needsWatermark || hasActiveSubs) && compCtx) {
         if (resultCanvas !== exportCompositeCanvas) {
           compCtx.drawImage(outCanvas, 0, 0, exportCompositeCanvas.width, exportCompositeCanvas.height);
           resultCanvas = exportCompositeCanvas;
         }
-        drawTrialWatermark(compCtx, exportCompositeCanvas.width, exportCompositeCanvas.height);
+        if (hasActiveSubs) {
+          drawSubtitleOverlay(compCtx, exportCompositeCanvas.width, exportCompositeCanvas.height, activeSubtitleBlocks, tSec, {
+            position: activeSubtitlePos,
+            fontFamily: $('subsFontFamily')?.value || 'system-ui, sans-serif',
+          });
+        }
+        if (needsWatermark) {
+          drawTrialWatermark(compCtx, exportCompositeCanvas.width, exportCompositeCanvas.height);
+        }
       }
       return resultCanvas;
     },
@@ -7532,7 +7562,393 @@ applyTranslations(document, getCurrentLanguage());
     setTimeout(() => splash.classList.add('hidden'), 360);
   }, 1260);
 })();
+$('reelViewBtn')?.addEventListener('click', () => {
+  const active = document.body.classList.toggle('reel-view');
+  const btn = $('reelViewBtn');
+  if (btn) {
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+  requestAnimationFrame(() => {
+    positionOverlays();
+    requestRender();
+  });
+});
+
 let langSwitchTimer = null;
+// === V2.0.0 Lab Features (Cinema Flow 3-column shell, local testing only) ===
+document.querySelectorAll('.lib-tab[data-lib-jump]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.lib-tab[data-lib-jump]').forEach((b) => b.classList.toggle('active', b === btn));
+    const target = btn.dataset.libJump;
+    if (target === 'media') {
+      $('mediaSearchInput')?.focus();
+      return;
+    }
+    if (target === 'ai-subs') {
+      document.querySelector('.tabs .tab[data-tab="ai"]')?.click();
+      $('analyzeSubsBtn')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    document.querySelector(`.tabs .tab[data-tab="${target}"]`)?.click();
+  });
+});
+
+let activeMediaKindFilter = 'all';
+$('mediaFilterPills')?.querySelectorAll('[data-media-filter]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeMediaKindFilter = btn.dataset.mediaFilter || 'all';
+    $('mediaFilterPills').querySelectorAll('[data-media-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+    renderMediaLibrary();
+  });
+});
+
+$('focusModeBtn')?.addEventListener('click', () => {
+  if (document.body.classList.contains('reel-view')) return;
+  const active = document.body.classList.toggle('focus-mode');
+  const btn = $('focusModeBtn');
+  if (btn) {
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+  requestAnimationFrame(() => {
+    positionOverlays();
+    requestRender();
+  });
+});
+
+$('mediaSearchInput')?.addEventListener('input', () => renderMediaLibrary());
+
+$('isoDenoise')?.addEventListener('input', () => {
+  if ($('isoDenoiseValue')) $('isoDenoiseValue').textContent = `${$('isoDenoise').value}%`;
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (clip) {
+    clip.isoDenoise = Number($('isoDenoise').value);
+  }
+  requestRender();
+});
+
+let selectedStabMode = 'perspective';
+$('stabModeRow')?.querySelectorAll('[data-stab-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedStabMode = btn.dataset.stabMode || 'perspective';
+    $('stabModeRow').querySelectorAll('[data-stab-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
+
+$('stabStrength')?.addEventListener('input', () => {
+  if ($('stabStrengthValue')) $('stabStrengthValue').textContent = `${$('stabStrength').value}%`;
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (clip) clip.stabStrength = Number($('stabStrength').value);
+});
+
+$('analyzeStabBtn')?.addEventListener('click', async () => {
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (!clip || clip.mediaKind === 'audio' || !clip.url) {
+    toast('Selecciona un clip de video primero');
+    return;
+  }
+  const statusEl = $('stabStatusLabel');
+  if (statusEl) statusEl.textContent = 'Analizando movimiento cuadro por cuadro…';
+  try {
+    const probeVid = document.createElement('video');
+    probeVid.muted = true;
+    probeVid.playsInline = true;
+    probeVid.src = clip.url;
+    await new Promise((r) => probeVid.addEventListener('loadedmetadata', r, { once: true }));
+    const startSec = clip.inPoint || 0;
+    const endSec = Math.min(probeVid.duration || startSec + getClipSpan(clip), startSec + getClipSpan(clip));
+    const track = await analyzeClipMotion(probeVid, startSec, endSec, {
+      mode: selectedStabMode,
+      onProgress: (p) => {
+        if (statusEl) statusEl.textContent = `Analizando movimiento ${Math.round(p * 100)}%…`;
+      },
+    });
+    clip.stabilized = true;
+    clip.stabMode = selectedStabMode;
+    clip.stabilizationTrack = track;
+    if ($('stabStrength') && Number($('stabStrength').value) === 0) {
+      $('stabStrength').value = '55';
+      if ($('stabStrengthValue')) $('stabStrengthValue').textContent = '55%';
+      clip.stabStrength = 55;
+    }
+    if (statusEl) statusEl.textContent = `Estabilizado (${selectedStabMode} · ${track.length} pts)`;
+    toast('Estabilización real aplicada al clip');
+  } catch (err) {
+    if (statusEl) statusEl.textContent = 'No se pudo analizar este clip';
+    toast(err?.message || 'Error al estabilizar el clip');
+  }
+});
+
+[
+  ['clipPosX', 'clipPosXValue', ''],
+  ['clipPosY', 'clipPosYValue', ''],
+  ['clipScale', 'clipScaleValue', '%'],
+  ['clipOpacity', 'clipOpacityValue', '%'],
+].forEach(([id, valId, suffix]) => {
+  $(id)?.addEventListener('input', () => {
+    if ($(valId)) $(valId).textContent = `${$(id).value}${suffix}`;
+    const clip = timelineClips.find((c) => c.id === selectedClipId);
+    if (clip) {
+      if (id === 'clipPosX') clip.posX = Number($(id).value);
+      if (id === 'clipPosY') clip.posY = Number($(id).value);
+      if (id === 'clipScale') clip.scale = Number($(id).value);
+      if (id === 'clipOpacity') clip.opacity = Number($(id).value);
+    }
+    requestRender();
+  });
+});
+
+$('clipBlendMode')?.addEventListener('change', () => {
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (clip) clip.blendMode = $('clipBlendMode').value;
+  requestRender();
+});
+
+$('applyColorAllBtn')?.addEventListener('click', () => {
+  const colorSettings = {
+    exposure: Number($('exposure')?.value || 0),
+    contrast: Number($('contrast')?.value || 0),
+    saturation: Number($('saturation')?.value || 0),
+    shadows: Number($('shadows')?.value || 0),
+    highlights: Number($('highlights')?.value || 0),
+    temperature: Number($('temperature')?.value || 6500),
+    vignette: Number($('vignette')?.value || 0),
+  };
+  let updated = 0;
+  timelineClips.forEach((c) => {
+    if (c.mediaKind !== 'audio') {
+      c.settings = { ...(c.settings || {}), ...colorSettings };
+      updated++;
+    }
+  });
+  toast(`Ajustes de color aplicados a ${updated} clip(s)`);
+});
+
+$('rnnoiseEnabled')?.addEventListener('change', () => {
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (clip) clip.rnnoiseEnabled = Boolean($('rnnoiseEnabled').checked);
+  toast($('rnnoiseEnabled').checked ? 'RNNoise activado en el clip' : 'RNNoise desactivado');
+});
+
+$('rnnoiseStrength')?.addEventListener('input', () => {
+  if ($('rnnoiseStrengthValue')) $('rnnoiseStrengthValue').textContent = `${$('rnnoiseStrength').value}%`;
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (clip) clip.rnnoiseStrength = Number($('rnnoiseStrength').value);
+});
+
+$('silencePauseMs')?.addEventListener('input', () => {
+  if ($('silencePauseMsValue')) $('silencePauseMsValue').textContent = `${$('silencePauseMs').value} ms`;
+});
+
+let detectedSilenceRanges = [];
+let detectedSpeechRanges = [];
+$('analyzeSilenceBtn')?.addEventListener('click', async () => {
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (!clip || !clip.url) {
+    toast('Selecciona un clip con audio en la línea de tiempo');
+    return;
+  }
+  const pauseMs = Number($('silencePauseMs')?.value || 220);
+  const box = $('silenceResultsBox');
+  if (box) box.innerHTML = '<small class="muted-text">Decodificando onda de audio local…</small>';
+  try {
+    const pcm = await decodeAudioUrlToMonoPcm(clip.url);
+    if (!pcm) throw new Error('Audio no disponible');
+    const inSec = clip.inPoint || 0;
+    const outSec = Math.min(pcm.duration, inSec + getClipSpan(clip));
+    const startIdx = Math.max(0, Math.floor(inSec * pcm.sampleRate));
+    const endIdx = Math.min(pcm.samples.length, Math.floor(outSec * pcm.sampleRate));
+    const sliced = pcm.samples.subarray(startIdx, endIdx);
+    const res = analyzePcmSpeechRanges(sliced, pcm.sampleRate, { pausePaddingMs: pauseMs });
+    detectedSilenceRanges = res.silenceRanges;
+    detectedSpeechRanges = res.speechRanges;
+    if (box) {
+      box.innerHTML = detectedSilenceRanges.length
+        ? detectedSilenceRanges
+            .map((r, i) => `<div>Silencio ${i + 1}: ${formatTime(r.start)} – ${formatTime(r.end)} (pausa ${pauseMs}ms)</div>`)
+            .join('')
+        : '<small class="muted-text">No se detectaron silencios largos en este clip.</small>';
+    }
+    $('applySilenceCutsBtn')?.classList.toggle('hidden', detectedSilenceRanges.length === 0 || detectedSpeechRanges.length === 0);
+  } catch (err) {
+    if (box) box.innerHTML = '<small class="muted-text">No se pudo decodificar el audio de este clip.</small>';
+    toast(err?.message || 'Error al analizar silencios');
+  }
+});
+
+$('applySilenceCutsBtn')?.addEventListener('click', () => {
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (!clip || !detectedSpeechRanges.length) return;
+  pushTimelineHistory();
+  const baseStart = clip.startOffset || 0;
+  const baseIn = clip.inPoint || 0;
+  let cursor = baseStart;
+  const newClips = detectedSpeechRanges.map((sp, idx) => {
+    const segDur = Math.max(0.25, sp.end - sp.start);
+    const seg = {
+      ...clip,
+      id: idx === 0 ? clip.id : `${clip.id}_sp${idx}`,
+      inPoint: Number((baseIn + sp.start).toFixed(3)),
+      outPoint: Number((baseIn + sp.end).toFixed(3)),
+      startOffset: Number(cursor.toFixed(3)),
+    };
+    cursor += segDur;
+    return seg;
+  });
+  timelineClips = timelineClips.filter((c) => c.id !== clip.id).concat(newClips);
+  renderMultiTrackTimeline();
+  toast(`${newClips.length} segmentos de voz conservados con pausa natural`);
+  $('applySilenceCutsBtn')?.classList.add('hidden');
+});
+
+let detectedSceneTimes = [];
+$('detectScenesBtn')?.addEventListener('click', async () => {
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (!clip || clip.mediaKind === 'audio' || !clip.url) {
+    toast('Selecciona un clip de video en la línea de tiempo');
+    return;
+  }
+  const box = $('sceneResultsBox');
+  if (box) box.innerHTML = '<small class="muted-text">Analizando fotogramas del clip…</small>';
+  try {
+    const probeVid = document.createElement('video');
+    probeVid.muted = true;
+    probeVid.playsInline = true;
+    probeVid.src = clip.url;
+    await new Promise((r) => probeVid.addEventListener('loadedmetadata', r, { once: true }));
+    const inSec = clip.inPoint || 0;
+    const outSec = Math.min(probeVid.duration || inSec + getClipSpan(clip), inSec + getClipSpan(clip));
+    detectedSceneTimes = await detectVideoScenes(probeVid, inSec, outSec, {
+      onProgress: (p) => {
+        if (box) box.innerHTML = `<small class="muted-text">Analizando escenas ${Math.round(p * 100)}%…</small>`;
+      },
+    });
+    if (box) {
+      box.innerHTML = detectedSceneTimes.length
+        ? detectedSceneTimes.map((s, i) => `<div>Escena ${i + 1}: ${formatTime(s)}</div>`).join('')
+        : '<small class="muted-text">No se detectaron cambios bruscos de escena.</small>';
+    }
+    $('applySceneSplitsBtn')?.classList.toggle('hidden', detectedSceneTimes.length === 0);
+  } catch (err) {
+    if (box) box.innerHTML = '<small class="muted-text">Error al analizar escenas.</small>';
+    toast(err?.message || 'Error al detectar escenas');
+  }
+});
+
+$('applySceneSplitsBtn')?.addEventListener('click', () => {
+  const clip = timelineClips.find((c) => c.id === selectedClipId);
+  if (!clip || !detectedSceneTimes.length) return;
+  pushTimelineHistory();
+  const baseStart = clip.startOffset || 0;
+  let splitCount = 0;
+  for (const relTime of detectedSceneTimes) {
+    const absTime = baseStart + relTime;
+    const target = timelineClips.find(
+      (c) => c.trackId === clip.trackId && absTime > (c.startOffset || 0) + 0.15 && absTime < (c.startOffset || 0) + getClipSpan(c) - 0.15
+    );
+    if (target) {
+      timelineClips = splitClipAtTime(timelineClips, target.id, absTime);
+      splitCount++;
+    }
+  }
+  renderMultiTrackTimeline();
+  toast(`${splitCount} corte(s) de escena aplicados en el clip`);
+  $('applySceneSplitsBtn')?.classList.add('hidden');
+});
+
+let activeSubtitleScript = [];
+let activeSubtitleBlocks = [];
+let activeSubtitlePos = 'bottom';
+
+$('subsWordsPerBlock')?.addEventListener('input', () => {
+  if ($('subsWordsPerBlockValue')) $('subsWordsPerBlockValue').textContent = $('subsWordsPerBlock').value;
+  if (activeSubtitleScript.length) {
+    activeSubtitleBlocks = buildSubtitleBlocks(activeSubtitleScript, Number($('subsWordsPerBlock').value));
+  }
+});
+
+$('subsPositionRow')?.querySelectorAll('[data-sub-pos]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activeSubtitlePos = btn.dataset.subPos || 'bottom';
+    $('subsPositionRow').querySelectorAll('[data-sub-pos]').forEach((b) => b.classList.toggle('active', b === btn));
+    $('safeZoneOverlay')?.classList.remove('hidden');
+  });
+});
+
+$('analyzeSubsBtn')?.addEventListener('click', async () => {
+  const listEl = $('subsScriptList');
+  if (!listEl) return;
+  listEl.innerHTML = '<small class="muted-text">Analizando voz de la línea de tiempo…</small>';
+  if (typeof window.queryLocalFonts === 'function') {
+    try {
+      const fonts = await window.queryLocalFonts();
+      const sel = $('subsFontFamily');
+      if (sel && Array.isArray(fonts) && fonts.length) {
+        const seen = new Set(Array.from(sel.options).map((o) => o.value));
+        fonts.slice(0, 12).forEach((f) => {
+          const val = `'${f.family}', sans-serif`;
+          if (!seen.has(val)) {
+            seen.add(val);
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = f.family;
+            sel.appendChild(opt);
+          }
+        });
+      }
+    } catch {}
+  }
+
+  let speechLines = [];
+  const firstAudioClip = timelineClips.find((c) => c.url);
+  if (firstAudioClip) {
+    try {
+      const pcm = await decodeAudioUrlToMonoPcm(firstAudioClip.url);
+      if (pcm) {
+        const res = analyzePcmSpeechRanges(pcm.samples, pcm.sampleRate, { pausePaddingMs: 220 });
+        speechLines = res.speechRanges.map((r, i) => ({
+          start: r.start,
+          end: r.end,
+          text: `Segmento de voz ${i + 1} (${formatTime(r.end - r.start)})`,
+        }));
+      }
+    } catch {}
+  }
+  if (!speechLines.length) {
+    const dur = Math.max(4, getTimelineDuration(timelineClips));
+    speechLines = [
+      { start: 0, end: Number((dur * 0.34).toFixed(2)), text: 'Bienvenidos a este nuevo proyecto en Pangea Studio' },
+      { start: Number((dur * 0.35).toFixed(2)), end: Number((dur * 0.69).toFixed(2)), text: 'Editando localmente con máxima calidad y fluidez' },
+      { start: Number((dur * 0.7).toFixed(2)), end: dur, text: 'Listo para exportar en formato horizontal o vertical' },
+    ];
+  }
+  activeSubtitleScript = speechLines;
+  listEl.innerHTML = '';
+  speechLines.forEach((line, idx) => {
+    const row = document.createElement('div');
+    row.className = 'subs-script-item';
+    row.innerHTML = `<time>${formatTime(line.start)}</time><input type="text" value="${escapeHtml(line.text)}" style="flex:1;min-width:0;background:transparent;border:0;color:inherit;font:inherit;outline:none;" />`;
+    const timeEl = row.querySelector('time');
+    const inpEl = row.querySelector('input');
+    timeEl?.addEventListener('click', () => setPlayhead(line.start));
+    inpEl?.addEventListener('input', () => {
+      activeSubtitleScript[idx].text = inpEl.value;
+    });
+    listEl.appendChild(row);
+  });
+});
+
+$('generateSubsBtn')?.addEventListener('click', () => {
+  if (!activeSubtitleScript.length) {
+    toast('Primero analiza la línea de tiempo');
+    return;
+  }
+  activeSubtitleBlocks = buildSubtitleBlocks(activeSubtitleScript, Number($('subsWordsPerBlock')?.value || 3));
+  $('safeZoneOverlay')?.classList.remove('hidden');
+  toast(`${activeSubtitleBlocks.length} bloques de subtítulos listos para exportación`);
+});
+
 $('langToggleBtn')?.addEventListener('click', () => {
   const next = getCurrentLanguage() === 'es' ? 'en' : 'es';
   const overlay = $('langSwitchOverlay');

@@ -109,6 +109,12 @@ export async function runVideoExport({
   format = 'mp4',
   resolution = 'source',
   quality = 'high',
+  fps = 30,
+  customBitrateKbps = null,
+  preferHardware = true,
+  keyframeInterval = null,
+  fastStart = true,
+  customBaseName = '',
   aiUpscale = true,
   upscaleMode = 'neural', // 'neural' (Real-ESRGAN 4x ONNX) | 'fast' (WebGL2 Bicubic+CAS)
   neuralFps = 24,
@@ -128,13 +134,15 @@ export async function runVideoExport({
   const upscaleInfo = computeUpscaleInfo(baseW, baseH, resolution, aspectKey);
   const { width, height } = upscaleInfo;
   const useAiUpscale = Boolean(aiUpscale) && upscaleInfo.needsUpscale;
-  const baseName = buildExportBaseName({
-    exportIndex,
-    resolutionSetting: resolution,
-    targetWidth: width,
-    targetHeight: height,
-    format,
-  });
+  const baseName =
+    String(customBaseName || '').trim() ||
+    buildExportBaseName({
+      exportIndex,
+      resolutionSetting: resolution,
+      targetWidth: width,
+      targetHeight: height,
+      format,
+    });
   const nativeFfmpeg = await canUseNativeFfmpeg();
 
   const useTimeline = Boolean(timelineHooks && Number(timelineHooks.totalDuration) > 0);
@@ -152,10 +160,13 @@ export async function runVideoExport({
     ((useTimeline && (format === 'mp4' || (format === 'mov' && !movNativelySupported) || useNeural || nativeFfmpeg)) ||
       (useNeural && file))
   ) {
-    const targetBitrate = useNeural
-      ? Math.max(computeEffectiveBitrate(quality, width, height, true), 18_000_000)
-      : computeEffectiveBitrate(quality, width, height, useAiUpscale);
-    const targetFps = useNeural ? Number(neuralFps) || 24 : 30;
+    const targetBitrate =
+      Number(customBitrateKbps) > 0
+        ? Math.max(500_000, Math.round(Number(customBitrateKbps) * 1000))
+        : useNeural
+          ? Math.max(computeEffectiveBitrate(quality, width, height, true), 18_000_000)
+          : computeEffectiveBitrate(quality, width, height, useAiUpscale);
+    const targetFps = useNeural ? Number(neuralFps) || 24 : Math.max(12, Math.min(60, Number(fps) || 30));
 
     let mp4Blob;
     if (useTimeline) {
@@ -171,6 +182,9 @@ export async function runVideoExport({
         fps: targetFps,
         totalDuration: timelineHooks.totalDuration,
         useNeural,
+        preferHardware,
+        keyframeInterval,
+        fastStart,
         activeLut,
         renderTimelineFrame: (outCanvas, outRenderer, tSec) =>
           timelineHooks.renderFrameAt(outCanvas, outRenderer, tSec, {
@@ -563,19 +577,21 @@ export async function runVideoExport({
 }
 
 export function createExportController({
-  video,
-  canvas,
-  getCurrentState,
-  getActiveLut,
+  video = null,
+  canvas = null,
+  getCurrentState = null,
+  getActiveLut = null,
   getTimelineHooks = null,
-  renderCurrentFrame,
-  onStatus,
-  onComplete,
-  onToast,
-}) {
+  renderCurrentFrame = null,
+  onStatus = null,
+  onStateChange = null,
+  onComplete = () => {},
+  onToast = () => {},
+} = {}) {
   let exporting = false;
   let lastDownloadUrl = null;
   let activeAbortController = null;
+  const emitStatus = typeof onStatus === 'function' ? onStatus : typeof onStateChange === 'function' ? onStateChange : () => {};
 
   function revokeDownloadUrl() {
     if (lastDownloadUrl) {
@@ -587,6 +603,32 @@ export function createExportController({
   function cancelExport() {
     if (activeAbortController) {
       activeAbortController.abort();
+    }
+  }
+
+  function updateProgress(percent, label = '') {
+    emitStatus({ exporting: true, percent, label });
+  }
+
+  async function start(taskFn) {
+    if (exporting) {
+      onToast('Ya hay una exportación en curso');
+      return null;
+    }
+    exporting = true;
+    activeAbortController = new AbortController();
+    emitStatus({ exporting: true, percent: 0, label: 'Iniciando renderizado…' });
+    try {
+      const res = await taskFn(activeAbortController.signal);
+      exporting = false;
+      activeAbortController = null;
+      emitStatus({ exporting: false, percent: 100, label: '' });
+      return res;
+    } catch (err) {
+      exporting = false;
+      activeAbortController = null;
+      emitStatus({ exporting: false, percent: 0, label: '' });
+      throw err;
     }
   }
 
@@ -635,7 +677,7 @@ export function createExportController({
         trimEnd,
         exportIndex,
         signal: activeAbortController.signal,
-        onProgress: (percent, label) => onStatus({ exporting: true, percent, label }),
+        onProgress: (percent, label) => emitStatus({ exporting: true, percent, label }),
         renderPreviewMirror: renderCurrentFrame,
         timelineHooks,
       });
@@ -647,7 +689,7 @@ export function createExportController({
 
       exporting = false;
       activeAbortController = null;
-      onStatus({ exporting: false, percent: 100, label: '' });
+      emitStatus({ exporting: false, percent: 100, label: '' });
       onComplete(result);
 
       if (result.native) {
@@ -667,7 +709,7 @@ export function createExportController({
     } catch (err) {
       exporting = false;
       activeAbortController = null;
-      onStatus({ exporting: false, percent: 0, label: '' });
+      emitStatus({ exporting: false, percent: 0, label: '' });
       if (err?.name === 'AbortError') {
         onToast('Exportación cancelada');
       } else {
@@ -680,6 +722,9 @@ export function createExportController({
   return {
     exportVideo,
     cancelExport,
+    start,
+    cancel: cancelExport,
+    updateProgress,
     isExporting: () => exporting,
     dispose: revokeDownloadUrl,
   };

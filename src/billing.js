@@ -62,6 +62,13 @@ function resolveApiUrl(path) {
   return path;
 }
 
+function resolveBetaApiUrl(path) {
+  if (typeof window !== 'undefined' && window.location?.pathname?.startsWith('/beta')) {
+    return `/beta${path}`;
+  }
+  return resolveApiUrl(path);
+}
+
 export function isCloudAuthConfigured() {
   return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 }
@@ -106,6 +113,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     accessToken: null,
     isPro: false,
     isAdmin: false,
+    isTester: false,
     plan: 'free',
     subscriptionStatus: 'inactive',
     currentPeriodEnd: null,
@@ -129,6 +137,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     state.accessToken = null;
     state.isPro = false;
     state.isAdmin = false;
+    state.isTester = false;
     state.plan = 'free';
     state.subscriptionStatus = 'inactive';
     state.currentPeriodEnd = null;
@@ -169,7 +178,9 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
       }
       const data = await res.json();
       state.isPro = Boolean(data.isPro);
-      state.isAdmin = Boolean(data.isAdmin);
+      state.isAdmin = Boolean(data.isAdmin || state.user?.app_metadata?.role === 'admin' || state.user?.app_metadata?.is_admin === true);
+      state.isTester = Boolean(data.isTester || state.user?.app_metadata?.role === 'tester' || state.user?.app_metadata?.is_tester === true);
+      if (state.isTester) state.isPro = true;
       state.plan = data.plan || 'free';
       state.subscriptionStatus = data.subscriptionStatus || 'inactive';
       state.currentPeriodEnd = data.currentPeriodEnd || null;
@@ -311,6 +322,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     state.accessToken = null;
     state.isPro = false;
     state.isAdmin = false;
+    state.isTester = false;
     state.plan = 'free';
     state.subscriptionStatus = 'inactive';
     emit();
@@ -459,6 +471,54 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     return true;
   }
 
+  async function listAdminTesters() {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveBetaApiUrl('/api/admin-testers'), {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${state.accessToken}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudieron cargar los testeadores');
+    return data.testers || [];
+  }
+
+  async function createAdminTester({ email, password }) {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveBetaApiUrl('/api/admin-testers'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudo crear la cuenta tester');
+    return data.tester;
+  }
+
+  async function revokeAdminTester(id) {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveBetaApiUrl(`/api/admin-testers?id=${encodeURIComponent(id)}`), {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${state.accessToken}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudo revocar el tester');
+    return true;
+  }
+
+  async function listAdminFinance() {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveBetaApiUrl('/api/admin-finance'), {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${state.accessToken}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudieron cargar las finanzas');
+    return data;
+  }
+
   function resetLocalDemoTrial() {
     if (cloudEnabled) return;
     state.freeRendersRemaining = setLocalDemoRemaining(TRIAL_RENDER_LIMIT);
@@ -478,6 +538,10 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     listAdminCoupons,
     createAdminCoupon,
     deleteAdminCoupon,
+    listAdminTesters,
+    createAdminTester,
+    revokeAdminTester,
+    listAdminFinance,
     resetLocalDemoTrial,
   };
 }

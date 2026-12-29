@@ -16,6 +16,12 @@ export function isAudioFile(file) {
   return /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(file.name || '');
 }
 
+export function isImageFile(file) {
+  if (!file) return false;
+  if (file.type && file.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp)$/i.test(file.name || '');
+}
+
 export function formatBytes(bytes) {
   const n = Number(bytes) || 0;
   if (n < 1024) return `${n} B`;
@@ -25,13 +31,48 @@ export function formatBytes(bytes) {
 }
 
 export async function probeMediaAsset(file, existingId = null) {
-  const kind = isAudioFile(file) ? 'audio' : isVideoFile(file) ? 'video' : null;
+  const kind = isAudioFile(file) ? 'audio' : isImageFile(file) ? 'image' : isVideoFile(file) ? 'video' : null;
   if (!kind) {
     throw new Error(`Formato no compatible: ${file?.name || 'archivo'}`);
   }
 
   const id = existingId || `media_${Date.now().toString(36)}_${mediaSeq++}`;
   const url = URL.createObjectURL(file);
+
+  if (kind === 'image') {
+    const imgMeta = await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        let thumb = url;
+        try {
+          const w = 200;
+          const h = Math.max(2, Math.round((w * (img.naturalHeight || 9)) / Math.max(1, img.naturalWidth || 16)));
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          thumb = c.toDataURL('image/jpeg', 0.8);
+        } catch {}
+        resolve({ width: img.naturalWidth || 1920, height: img.naturalHeight || 1080, thumb });
+      };
+      img.onerror = () => resolve({ width: 1920, height: 1080, thumb: null });
+      img.src = url;
+    });
+    return {
+      id,
+      kind: 'image',
+      name: file.name,
+      size: file.size || 0,
+      type: file.type || 'image/*',
+      duration: 5,
+      width: imgMeta.width,
+      height: imgMeta.height,
+      thumbnailDataUrl: imgMeta.thumb,
+      file,
+      url,
+      status: 'ready',
+    };
+  }
 
   if (kind === 'audio') {
     const duration = await new Promise((resolve) => {
