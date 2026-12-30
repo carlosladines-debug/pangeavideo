@@ -24,7 +24,7 @@ export const SFX_CATALOG = [
   { id: 'cameraShutter', label: 'Deslizar Papel', cat: 'FX', dur: 0.90, color: '#94a3b8' },
   { id: 'whipSnap', label: 'Cohete Whoosh', cat: 'Transición', dur: 1.10, color: '#06b6d4' },
   { id: 'sparkleChime', label: 'Confeti Fiesta', cat: 'FX', dur: 0.74, color: '#c084fc' },
-  { id: 'laserSweep', label: 'Burbuja Pop', cat: 'FX', dur: 0.90, color: '#a855f7' },
+  { id: 'laserSweep', label: 'Burbuja Pop', cat: 'FX', dur: 0.28, color: '#a855f7' },
   { id: 'alarmPulse', label: 'Notificación Ping', cat: 'Alerta', dur: 1.30, color: '#ef4444' },
   { id: 'vinylStop', label: 'DJ Scratch', cat: 'FX', dur: 1.20, color: '#f59e0b' },
   { id: 'cinematicHit', label: 'Impacto Cine', cat: 'Impacto', dur: 1.80, color: '#fb7185' },
