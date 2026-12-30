@@ -3426,3 +3426,79 @@ input, textarea, select, [contenteditable='true'] {
   touch-action: none;
   overflow: visible;
 }
+
+
+/* Mobile Desktop-Only Notice */
+.cf-mobile-gate {
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: radial-gradient(circle at top, rgba(255, 69, 0, 0.16), transparent 55%), var(--bg, #0d0f14);
+  color: var(--ink, #f4f4f6);
+}
+.cf-mobile-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--panel, #151821);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  padding: 26px 22px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.cf-mobile-logo {
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+}
+.cf-mobile-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 69, 0, 0.16);
+  border: 1px solid rgba(255, 69, 0, 0.42);
+  color: #ff8a5c;
+}
+.cf-mobile-title {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.cf-mobile-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted, #9ca3af);
+}
+.cf-mobile-url-box {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  font: 700 12px ui-monospace, monospace;
+  color: #7dd3fc;
+  word-break: break-all;
+}
+.cf-mobile-copy-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 0;
+  background: linear-gradient(135deg, #ff4500, #f97316);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
