@@ -1,36 +1,68 @@
 /**
  * Pangea Studio Procedural SFX Library (20 royalty-free synthesized sounds, 100% local).
+ * Uses independent 2-pole Butterworth filters, warm brown/pink air noise (no metallic ringing),
+ * smooth attack/release envelopes, and multi-tap room reverb.
  */
 
 export const SFX_CATALOG = [
   // 7 Monthly / Free sounds
-  { id: 'whooshSoft', label: 'Whoosh Suave', cat: 'Transición', dur: 0.55, color: '#38bdf8' },
-  { id: 'whooshFast', label: 'Whoosh Rápido', cat: 'Transición', dur: 0.35, color: '#0ea5e9' },
+  { id: 'whooshSoft', label: 'Whoosh Suave', cat: 'Transición', dur: 0.62, color: '#38bdf8' },
+  { id: 'whooshFast', label: 'Whoosh Rápido', cat: 'Transición', dur: 0.36, color: '#0ea5e9' },
   { id: 'popText', label: 'Pop Texto', cat: 'Texto & UI', dur: 0.18, color: '#facc15' },
   { id: 'uiClick', label: 'Click UI', cat: 'Texto & UI', dur: 0.10, color: '#a3e635' },
   { id: 'dingClean', label: 'Ding Limpio', cat: 'Alerta', dur: 0.65, color: '#4ade80' },
-  { id: 'swooshAir', label: 'Swoosh Aire', cat: 'Transición', dur: 0.45, color: '#22d3ee' },
+  { id: 'swooshAir', label: 'Swoosh Aire', cat: 'Transición', dur: 0.48, color: '#22d3ee' },
   { id: 'typeTick', label: 'Tecla Máquina', cat: 'Texto & UI', dur: 0.12, color: '#e2e8f0' },
 
   // 13 PRO Annual exclusive sounds
-  { id: 'boomImpact', label: 'Boom Impacto', cat: 'Impacto', dur: 1.10, color: '#ed2f00' },
-  { id: 'subDrop', label: 'Sub Bass Drop', cat: 'Impacto', dur: 0.90, color: '#f43f5e' },
-  { id: 'riserTension', label: 'Riser Tensión', cat: 'Transición', dur: 1.50, color: '#f97316' },
+  { id: 'boomImpact', label: 'Boom Impacto', cat: 'Impacto', dur: 1.15, color: '#ed2f00' },
+  { id: 'subDrop', label: 'Sub Bass Drop', cat: 'Impacto', dur: 0.92, color: '#f43f5e' },
+  { id: 'riserTension', label: 'Riser Tensión', cat: 'Transición', dur: 1.55, color: '#f97316' },
   { id: 'glitchZap', label: 'Glitch Digital', cat: 'FX', dur: 0.42, color: '#ec4899' },
   { id: 'coinWin', label: 'Moneda / Meta', cat: 'Alerta', dur: 0.55, color: '#fbbf24' },
-  { id: 'cashRegister', label: 'Caja / Venta', cat: 'Alerta', dur: 0.60, color: '#22c55e' },
+  { id: 'cashRegister', label: 'Caja / Venta', cat: 'Alerta', dur: 0.62, color: '#22c55e' },
   { id: 'cameraShutter', label: 'Obturador', cat: 'FX', dur: 0.24, color: '#94a3b8' },
   { id: 'whipSnap', label: 'Whip Látigo', cat: 'Transición', dur: 0.28, color: '#06b6d4' },
   { id: 'sparkleChime', label: 'Destello Mágico', cat: 'FX', dur: 0.85, color: '#c084fc' },
   { id: 'laserSweep', label: 'Láser Cyber', cat: 'FX', dur: 0.45, color: '#a855f7' },
   { id: 'alarmPulse', label: 'Alerta Pulso', cat: 'Alerta', dur: 0.50, color: '#ef4444' },
   { id: 'vinylStop', label: 'Freno Vinilo', cat: 'FX', dur: 0.75, color: '#f59e0b' },
-  { id: 'cinematicHit', label: 'Golpe Cine', cat: 'Impacto', dur: 1.20, color: '#fb7185' },
+  { id: 'cinematicHit', label: 'Golpe Cine', cat: 'Impacto', dur: 1.25, color: '#fb7185' },
 ];
+
+function createBiquad(sampleRate, type = 'lowpass') {
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return (x, freq, Q = 0.707) => {
+    const f = Math.max(30, Math.min(sampleRate * 0.44, freq));
+    const w0 = (2 * Math.PI * f) / sampleRate;
+    const sinW0 = Math.sin(w0);
+    const cosW0 = Math.cos(w0);
+    const alpha = sinW0 / (2 * Math.max(0.35, Q));
+    let b0, b1, b2;
+    if (type === 'highpass') {
+      b0 = (1 + cosW0) * 0.5;
+      b1 = -(1 + cosW0);
+      b2 = (1 + cosW0) * 0.5;
+    } else if (type === 'bandpass') {
+      b0 = alpha;
+      b1 = 0;
+      b2 = -alpha;
+    } else {
+      b0 = (1 - cosW0) * 0.5;
+      b1 = 1 - cosW0;
+      b2 = (1 - cosW0) * 0.5;
+    }
+    const a0 = 1 + alpha;
+    const a1 = -2 * cosW0;
+    const a2 = 1 - alpha;
+    const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    return y;
+  };
+}
 
 /**
  * Deterministic studio-grade procedural PCM synthesis (mono Float32Array in [-1, 1]).
- * Uses biquad resonant filters, smooth attack ramps, warm saturation, and multi-tap reverb.
  */
 export function synthesizeSfxBuffer(id, sampleRate = 44100) {
   const meta = SFX_CATALOG.find((s) => s.id === id) || SFX_CATALOG[0];
@@ -43,8 +75,8 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
     return (seed / 4294967296) * 2 - 1;
   };
 
-  // Pink-ish noise state (3-stage Paul Kellet approximation for warm, non-harsh air)
-  let b0 = 0, b1 = 0, b2 = 0;
+  // Smooth pink + brown noise generators for natural cinema air/wind (zero harshness)
+  let b0 = 0, b1 = 0, b2 = 0, brown = 0;
   const pinkNoise = () => {
     const w = rand();
     b0 = 0.99765 * b0 + w * 0.0990460;
@@ -52,29 +84,15 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
     b2 = 0.57000 * b2 + w * 1.0526913;
     return (b0 + b1 + b2 + w * 0.1848) * 0.18;
   };
+  const brownNoise = () => {
+    brown = (brown + 0.035 * rand()) / 1.035;
+    return brown * 3.2;
+  };
 
-  // Time-varying biquad filter state
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  const biquadBandpass = (x, freq, Q = 2.2) => {
-    const w0 = (2 * Math.PI * Math.max(40, Math.min(sampleRate * 0.45, freq))) / sampleRate;
-    const alpha = Math.sin(w0) / (2 * Math.max(0.3, Q));
-    const cosW0 = Math.cos(w0);
-    const a0 = 1 + alpha;
-    const y = (alpha * x - alpha * x2 - (-2 * cosW0) * y1 - (1 - alpha) * y2) / a0;
-    x2 = x1; x1 = x; y2 = y1; y1 = y;
-    return y;
-  };
-  const biquadLowpass = (x, freq, Q = 0.85) => {
-    const w0 = (2 * Math.PI * Math.max(40, Math.min(sampleRate * 0.45, freq))) / sampleRate;
-    const alpha = Math.sin(w0) / (2 * Math.max(0.3, Q));
-    const cosW0 = Math.cos(w0);
-    const a0 = 1 + alpha;
-    const b1c = 1 - cosW0;
-    const b0c = b1c * 0.5;
-    const y = (b0c * x + b1c * x1 + b0c * x2 - (-2 * cosW0) * y1 - (1 - alpha) * y2) / a0;
-    x2 = x1; x1 = x; y2 = y1; y1 = y;
-    return y;
-  };
+  const lpMain = createBiquad(sampleRate, 'lowpass');
+  const lpSub = createBiquad(sampleRate, 'lowpass');
+  const hpAir = createBiquad(sampleRate, 'highpass');
+  const bpFx = createBiquad(sampleRate, 'bandpass');
 
   let phase = 0;
   let phase2 = 0;
@@ -83,21 +101,46 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
   for (let i = 0; i < len; i++) {
     const t = i / sampleRate;
     const u = i / len;
-    const fadeIn = Math.min(1, t / 0.008);
-    const fadeOut = Math.min(1, (meta.dur - t) / 0.015);
+    const fadeIn = Math.min(1, t / 0.01);
+    const fadeOut = Math.min(1, (meta.dur - t) / 0.02);
     let s = 0;
 
-    if (id === 'whooshSoft' || id === 'whooshFast' || id === 'swooshAir') {
-      // Smooth sweeping resonant bandpass over warm pink noise + subtle sub air body
-      const peakU = id === 'whooshFast' ? 0.35 : 0.46;
-      const bell = Math.exp(-Math.pow((u - peakU) / (id === 'whooshFast' ? 0.24 : 0.28), 2));
-      const fStart = id === 'swooshAir' ? 420 : 180;
-      const fPeak = id === 'whooshFast' ? 2400 : id === 'swooshAir' ? 3200 : 1500;
-      const sweepFreq = fStart + (fPeak - fStart) * Math.sin(Math.PI * Math.pow(u, 0.75));
-      const air = biquadBandpass(pinkNoise(), sweepFreq, id === 'swooshAir' ? 1.4 : 2.1);
-      const subEnv = Math.sin(Math.PI * u);
-      phase += (2 * Math.PI * (65 + 55 * bell)) / sampleRate;
-      s = (air * 2.1 + Math.sin(phase) * 0.14 * subEnv) * bell;
+    if (id === 'whooshSoft') {
+      // Silky cinema wind-pass: pure filtered brown+pink air, wide Butterworth lowpass (zero whistling, zero sine hum)
+      const shape = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.85)), 1.45);
+      const cut = 130 + 1750 * shape;
+      const src = pinkNoise() * 0.65 + brownNoise() * 0.55;
+      const midAir = lpMain(hpAir(src, 65, 0.707), cut, 0.72);
+      const subAir = lpSub(brownNoise(), 120 + 90 * shape, 0.707);
+      s = Math.tanh((midAir * 1.85 + subAir * 0.55) * shape * 1.25) * 0.86;
+    } else if (id === 'whooshFast') {
+      // Tight, punchy transition whoosh with fast attack and clean airy tail
+      const peakU = 0.34;
+      const env = u < peakU
+        ? Math.pow(u / peakU, 1.35)
+        : Math.exp(-((u - peakU) / 0.28) * 1.45) * (1 - u * 0.15);
+      const cut = 180 + 3400 * env;
+      const src = pinkNoise() * 0.8 + brownNoise() * 0.35;
+      const air = lpMain(hpAir(src, 95, 0.707), cut, 0.78);
+      const body = lpSub(brownNoise(), 150, 0.707) * Math.exp(-Math.pow((u - peakU) / 0.18, 2));
+      s = Math.tanh((air * 2.1 + body * 0.7) * env * 1.2) * 0.88;
+    } else if (id === 'swooshAir') {
+      // Light, silky cloth/air swoosh for clean UI & text wipes
+      const shape = Math.sin(Math.PI * Math.pow(u, 0.78));
+      const env = Math.pow(Math.max(0, shape), 1.2);
+      const cut = 420 + 4400 * env;
+      const src = pinkNoise() * 0.9;
+      const air = lpMain(hpAir(src, 260, 0.707), cut, 0.74);
+      s = Math.tanh(air * env * 2.1) * 0.82;
+    } else if (id === 'whipSnap') {
+      // Ultra-fast directional whip with crisp mid-air crack (no sine beep)
+      const peakU = 0.38;
+      const env = Math.exp(-Math.pow((u - peakU) / (u < peakU ? 0.16 : 0.24), 2));
+      const crack = Math.exp(-Math.pow((u - 0.41) / 0.045, 2));
+      const cut = 280 + 4800 * env;
+      const air = lpMain(hpAir(pinkNoise(), 140, 0.707), cut, 0.82);
+      const snap = bpFx(pinkNoise(), 2600, 1.1) * crack;
+      s = Math.tanh((air * 1.95 * env + snap * 1.6) * 1.25) * 0.88;
     } else if (id === 'popText') {
       // Warm organic bubble-pop (pitch drop + zero-click envelope)
       const env = Math.min(1, t / 0.004) * Math.exp(-t * 26);
@@ -105,17 +148,17 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
       phase += (2 * Math.PI * freq) / sampleRate;
       s = Math.tanh(Math.sin(phase) * 1.4) * env * 0.78;
     } else if (id === 'uiClick') {
-      // Crisp wooden/tactile UI tap (short damped resonant ping + soft body)
+      // Crisp wooden/tactile UI tap
       const env = Math.min(1, t / 0.0015) * Math.exp(-t * 75);
       phase += (2 * Math.PI * 1650) / sampleRate;
       phase2 += (2 * Math.PI * 620) / sampleRate;
       s = (Math.sin(phase) * 0.45 + Math.sin(phase2) * 0.55) * env * 0.75;
     } else if (id === 'typeTick') {
-      // Mechanical keyboard thock (warm low-mid body + crisp switch click)
+      // Mechanical keyboard thock
       const bodyEnv = Math.min(1, t / 0.002) * Math.exp(-t * 62);
       const clickEnv = Math.exp(-t * 180);
       phase += (2 * Math.PI * 340) / sampleRate;
-      const tick = biquadBandpass(pinkNoise(), 2600, 1.8) * clickEnv;
+      const tick = bpFx(pinkNoise(), 2600, 1.5) * clickEnv;
       s = (Math.sin(phase) * 0.55 * bodyEnv + tick * 0.9);
     } else if (id === 'dingClean') {
       // Warm glass/bell chime (C6 + harmonic shimmer)
@@ -132,9 +175,9 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
       const subEnv = Math.min(1, t / 0.006) * Math.exp(-t * (id === 'boomImpact' ? 2.6 : 2.1));
       const freq = 44 + 135 * Math.exp(-t * 24);
       phase += (2 * Math.PI * freq) / sampleRate;
-      const tail = biquadLowpass(pinkNoise(), 480 * Math.exp(-t * 2.2) + 90, 0.9);
-      const raw = Math.sin(phase) * (0.75 * subEnv + 0.35 * punchEnv) + tail * (id === 'cinematicHit' ? 1.35 : 0.75) * subEnv;
-      s = Math.tanh(raw * 1.35) * 0.85;
+      const tail = lpMain(pinkNoise() * 0.6 + brownNoise() * 0.5, 480 * Math.exp(-t * 2.2) + 85, 0.78);
+      const raw = Math.sin(phase) * (0.75 * subEnv + 0.35 * punchEnv) + tail * (id === 'cinematicHit' ? 1.45 : 0.85) * subEnv;
+      s = Math.tanh(raw * 1.35) * 0.86;
     } else if (id === 'subDrop') {
       // Smooth 808-style bass glide down to 36 Hz
       const env = Math.min(1, t / 0.008) * Math.exp(-t * 2.7);
@@ -142,22 +185,22 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
       phase += (2 * Math.PI * freq) / sampleRate;
       s = Math.tanh(Math.sin(phase) * 1.3) * env * 0.85;
     } else if (id === 'riserTension') {
-      // Lush orchestral/synth riser with sweeping bandpass noise + rising fifth
-      const env = Math.pow(u, 1.55) * (1 - Math.max(0, (u - 0.93) / 0.07));
-      const sweep = 180 + Math.pow(u, 2.1) * 4200;
-      const noiseSweep = biquadBandpass(pinkNoise(), sweep, 2.6);
-      const f1 = 110 + Math.pow(u, 1.8) * 520;
+      // Smooth cinema air swell + rising fifth pad
+      const env = Math.pow(u, 1.55) * (1 - Math.max(0, (u - 0.94) / 0.06));
+      const cut = 180 + Math.pow(u, 2.0) * 4400;
+      const air = lpMain(hpAir(pinkNoise(), 110, 0.707), cut, 0.85);
+      const f1 = 110 + Math.pow(u, 1.8) * 460;
       phase += (2 * Math.PI * f1) / sampleRate;
       phase2 += (2 * Math.PI * f1 * 1.5) / sampleRate;
-      s = (noiseSweep * 1.5 + (Math.sin(phase) * 0.3 + Math.sin(phase2) * 0.2)) * env;
+      s = Math.tanh((air * 1.65 + (Math.sin(phase) * 0.24 + Math.sin(phase2) * 0.16)) * env * 1.2) * 0.85;
     } else if (id === 'glitchZap') {
-      // Filtered digital stutter (no raw harsh square buzz)
+      // Filtered digital stutter
       const slice = Math.floor(t * 28);
       const env = Math.min(1, t / 0.003) * (1 - u * 0.75);
       const f = 260 + ((slice * 293) % 900);
       phase += (2 * Math.PI * f) / sampleRate;
       const mod = Math.sin(2 * Math.PI * 38 * t);
-      const filtered = biquadBandpass(Math.sin(phase) * mod + pinkNoise() * 0.4, f * 1.6, 2.0);
+      const filtered = bpFx(Math.sin(phase) * mod + pinkNoise() * 0.4, f * 1.6, 1.5);
       s = Math.tanh(filtered * 1.8) * env * 0.65;
     } else if (id === 'coinWin') {
       // Clean two-note bright marimba/coin chime (B5 -> E6)
@@ -169,22 +212,15 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
     } else if (id === 'cashRegister') {
       // Crisp mechanical cha-ching + bright double bell
       const bellT = Math.max(0, t - 0.13);
-      const mech = t < 0.13 ? biquadBandpass(pinkNoise(), 3200, 2.0) * Math.exp(-t * 26) * 1.3 : 0;
+      const mech = t < 0.13 ? bpFx(pinkNoise(), 3200, 1.6) * Math.exp(-t * 26) * 1.3 : 0;
       const bellEnv = t >= 0.13 ? Math.min(1, bellT / 0.003) * Math.exp(-bellT * 6.5) : 0;
       const bell = (Math.sin(2 * Math.PI * 2093 * bellT) * 0.55 + Math.sin(2 * Math.PI * 2637 * bellT) * 0.3) * bellEnv;
       s = mech + bell;
     } else if (id === 'cameraShutter') {
       // Realistic double-curtain DSLR mechanical shutter
-      const c1 = Math.exp(-Math.pow((t - 0.025) / 0.009, 2)) * biquadBandpass(pinkNoise(), 2200, 1.3);
-      const c2 = Math.exp(-Math.pow((t - 0.095) / 0.011, 2)) * biquadBandpass(pinkNoise(), 1700, 1.4);
-      s = (c1 + c2 * 0.85) * 1.9;
-    } else if (id === 'whipSnap') {
-      // Fast directional air whip with pitch transient
-      const env = Math.sin(Math.PI * Math.pow(u, 0.7));
-      const f = 350 + 2600 * Math.sin(Math.PI * u);
-      const air = biquadBandpass(pinkNoise(), f, 2.0);
-      phase += (2 * Math.PI * (240 + 620 * Math.sin(Math.PI * u))) / sampleRate;
-      s = (air * 2.0 + Math.sin(phase) * 0.25) * env;
+      const c1 = Math.exp(-Math.pow((t - 0.025) / 0.009, 2)) * bpFx(pinkNoise(), 2200, 1.2);
+      const c2 = Math.exp(-Math.pow((t - 0.095) / 0.011, 2)) * lpMain(pinkNoise(), 1900, 0.8);
+      s = (c1 + c2 * 0.85) * 1.85;
     } else if (id === 'sparkleChime') {
       // Shimmering major-9th arpeggio (C6 - E6 - G6 - D7)
       const notes = [1046.5, 1318.51, 1567.98, 2349.32];
@@ -211,14 +247,14 @@ export function synthesizeSfxBuffer(id, sampleRate = 44100) {
       const env = p1 + p2 * 0.9;
       s = (Math.sin(2 * Math.PI * 783.99 * t) * 0.55 + Math.sin(2 * Math.PI * 1174.66 * t) * 0.22) * env;
     } else if (id === 'vinylStop') {
-      // Warm turntable power-down (fundamental + 5th + warm lowpass)
+      // Warm turntable power-down
       const env = Math.min(1, t / 0.01) * (1 - Math.pow(u, 2.2));
       const freq = 392 * Math.max(0.06, Math.pow(1 - u, 1.35));
       phase += (2 * Math.PI * freq) / sampleRate;
       phase2 += (2 * Math.PI * freq * 2) / sampleRate;
       phase3 += (2 * Math.PI * freq * 1.5) / sampleRate;
       const tone = Math.sin(phase) * 0.55 + Math.sin(phase2) * 0.22 + Math.sin(phase3) * 0.2;
-      s = biquadLowpass(tone, 1400 * (1 - u * 0.75) + 180, 0.9) * env * 0.85;
+      s = lpMain(tone, 1400 * (1 - u * 0.75) + 180, 0.8) * env * 0.85;
     }
 
     out[i] = Math.max(-0.95, Math.min(0.95, s * fadeIn * fadeOut));
@@ -257,9 +293,9 @@ export function encodePcmToWavBytes(samples, sampleRate = 44100) {
   view.setUint32(4, 36 + dataBytes, true);
   writeStr(8, 'WAVE');
   writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM chunk size
-  view.setUint16(20, 1, true); // PCM format
-  view.setUint16(22, 1, true); // mono
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * 2, true);
   view.setUint16(32, 2, true);

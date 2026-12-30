@@ -77,6 +77,7 @@ import {
   getActiveSubtitleAt,
   drawSubtitleOverlay,
   drawDynamicTextOverlay,
+  isCounterDynStyle,
 } from './subtitles.js';
 import {
   detectSubjectCentroid,
@@ -4100,6 +4101,9 @@ function renderLibraryBody() {
       ['Pangea Editorial', 'Texto de contexto', 'Principal', 'Complemento', 'color:#fb923c;font-family:serif;font-weight:800'],
       ['Pangea Ámbar', 'Contexto', 'Principal', 'Complemento', 'color:transparent;-webkit-text-stroke:1px #f59e0b;text-shadow:0 0 8px rgba(245,158,11,0.55);font-style:italic;font-weight:900'],
       ['Pangea Contador', 'Meta alcanzada', '+10,000', 'en tiempo real', 'color:#4ade80;font-weight:900;text-shadow:0 0 8px rgba(74,222,128,0.45)'],
+      ['Contador Odómetro', 'Crecimiento', '01,250', 'rodillo digital', 'color:#38bdf8;font-family:ui-monospace,monospace;font-weight:900;letter-spacing:1px'],
+      ['Contador Neón', 'En vivo', '99.9%', 'pulso neón', 'color:#f472b6;font-weight:900;text-shadow:0 0 10px #ec4899'],
+      ['Contador Impacto', 'Facturación', '$25,000', 'con barra meta', 'color:#facc15;font-weight:900;text-shadow:0 2px 10px rgba(250,204,21,0.5)'],
     ];
     const savedTpls = loadSavedDynTemplates();
     const isAnnual = getPlanInfo().isAnnual;
@@ -4164,6 +4168,14 @@ function renderLibraryBody() {
       ['Degradado Pro', 'background:linear-gradient(90deg,#22d3ee,#f472b6);-webkit-background-clip:text;color:transparent;font-weight:900'],
       ['Subrayado Vivo', 'color:#fff;font-weight:900;border-bottom:3px solid #facc15;padding-bottom:1px'],
       ['Sombra 3D', 'color:#fb923c;font-weight:900;text-shadow:2px 2px 0 #111827,4px 4px 0 #000'],
+      ['Viral Hormozi', 'color:#22c55e;font-weight:900;-webkit-text-stroke:1.2px #000;text-shadow:0 3px 0 #000'],
+      ['Podcast Limpio', 'background:rgba(15,23,42,0.9);color:#38bdf8;padding:2px 7px;border-radius:6px;font-weight:800'],
+      ['Cinta Amarilla', 'background:#facc15;color:#09090b;padding:2px 6px;border-radius:3px;font-weight:900;transform:rotate(-2deg);display:inline-block'],
+      ['Cyber Magenta', 'color:#f472b6;text-shadow:-2px 0 #22d3ee,0 0 10px #ec4899;font-weight:900'],
+      ['Editorial Serif', 'font-family:Georgia,serif;font-style:italic;color:#fde68a;font-weight:700'],
+      ['Cómic Boom', 'color:#22d3ee;font-weight:900;-webkit-text-stroke:1.2px #000;text-shadow:2px 2px 0 #000'],
+      ['Cristal Blur', 'background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.4);color:#fbbf24;padding:2px 7px;border-radius:6px;font-weight:800'],
+      ['Rojo YouTube', 'background:#ef4444;color:#fff;padding:2px 7px;border-radius:5px;font-weight:900'],
     ];
     return `
       <div class="step-seg">
@@ -4916,7 +4928,8 @@ function renderInspectorBody() {
 
   if (tab === 'text') {
     const dynStyleNames = [
-      'Pangea Titular', 'Pangea Dorado', 'Pangea Trazo', 'Pangea Cian Glow', 'Pangea Editorial', 'Pangea Ámbar', 'Pangea Contador',
+      'Pangea Titular', 'Pangea Dorado', 'Pangea Trazo', 'Pangea Cian Glow', 'Pangea Editorial', 'Pangea Ámbar',
+      'Pangea Contador', 'Contador Odómetro', 'Contador Neón', 'Contador Impacto',
     ];
     const dynAnims = [
       ['', L('Automática (según estilo)', 'Auto (by style)')],
@@ -4928,6 +4941,10 @@ function renderInspectorBody() {
       ['kinetic', L('Escritura + Rebote', 'Type + Bounce')],
       ['fade', L('Aparición suave', 'Soft Fade')],
       ['zoomOut', L('Zoom épico', 'Epic Zoom Out')],
+      ['counterPop', L('Conteo + Rebote Meta', 'Counter + Milestone Pop')],
+      ['odometerRoll', L('Odómetro vertical', 'Odometer Roll')],
+      ['neonPulse', L('Pulso Neón', 'Neon Pulse')],
+      ['impactSlam', L('Golpe + Barra Meta', 'Impact Slam + Bar')],
     ];
     const activeDynStyle = s.subStyle || 'Pangea Titular';
     const activeDynAnim = s.dynAnim || '';
@@ -4992,9 +5009,9 @@ function renderInspectorBody() {
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,0.02)">
-            <span style="font-size:9.5px;color:var(--muted);font-weight:600">${activeDynStyle === 'Pangea Contador' ? L('Fila 2 · Configuración del Contador', 'Row 2 · Counter Setup') : L('Fila 2 · Principal', 'Row 2 · Main')}</span>
+            <span style="font-size:9.5px;color:var(--muted);font-weight:600">${isCounterDynStyle(activeDynStyle) ? L('Fila 2 · Configuración del Contador', 'Row 2 · Counter Setup') : L('Fila 2 · Principal', 'Row 2 · Main')}</span>
             ${
-              activeDynStyle === 'Pangea Contador'
+              isCounterDynStyle(activeDynStyle)
                 ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
                      <label style="font-size:9px;color:var(--muted)">${L('Inicio', 'Start')}<input id="dynCounterStartInp" type="number" value="${Number(s.counterStart ?? 0)}" style="width:100%;margin-top:2px;padding:4px 6px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:10.5px" /></label>
                      <label style="font-size:9px;color:var(--muted)">${L('Hasta (Meta)', 'Count to')}<input id="dynCounterEndInp" type="number" value="${Number(s.counterEnd ?? 100)}" style="width:100%;margin-top:2px;padding:4px 6px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:10.5px;font-weight:700" /></label>
@@ -5061,6 +5078,8 @@ function renderInspectorBody() {
       'Pangea Pop', 'Karaoke', 'Pangea Rebote', 'Caja Resaltada', 'Cine Clean', 'Neón Glow',
       'Pangea Impacto', 'Pangea Bicolor', 'Máquina', 'Fuego', 'Minimal Pill', 'Glitch Sub',
       'Titan Pop', 'Degradado Pro', 'Subrayado Vivo', 'Sombra 3D',
+      'Viral Hormozi', 'Podcast Limpio', 'Cinta Amarilla', 'Cyber Magenta',
+      'Editorial Serif', 'Cómic Boom', 'Cristal Blur', 'Rojo YouTube',
     ];
     const activeStyle = s.subStyle || state.subStyle;
     const activeFont = s.subFont || state.subFont;
@@ -9477,8 +9496,10 @@ function bindEvents() {
         subStyle: dynStyle || 'Pangea Titular',
         dynAnim: '',
         counterStart: 0,
-        counterEnd: dynStyle === 'Pangea Contador' ? 10000 : 100,
-        counterPrefix: dynStyle === 'Pangea Contador' ? '+' : '',
+        counterEnd: isCounterDynStyle(dynStyle) ? (dynStyle === 'Contador Neón' ? 99.9 : dynStyle === 'Contador Impacto' ? 25000 : dynStyle === 'Contador Odómetro' ? 1250 : 10000) : 100,
+        counterPrefix: dynStyle === 'Contador Impacto' ? '$' : dynStyle === 'Pangea Contador' ? '+' : '',
+        counterSuffix: dynStyle === 'Contador Neón' ? '%' : '',
+        counterDecimals: dynStyle === 'Contador Neón' ? 1 : 0,
         counterSuffix: '',
         counterDecimals: 0,
         subFont: baseFont,
