@@ -8,6 +8,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { detectCurrentMobilePhone } from './mobile-guard.js';
 import {
   DEFAULT_SETTINGS,
   FILTER_PRESETS,
@@ -5946,6 +5947,34 @@ function renderApp() {
   const host = document.getElementById('appHost');
   if (!host) return;
 
+  if (detectCurrentMobilePhone()) {
+    const shareUrl = 'https://pangeavideo.vercel.app';
+    host.innerHTML = `
+      <div class="cf-mobile-gate" id="cfMobileOnlyNotice">
+        <div class="cf-mobile-card">
+          <img src="/assets/pangea-logo.png" alt="Pangea Studio" class="cf-mobile-logo" />
+          <span class="cf-mobile-badge">Cinema Flow v2.0.0</span>
+          <h1 class="cf-mobile-title">${L('Disponible para Web (Escritorio)', 'Available for Desktop Web')}</h1>
+          <p class="cf-mobile-desc">
+            ${L(
+              'La versión móvil para celulares aún no está disponible. Para editar con motor GPU WebGL2, keyframes y exportación local, abre Pangea Video Studio desde una computadora (navegador de escritorio, macOS o Windows).',
+              'The mobile phone version is not available yet. To edit with the WebGL2 GPU engine, keyframes, and local export, open Pangea Video Studio from a computer (desktop browser, macOS, or Windows).'
+            )}
+          </p>
+          <div class="cf-mobile-url-box">${shareUrl}</div>
+          <button class="cf-mobile-copy-btn" id="copyDesktopUrlBtn" type="button">${L('Copiar enlace para abrir en PC / Mac', 'Copy link to open on PC / Mac')}</button>
+        </div>
+      </div>`;
+    document.getElementById('copyDesktopUrlBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        const btn = document.getElementById('copyDesktopUrlBtn');
+        if (btn) btn.textContent = L('¡Enlace copiado!', 'Link copied!');
+      } catch {}
+    });
+    return;
+  }
+
   // Preserve scroll positions across DOM re-renders (e.g. switching Select/Cut, splitting, selecting clips)
   const prevTlScroll = document.getElementById('tlBodyScroll');
   const prevTlVideoPane = document.getElementById('tlVideoPane');
@@ -10700,6 +10729,16 @@ if (typeof window !== 'undefined' && window.__TAURI_INTERNALS__) {
     else if (id === 'menu_shortcuts') { state.modal = 'shortcuts'; renderApp(); }
     else if (id === 'menu_whats_new') { state.modal = 'whatsNew'; renderApp(); }
   }).catch(() => {});
+}
+
+if (typeof window !== 'undefined') {
+  const recheckMobileGate = () => {
+    const isMob = detectCurrentMobilePhone();
+    const hasNotice = Boolean(document.getElementById('cfMobileOnlyNotice'));
+    if (isMob !== hasNotice) renderApp();
+  };
+  window.addEventListener('resize', recheckMobileGate);
+  window.addEventListener('orientationchange', recheckMobileGate);
 }
 
 (function runSplash() {

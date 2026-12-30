@@ -34,6 +34,7 @@ import {
   interpolateClipVolume,
   solveCubicBezierY,
 } from '../src/keyframes.js';
+import { isMobilePhoneDevice } from '../src/mobile-guard.js';
 import {
   getEffectivePlan,
   isTransitionAnnualOnly,
@@ -943,4 +944,66 @@ test('10 keyframes on one clip each keep their own independent curve', () => {
   assert.ok(interpolateClipTransform(s, 5.5).scalePct > 157);
   // Segment 6 is custom slow-start [0.8,0.1,0.9,0.2]: midpoint 6.5s -> < 163
   assert.ok(interpolateClipTransform(s, 6.5).scalePct < 163);
+});
+
+test('isMobilePhoneDevice blocks phones even in Request Desktop Site mode, while allowing desktop/laptop', () => {
+  // Normal Android phone
+  assert.equal(isMobilePhoneDevice({
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile',
+    maxTouchPoints: 5,
+    coarsePointer: true,
+    finePointer: false,
+    screenWidth: 412,
+    screenHeight: 915,
+    innerWidth: 412,
+    innerHeight: 800,
+  }), true);
+
+  // Android phone with "Modo escritorio" enabled (spoofed Linux x86_64 UA + 980px viewport)
+  assert.equal(isMobilePhoneDevice({
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+    maxTouchPoints: 5,
+    coarsePointer: true,
+    finePointer: false,
+    screenWidth: 412,
+    screenHeight: 915,
+    innerWidth: 980,
+    innerHeight: 1700,
+  }), true);
+
+  // iPhone Safari with "Request Desktop Website" enabled (spoofed Macintosh UA + 980px viewport)
+  assert.equal(isMobilePhoneDevice({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+    maxTouchPoints: 5,
+    coarsePointer: true,
+    finePointer: false,
+    screenWidth: 390,
+    screenHeight: 844,
+    innerWidth: 980,
+    innerHeight: 1600,
+  }), true);
+
+  // Windows touchscreen laptop (fine mouse/trackpad + large screen) -> ALLOWED
+  assert.equal(isMobilePhoneDevice({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    maxTouchPoints: 10,
+    coarsePointer: true,
+    finePointer: true,
+    screenWidth: 1920,
+    screenHeight: 1080,
+    innerWidth: 1440,
+    innerHeight: 900,
+  }), false);
+
+  // macOS Desktop -> ALLOWED
+  assert.equal(isMobilePhoneDevice({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+    maxTouchPoints: 0,
+    coarsePointer: false,
+    finePointer: true,
+    screenWidth: 1728,
+    screenHeight: 1117,
+    innerWidth: 1440,
+    innerHeight: 900,
+  }), false);
 });
