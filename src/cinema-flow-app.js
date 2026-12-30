@@ -4108,7 +4108,7 @@ function renderLibraryBody() {
     const savedTpls = loadSavedDynTemplates();
     const isAnnual = getPlanInfo().isAnnual;
     return `
-      <div style="font-size:10px;color:var(--muted);margin-bottom:8px;line-height:1.35">${L('Pasa el mouse para ver cómo se arma. Arrastra a un canal <b>V</b> o haz clic para insertar.', 'Hover to preview assembly. Drag to any <b>V</b> track or click to insert.')}</div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px;line-height:1.35">${L('Pasa el mouse para ver cómo se arma. Arrastra a un canal <b>V</b> para insertar.', 'Hover to preview assembly. Drag to any <b>V</b> track to insert.')}</div>
       <div class="sub-style-grid" style="margin-top:0">
         ${dynTitleStyles
           .map(
@@ -7013,7 +7013,11 @@ function bindEvents() {
       el.classList.remove('is-hover-anim');
     });
     el.addEventListener('click', () => {
-      applyTransitionToClip(selClip, el.dataset.applyTrans, 'both');
+      if (el.dataset.applyTrans === 'none') return;
+      el.classList.remove('is-hover-anim');
+      void el.offsetWidth;
+      el.classList.add('is-hover-anim');
+      notify(L('Arrastra la transición a un clip en la línea de tiempo para aplicarla', 'Drag the transition onto a timeline clip to apply it'));
     });
     el.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -9439,21 +9443,23 @@ function bindEvents() {
     preloadTimelineMedia();
     notify(L(`Sonido "${meta.label}" insertado en ${resolvedTrack}`, `Sound "${meta.label}" added on ${resolvedTrack}`));
   };
+  const playSfxPreview = (sfxId) => {
+    try {
+      if (!window.__pangeaSfxPreviewAudio) {
+        window.__pangeaSfxPreviewAudio = new Audio();
+      }
+      const audio = window.__pangeaSfxPreviewAudio;
+      audio.pause();
+      audio.src = getSfxWavUrl(sfxId);
+      audio.currentTime = 0;
+      audio.volume = 0.85;
+      audio.play().catch(() => {});
+    } catch {}
+  };
   document.querySelectorAll('.sfx-play-btn[data-sfx-preview]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const sfxId = btn.dataset.sfxPreview;
-      try {
-        if (!window.__pangeaSfxPreviewAudio) {
-          window.__pangeaSfxPreviewAudio = new Audio();
-        }
-        const audio = window.__pangeaSfxPreviewAudio;
-        audio.pause();
-        audio.src = getSfxWavUrl(sfxId);
-        audio.currentTime = 0;
-        audio.volume = 0.85;
-        audio.play().catch(() => {});
-      } catch {}
+      playSfxPreview(btn.dataset.sfxPreview);
     });
   });
   document.querySelectorAll('.sfx-card[data-sfx-id]').forEach((el) => {
@@ -9464,7 +9470,7 @@ function bindEvents() {
       }
     });
     el.addEventListener('click', () => {
-      insertSfxClip(el.dataset.sfxId);
+      playSfxPreview(el.dataset.sfxId);
     });
   });
   const insertDynamicTextClip = (dynStyle, { targetTrack = null, startAt = null } = {}) => {
@@ -10050,7 +10056,10 @@ function bindEvents() {
       }
     });
     el.addEventListener('click', () => {
-      insertDynamicTextClip(el.dataset.dynStyle);
+      el.classList.remove('is-hover-anim');
+      void el.offsetWidth;
+      el.classList.add('is-hover-anim');
+      notify(L('Arrastra el texto dinámico a un canal V en la línea de tiempo', 'Drag the dynamic text onto a V track on the timeline'));
     });
   });
   const updateActiveSubSetting = (key, val, shouldRenderApp = false) => {
