@@ -5949,8 +5949,9 @@ function renderApp() {
 
   if (detectCurrentMobilePhone()) {
     const shareUrl = 'https://pangeavideo.vercel.app';
+    const isDesktopSpoof = Number(window.innerWidth || 0) >= 700;
     host.innerHTML = `
-      <div class="cf-mobile-gate" id="cfMobileOnlyNotice">
+      <div class="cf-mobile-gate ${isDesktopSpoof ? 'is-desktop-spoof' : ''}" id="cfMobileOnlyNotice">
         <div class="cf-mobile-card">
           <img src="/assets/pangea-logo.png" alt="Pangea Studio" class="cf-mobile-logo" />
           <span class="cf-mobile-badge">Cinema Flow v2.0.0</span>
@@ -5965,6 +5966,16 @@ function renderApp() {
           <button class="cf-mobile-copy-btn" id="copyDesktopUrlBtn" type="button">${L('Copiar enlace para abrir en PC / Mac', 'Copy link to open on PC / Mac')}</button>
         </div>
       </div>`;
+    const gateEl = document.getElementById('cfMobileOnlyNotice');
+    if (gateEl && !gateEl.dataset.zoomLocked) {
+      gateEl.dataset.zoomLocked = '1';
+      const blockPinch = (ev) => {
+        if (ev.touches && ev.touches.length > 1) ev.preventDefault();
+      };
+      gateEl.addEventListener('touchstart', blockPinch, { passive: false });
+      gateEl.addEventListener('touchmove', blockPinch, { passive: false });
+      gateEl.addEventListener('gesturestart', (ev) => ev.preventDefault(), { passive: false });
+    }
     document.getElementById('copyDesktopUrlBtn')?.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(shareUrl);
