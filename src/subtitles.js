@@ -518,6 +518,107 @@ export function drawSubtitleOverlay(ctx, w, h, blocks, tSec, options = {}) {
         ctx.fillStyle = isCurrent ? (activeColor || '#fb923c') : (textColor || '#ffffff');
         ctx.fillText(item.word, 0, 0);
         ctx.restore();
+      } else if (style === 'Viral Hormozi') {
+        ctx.save();
+        ctx.translate(cx, ly);
+        const sc = isCurrent ? Math.min(1.22, popScale * 1.08) : 1.0;
+        ctx.scale(sc, sc);
+        ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.18));
+        ctx.strokeStyle = shadowColor || '#000000';
+        ctx.lineJoin = 'round';
+        ctx.strokeText(item.word.toUpperCase(), 0, 0);
+        ctx.fillStyle = isCurrent ? (activeColor && activeColor !== '#facc15' ? activeColor : '#22c55e') : (textColor || '#ffffff');
+        ctx.fillText(item.word.toUpperCase(), 0, 0);
+        ctx.restore();
+      } else if (style === 'Podcast Limpio') {
+        ctx.save();
+        if (isCurrent) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          ctx.beginPath();
+          ctx.roundRect(cx - ww / 2 - padX * 0.24, ly - fontSize * 0.6, ww + padX * 0.48, fontSize * 1.2, Math.round(fontSize * 0.32));
+          ctx.fill();
+        }
+        applyTextShadow();
+        ctx.fillStyle = isCurrent ? (activeColor && activeColor !== '#facc15' ? activeColor : '#38bdf8') : (textColor || '#f8fafc');
+        ctx.fillText(item.word, cx, ly);
+        ctx.restore();
+      } else if (style === 'Cinta Amarilla') {
+        ctx.save();
+        ctx.translate(cx, ly);
+        if (isCurrent) {
+          ctx.rotate(-0.035);
+          ctx.fillStyle = activeColor || '#facc15';
+          ctx.beginPath();
+          ctx.roundRect(-ww / 2 - padX * 0.26, -fontSize * 0.6, ww + padX * 0.52, fontSize * 1.2, 5);
+          ctx.fill();
+        }
+        ctx.fillStyle = isCurrent ? '#09090b' : (textColor || '#ffffff');
+        if (!isCurrent) applyTextShadow();
+        ctx.fillText(item.word, 0, 0);
+        ctx.restore();
+      } else if (style === 'Cyber Magenta') {
+        ctx.save();
+        ctx.translate(cx, ly);
+        if (isCurrent) ctx.scale(popScale, popScale);
+        if (isCurrent) {
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.9)';
+          ctx.fillText(item.word, -2, 0);
+        }
+        ctx.shadowColor = isCurrent ? '#ec4899' : '#a855f7';
+        ctx.shadowBlur = shadowOn === false ? 0 : Math.max(8, Number(shadowBlur ?? 10)) * (isCurrent ? 1.8 : 0.9);
+        ctx.fillStyle = isCurrent ? (activeColor && activeColor !== '#facc15' ? activeColor : '#f472b6') : (textColor || '#f5d0fe');
+        ctx.fillText(item.word, 0, 0);
+        ctx.restore();
+      } else if (style === 'Editorial Serif') {
+        ctx.save();
+        ctx.font = `italic 700 ${fontSize}px Georgia, "Times New Roman", serif`;
+        applyTextShadow();
+        ctx.fillStyle = isCurrent ? (activeColor && activeColor !== '#facc15' ? activeColor : '#fde68a') : (textColor || '#f5f5f4');
+        ctx.fillText(item.word, cx, ly);
+        ctx.restore();
+      } else if (style === 'Cómic Boom') {
+        ctx.save();
+        ctx.translate(cx, ly);
+        if (isCurrent) {
+          ctx.rotate(-0.04);
+          ctx.scale(Math.min(1.24, popScale * 1.1), Math.min(1.24, popScale * 1.1));
+        }
+        ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.16));
+        ctx.strokeStyle = '#000000';
+        ctx.lineJoin = 'round';
+        ctx.fillStyle = '#000000';
+        ctx.fillText(item.word.toUpperCase(), 3.5, 4);
+        ctx.strokeText(item.word.toUpperCase(), 0, 0);
+        ctx.fillStyle = isCurrent ? (activeColor && activeColor !== '#facc15' ? activeColor : '#22d3ee') : '#facc15';
+        ctx.fillText(item.word.toUpperCase(), 0, 0);
+        ctx.restore();
+      } else if (style === 'Cristal Blur') {
+        ctx.save();
+        if (isCurrent) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(cx - ww / 2 - padX * 0.25, ly - fontSize * 0.62, ww + padX * 0.5, fontSize * 1.24, Math.round(fontSize * 0.32));
+          ctx.fill();
+          ctx.stroke();
+        }
+        applyTextShadow();
+        ctx.fillStyle = isCurrent ? (activeColor || '#fbbf24') : (textColor || '#ffffff');
+        ctx.fillText(item.word, cx, ly);
+        ctx.restore();
+      } else if (style === 'Rojo YouTube') {
+        ctx.save();
+        if (isCurrent) {
+          ctx.fillStyle = activeColor && activeColor !== '#facc15' ? activeColor : '#ef4444';
+          ctx.beginPath();
+          ctx.roundRect(cx - ww / 2 - padX * 0.26, ly - fontSize * 0.62, ww + padX * 0.52, fontSize * 1.24, Math.round(fontSize * 0.24));
+          ctx.fill();
+        }
+        applyTextShadow();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(item.word.toUpperCase(), cx, ly);
+        ctx.restore();
       } else {
         // Cine Clean
         ctx.save();
@@ -532,6 +633,17 @@ export function drawSubtitleOverlay(ctx, w, h, blocks, tSec, options = {}) {
   });
 
   ctx.restore();
+}
+
+export const COUNTER_DYN_STYLES = [
+  'Pangea Contador',
+  'Contador Odómetro',
+  'Contador Neón',
+  'Contador Impacto',
+];
+
+export function isCounterDynStyle(style) {
+  return COUNTER_DYN_STYLES.includes(String(style || ''));
 }
 
 /**
@@ -579,7 +691,8 @@ export function drawDynamicTextOverlay(ctx, w, h, clip, tSec, options = {}) {
   const padY = Math.round(fontSize * 0.4);
 
   const lTop = String(topText || '').trim();
-  const isCounter = style === 'Pangea Contador';
+  const isCounter = isCounterDynStyle(style);
+  let counterProgress = 0;
   let lMain = String(mainText || clip.text || clip.name || '').trim();
   if (isCounter) {
     const cStart = Number.isFinite(Number(counterStart)) ? Number(counterStart) : 0;
@@ -587,8 +700,15 @@ export function drawDynamicTextOverlay(ctx, w, h, clip, tSec, options = {}) {
     const dec = Math.max(0, Math.min(2, Number(counterDecimals) || 0));
     const animDur = Math.max(0.35, Number(clip.duration || 3) * 0.85);
     const p = Math.max(0, Math.min(1, (tSec - clip.start) / animDur));
-    const easeOut = 1 - Math.pow(1 - p, 3);
-    const val = cStart + (cEnd - cStart) * easeOut;
+    counterProgress = p;
+    // Different easing curves per counter style for distinct feel
+    const eased =
+      style === 'Contador Odómetro'
+        ? (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2)
+        : style === 'Contador Impacto'
+          ? 1 - Math.pow(1 - p, 4)
+          : 1 - Math.pow(1 - p, 3);
+    const val = cStart + (cEnd - cStart) * eased;
     const formatted = val.toLocaleString('en-US', {
       minimumFractionDigits: dec,
       maximumFractionDigits: dec,
@@ -608,6 +728,10 @@ export function drawDynamicTextOverlay(ctx, w, h, clip, tSec, options = {}) {
     'Pangea Cian Glow': 'glowPulse',
     'Pangea Editorial': 'fadeReveal',
     'Pangea Ámbar': 'kinetic',
+    'Pangea Contador': 'counterPop',
+    'Contador Odómetro': 'odometerRoll',
+    'Contador Neón': 'neonPulse',
+    'Contador Impacto': 'impactSlam',
   };
   const animKind = anim || styleDefaultAnim[style] || 'pop';
 
@@ -699,6 +823,57 @@ export function drawDynamicTextOverlay(ctx, w, h, clip, tSec, options = {}) {
       const ft = clamp01((elapsed - rowIdx * 0.08) / 0.4);
       return { a: easeOutCubic(ft) * exitAlpha, dx: 0, dy: 0, sc: 1, rot: 0, reveal: 1, cursor: false };
     }
+    if (animKind === 'counterPop') {
+      const tickPulse = rowIdx === 1 && counterProgress < 0.99 ? 1 + Math.sin(elapsed * 26) * 0.035 : 1;
+      const finishPop = rowIdx === 1 && counterProgress >= 0.96 ? 1 + Math.sin(clamp01((counterProgress - 0.96) / 0.04) * Math.PI) * 0.14 : 1;
+      return {
+        a: clamp01(t * 2.4) * exitAlpha,
+        dx: 0,
+        dy: rowIdx === 0 ? (1 - eo) * -16 : rowIdx === 2 ? (1 - eo) * 16 : (1 - eb) * 12,
+        sc: (rowIdx === 1 ? (0.55 + eb * 0.45) * tickPulse * finishPop : 0.88 + eo * 0.12),
+        rot: 0,
+        reveal: 1,
+        cursor: false,
+      };
+    }
+    if (animKind === 'odometerRoll') {
+      const rollPhase = rowIdx === 1 && counterProgress < 0.98 ? ((elapsed * 14) % 1) : 0;
+      const microRollY = rowIdx === 1 && counterProgress < 0.98 ? (0.5 - rollPhase) * 6 : 0;
+      return {
+        a: clamp01(t * 2.5) * exitAlpha,
+        dx: 0,
+        dy: (1 - eo) * 26 + microRollY,
+        sc: rowIdx === 1 ? 0.9 + eo * 0.1 : 0.92 + eo * 0.08,
+        rot: 0,
+        reveal: 1,
+        cursor: false,
+      };
+    }
+    if (animKind === 'neonPulse') {
+      const pulse = 1 + Math.sin(elapsed * 9) * 0.045;
+      return {
+        a: clamp01(t * 2.2) * exitAlpha,
+        dx: 0,
+        dy: (1 - eo) * (rowIdx - 1) * 16,
+        sc: (rowIdx === 1 ? (0.65 + eb * 0.35) * pulse : 0.88 + eo * 0.12),
+        rot: 0,
+        reveal: 1,
+        cursor: false,
+        pulse,
+      };
+    }
+    if (animKind === 'impactSlam') {
+      const slamSc = rowIdx === 1 ? (t < 1 ? 1.85 - 0.85 * eb : 1 + (counterProgress >= 0.95 ? Math.sin(clamp01((counterProgress - 0.95) / 0.05) * Math.PI) * 0.16 : 0)) : 0.9 + eo * 0.1;
+      return {
+        a: clamp01(t * 3) * exitAlpha,
+        dx: 0,
+        dy: rowIdx === 1 ? (1 - eo) * -20 : (1 - eo) * 14,
+        sc: slamSc,
+        rot: rowIdx === 1 ? (1 - eo) * -0.05 : 0,
+        reveal: 1,
+        cursor: false,
+      };
+    }
     if (animKind === 'zoomOut') {
       return {
         a: eo * exitAlpha,
@@ -736,20 +911,23 @@ export function drawDynamicTextOverlay(ctx, w, h, clip, tSec, options = {}) {
   const botOffsetY = mainSz * 0.52 + botSz * 0.62;
 
   const isEditorial = style === 'Pangea Editorial';
-  const isCian = style === 'Pangea Cian Glow';
-  const isDorado = style === 'Pangea Dorado';
+  const isCian = style === 'Pangea Cian Glow' || style === 'Contador Odómetro';
+  const isDorado = style === 'Pangea Dorado' || style === 'Contador Impacto';
   const isTrazo = style === 'Pangea Trazo';
   const isAmbar = style === 'Pangea Ámbar';
+  const isCounterGreen = style === 'Pangea Contador';
+  const isCounterNeon = style === 'Contador Neón';
+  const isCounterImpact = style === 'Contador Impacto';
 
-  const defaultMainFam = isEditorial ? 'Georgia, serif' : 'system-ui, sans-serif';
+  const defaultMainFam = isEditorial ? 'Georgia, serif' : style === 'Contador Odómetro' ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : 'system-ui, sans-serif';
   const defaultBotFam = (isDorado || isTrazo || isCian) ? 'Georgia, serif' : 'system-ui, sans-serif';
   const fTop = topFont || (isEditorial ? 'Georgia, serif' : 'system-ui, sans-serif');
   const fMain = mainFont || defaultMainFam;
   const fBot = bottomFont || defaultBotFam;
 
   const cTop = topColor || '#ffffff';
-  const cMain = mainColor || (isCian ? '#38bdf8' : isEditorial ? '#fb923c' : isAmbar ? '#f59e0b' : '#ffffff');
-  const cBot = bottomColor || (isDorado ? '#f59e0b' : '#ffffff');
+  const cMain = mainColor || (isCounterGreen ? '#4ade80' : isCounterNeon ? '#f472b6' : isCounterImpact ? '#facc15' : isCian ? '#38bdf8' : isEditorial ? '#fb923c' : isAmbar ? '#f59e0b' : '#ffffff');
+  const cBot = bottomColor || (isDorado ? '#f59e0b' : isCounterNeon ? '#22d3ee' : '#ffffff');
 
   const sliceText = (txt, rs) => {
     if (rs.reveal >= 0.999) return txt;
@@ -814,10 +992,27 @@ export function drawDynamicTextOverlay(ctx, w, h, clip, tSec, options = {}) {
       if (rMain.rot) ctx.rotate(rMain.rot);
       ctx.scale(rMain.sc, rMain.sc);
       ctx.font = `${isTrazo || isAmbar ? 'italic 900' : '900'} ${mainSz}px ${fMain}`;
-      if ((isCian || isAmbar) && shadowOn !== false) {
+      if ((isCian || isAmbar || isCounterGreen || isCounterNeon || isCounterImpact) && shadowOn !== false) {
         const pulseGlow = rMain.pulse ? 1 + (rMain.pulse - 1) * 8 : 1;
         ctx.shadowColor = cMain;
         ctx.shadowBlur = Math.max(14, Number(shadowBlur ?? 12) * 1.8 * pulseGlow);
+      }
+      if (isCounterImpact) {
+        // Animated progress bar right under the milestone counter
+        const barW = Math.min(w * 0.62, Math.max(140, mainSz * 4.2));
+        const barH = Math.max(5, Math.round(mainSz * 0.11));
+        const barY = mainSz * 0.52;
+        ctx.save();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.beginPath();
+        ctx.roundRect(-barW / 2, barY, barW, barH, barH / 2);
+        ctx.fill();
+        ctx.fillStyle = cMain;
+        ctx.beginPath();
+        ctx.roundRect(-barW / 2, barY, Math.max(barH, barW * counterProgress), barH, barH / 2);
+        ctx.fill();
+        ctx.restore();
       }
       if (isTrazo || isAmbar) {
         ctx.lineWidth = Math.max(2, Math.round(mainSz * 0.055));

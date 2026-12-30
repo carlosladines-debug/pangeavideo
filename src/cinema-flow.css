@@ -3536,3 +3536,41 @@ input, textarea, select, [contenteditable='true'] {
   font-size: 25px;
   border-radius: 16px;
 }
+
+
+/* Animated hover previews for all 4 Counter Dynamic Text cards */
+@keyframes cfCounterPop {
+  0% { transform: scale(0.55) translateY(6px); opacity: 0; }
+  55% { transform: scale(1.16) translateY(-2px); opacity: 1; }
+  75% { transform: scale(0.96); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes cfOdometerRoll {
+  0% { transform: translateY(14px); opacity: 0; filter: blur(2px); }
+  45% { transform: translateY(-4px); opacity: 1; filter: blur(0); }
+  70% { transform: translateY(2px); }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes cfNeonPulse {
+  0% { transform: scale(0.75); opacity: 0.2; text-shadow: 0 0 2px #ec4899; }
+  50% { transform: scale(1.14); opacity: 1; text-shadow: 0 0 18px #ec4899, 0 0 28px #22d3ee; }
+  100% { transform: scale(1); opacity: 1; text-shadow: 0 0 10px #ec4899; }
+}
+@keyframes cfImpactSlam {
+  0% { transform: scale(1.65) rotate(-4deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(1deg); opacity: 1; }
+  85% { transform: scale(1.06) rotate(0deg); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.dyn-text-card.is-hover-anim[data-dyn-style="Pangea Contador"] .dyn-main {
+  animation: cfCounterPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.dyn-text-card.is-hover-anim[data-dyn-style="Contador Odómetro"] .dyn-main {
+  animation: cfOdometerRoll 0.75s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.dyn-text-card.is-hover-anim[data-dyn-style="Contador Neón"] .dyn-main {
+  animation: cfNeonPulse 0.8s ease-in-out 1;
+}
+.dyn-text-card.is-hover-anim[data-dyn-style="Contador Impacto"] .dyn-main {
+  animation: cfImpactSlam 0.72s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
