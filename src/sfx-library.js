@@ -6,28 +6,28 @@
 
 export const SFX_CATALOG = [
   // 7 Monthly / Free sounds
-  { id: 'whooshSoft', label: 'Whoosh Suave', cat: 'Transición', dur: 0.62, color: '#38bdf8' },
-  { id: 'whooshFast', label: 'Whoosh Rápido', cat: 'Transición', dur: 0.36, color: '#0ea5e9' },
-  { id: 'popText', label: 'Pop Texto', cat: 'Texto & UI', dur: 0.18, color: '#facc15' },
-  { id: 'uiClick', label: 'Click UI', cat: 'Texto & UI', dur: 0.10, color: '#a3e635' },
-  { id: 'dingClean', label: 'Ding Limpio', cat: 'Alerta', dur: 0.65, color: '#4ade80' },
-  { id: 'swooshAir', label: 'Swoosh Aire', cat: 'Transición', dur: 0.48, color: '#22d3ee' },
-  { id: 'typeTick', label: 'Tecla Máquina', cat: 'Texto & UI', dur: 0.12, color: '#e2e8f0' },
+  { id: 'whooshSoft', label: 'Whoosh Suave', cat: 'Transición', dur: 1.20, color: '#38bdf8' },
+  { id: 'whooshFast', label: 'Whoosh Rápido', cat: 'Transición', dur: 0.90, color: '#0ea5e9' },
+  { id: 'popText', label: 'Pop Texto', cat: 'Texto & UI', dur: 0.60, color: '#facc15' },
+  { id: 'uiClick', label: 'Click Mouse', cat: 'Texto & UI', dur: 0.50, color: '#a3e635' },
+  { id: 'dingClean', label: 'Check / Ding', cat: 'Alerta', dur: 1.20, color: '#4ade80' },
+  { id: 'swooshAir', label: 'Swoosh Aire', cat: 'Transición', dur: 1.20, color: '#22d3ee' },
+  { id: 'typeTick', label: 'Teclado / Typing', cat: 'Texto & UI', dur: 1.10, color: '#e2e8f0' },
 
   // 13 PRO Annual exclusive sounds
-  { id: 'boomImpact', label: 'Boom Impacto', cat: 'Impacto', dur: 1.15, color: '#ed2f00' },
-  { id: 'subDrop', label: 'Sub Bass Drop', cat: 'Impacto', dur: 0.92, color: '#f43f5e' },
-  { id: 'riserTension', label: 'Riser Tensión', cat: 'Transición', dur: 1.55, color: '#f97316' },
-  { id: 'glitchZap', label: 'Glitch Digital', cat: 'FX', dur: 0.42, color: '#ec4899' },
-  { id: 'coinWin', label: 'Moneda / Meta', cat: 'Alerta', dur: 0.55, color: '#fbbf24' },
-  { id: 'cashRegister', label: 'Caja / Venta', cat: 'Alerta', dur: 0.62, color: '#22c55e' },
-  { id: 'cameraShutter', label: 'Obturador', cat: 'FX', dur: 0.24, color: '#94a3b8' },
-  { id: 'whipSnap', label: 'Whip Látigo', cat: 'Transición', dur: 0.28, color: '#06b6d4' },
-  { id: 'sparkleChime', label: 'Destello Mágico', cat: 'FX', dur: 0.85, color: '#c084fc' },
-  { id: 'laserSweep', label: 'Láser Cyber', cat: 'FX', dur: 0.45, color: '#a855f7' },
-  { id: 'alarmPulse', label: 'Alerta Pulso', cat: 'Alerta', dur: 0.50, color: '#ef4444' },
-  { id: 'vinylStop', label: 'Freno Vinilo', cat: 'FX', dur: 0.75, color: '#f59e0b' },
-  { id: 'cinematicHit', label: 'Golpe Cine', cat: 'Impacto', dur: 1.25, color: '#fb7185' },
+  { id: 'boomImpact', label: 'Whoosh + Golpe', cat: 'Impacto', dur: 1.80, color: '#ed2f00' },
+  { id: 'subDrop', label: 'Whoosh Fuego', cat: 'Impacto', dur: 1.40, color: '#f43f5e' },
+  { id: 'riserTension', label: 'Riser Cine', cat: 'Transición', dur: 2.40, color: '#f97316' },
+  { id: 'glitchZap', label: 'Glitch TV', cat: 'FX', dur: 0.80, color: '#ec4899' },
+  { id: 'coinWin', label: 'Moneda Retro', cat: 'Alerta', dur: 0.43, color: '#fbbf24' },
+  { id: 'cashRegister', label: 'Caja Registradora', cat: 'Alerta', dur: 1.60, color: '#22c55e' },
+  { id: 'cameraShutter', label: 'Deslizar Papel', cat: 'FX', dur: 0.90, color: '#94a3b8' },
+  { id: 'whipSnap', label: 'Cohete Whoosh', cat: 'Transición', dur: 1.10, color: '#06b6d4' },
+  { id: 'sparkleChime', label: 'Confeti Fiesta', cat: 'FX', dur: 0.74, color: '#c084fc' },
+  { id: 'laserSweep', label: 'Burbuja Pop', cat: 'FX', dur: 0.90, color: '#a855f7' },
+  { id: 'alarmPulse', label: 'Notificación Ping', cat: 'Alerta', dur: 1.30, color: '#ef4444' },
+  { id: 'vinylStop', label: 'DJ Scratch', cat: 'FX', dur: 1.20, color: '#f59e0b' },
+  { id: 'cinematicHit', label: 'Impacto Cine', cat: 'Impacto', dur: 1.80, color: '#fb7185' },
 ];
 
 function createBiquad(sampleRate, type = 'lowpass') {
@@ -315,11 +315,16 @@ export function encodePcmToWavBytes(samples, sampleRate = 44100) {
 const sfxBlobUrlCache = new Map();
 
 export function getSfxWavUrl(id) {
-  if (sfxBlobUrlCache.has(id)) return sfxBlobUrlCache.get(id);
-  const pcm = synthesizeSfxBuffer(id, 44100);
+  const safeId = SFX_CATALOG.some((s) => s.id === id) ? id : SFX_CATALOG[0].id;
+  if (typeof window !== 'undefined') {
+    const base = (import.meta?.env?.BASE_URL || '/').replace(/\/?$/, '/');
+    return `${base}sfx/${safeId}.mp3`;
+  }
+  if (sfxBlobUrlCache.has(safeId)) return sfxBlobUrlCache.get(safeId);
+  const pcm = synthesizeSfxBuffer(safeId, 44100);
   const wav = encodePcmToWavBytes(pcm, 44100);
   const blob = new Blob([wav], { type: 'audio/wav' });
   const url = URL.createObjectURL(blob);
-  sfxBlobUrlCache.set(id, url);
+  sfxBlobUrlCache.set(safeId, url);
   return url;
 }
