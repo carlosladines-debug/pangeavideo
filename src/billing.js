@@ -256,7 +256,12 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
 
     // Detect return from Polar Checkout
     const params = new URLSearchParams(window.location.search);
-    if (params.get('checkout') === 'success') {
+    const checkoutState = params.get('checkout');
+    if (checkoutState === 'cancelled') {
+      params.delete('checkout');
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', cleanUrl);
+    } else if (checkoutState === 'success') {
       params.delete('checkout');
       const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
       window.history.replaceState({}, '', cleanUrl);

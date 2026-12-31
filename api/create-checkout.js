@@ -61,10 +61,12 @@ export async function POST(request) {
       }
     }
 
+    const baseOrigin = origin.replace(/\/$/, '');
     const checkoutPayload = {
       products: [productId],
       customer_email: user.email,
-      success_url: `${origin.replace(/\/$/, '')}/?checkout=success`,
+      success_url: `${baseOrigin}/?checkout=success`,
+      return_url: `${baseOrigin}/?checkout=cancelled`,
       allow_discount_codes: true,
       metadata: {
         supabase_user_id: user.id,
