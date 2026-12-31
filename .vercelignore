@@ -5,7 +5,7 @@ native/
 scripts/
 tests/
 supabase/
-models/
+/models/
 .github/
 .env
 .env.*
