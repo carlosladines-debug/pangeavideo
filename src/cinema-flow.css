@@ -4243,3 +4243,29 @@ input, textarea, select, [contenteditable='true'] {
   border-color: rgba(15, 23, 42, 0.18);
   color: #111827;
 }
+
+
+/* Unified Pangea studio typography inside mobile sheets & param rows */
+.mob-sheet-body {
+  font-size: 11px;
+  color: var(--muted);
+}
+.param-row > span:first-child {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mob-sheet-body .param-row {
+  grid-template-columns: 76px 1fr 48px;
+  gap: 8px;
+}
+.mob-sheet-body .param-num-input {
+  font-size: 10px;
+  padding: 4px 5px;
+}
+.mob-sheet-body .q-chip {
+  font-size: 10px;
+}
