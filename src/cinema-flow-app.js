@@ -630,6 +630,7 @@ const state = {
   aspect: '16:9',
   tlTool: 'select',
   tlViewMode: 'master', // 'master' | 'keyframes'
+  mobileTool: null, // null | 'edit' | 'media' | 'sfx' | 'text' | 'subs' | 'filters' | 'effects' | 'trans' | 'export'
   kfEditorTarget: { prop: 'scalePct', segIndex: 0, selectedIndex: 0 },
   snapOn: true,
   linkOn: true,
@@ -6044,41 +6045,7 @@ function renderApp() {
   if (!host) return;
 
   if (detectCurrentMobilePhone()) {
-    const shareUrl = 'https://pangeavideo.vercel.app';
-    const isDesktopSpoof = Number(window.innerWidth || 0) >= 700;
-    host.innerHTML = `
-      <div class="cf-mobile-gate ${isDesktopSpoof ? 'is-desktop-spoof' : ''}" id="cfMobileOnlyNotice">
-        <div class="cf-mobile-card">
-          <img src="/assets/pangea-logo.png" alt="Pangea Studio" class="cf-mobile-logo" />
-          <span class="cf-mobile-badge">Cinema Flow v2.0.0</span>
-          <h1 class="cf-mobile-title">${L('Disponible para Web (Escritorio)', 'Available for Desktop Web')}</h1>
-          <p class="cf-mobile-desc">
-            ${L(
-              'La versión móvil para celulares aún no está disponible. Para editar con motor GPU WebGL2, keyframes y exportación local, abre Pangea Video Studio desde una computadora (navegador de escritorio, macOS o Windows).',
-              'The mobile phone version is not available yet. To edit with the WebGL2 GPU engine, keyframes, and local export, open Pangea Video Studio from a computer (desktop browser, macOS, or Windows).'
-            )}
-          </p>
-          <div class="cf-mobile-url-box">${shareUrl}</div>
-          <button class="cf-mobile-copy-btn" id="copyDesktopUrlBtn" type="button">${L('Copiar enlace para abrir en PC / Mac', 'Copy link to open on PC / Mac')}</button>
-        </div>
-      </div>`;
-    const gateEl = document.getElementById('cfMobileOnlyNotice');
-    if (gateEl && !gateEl.dataset.zoomLocked) {
-      gateEl.dataset.zoomLocked = '1';
-      const blockPinch = (ev) => {
-        if (ev.touches && ev.touches.length > 1) ev.preventDefault();
-      };
-      gateEl.addEventListener('touchstart', blockPinch, { passive: false });
-      gateEl.addEventListener('touchmove', blockPinch, { passive: false });
-      gateEl.addEventListener('gesturestart', (ev) => ev.preventDefault(), { passive: false });
-    }
-    document.getElementById('copyDesktopUrlBtn')?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        const btn = document.getElementById('copyDesktopUrlBtn');
-        if (btn) btn.textContent = L('¡Enlace copiado!', 'Link copied!');
-      } catch {}
-    });
+    renderMobileStudio(host, selClip, totalDur, playPct);
     return;
   }
 
@@ -6570,6 +6537,528 @@ function updatePlayheadUI() {
   if (tc && tc.textContent !== curTxt) tc.textContent = curTxt;
   const fullTxt = `${curTxt} / ${formatTime(totalDur)}`;
   if (lbl && lbl.textContent !== fullTxt) lbl.textContent = fullTxt;
+  const mobPh = document.getElementById('mobPlayhead');
+  if (mobPh) mobPh.style.left = `${pct.toFixed(3)}%`;
+  const mobLbl = document.getElementById('mobTimeLbl');
+  if (mobLbl && mobLbl.textContent !== fullTxt) mobLbl.textContent = fullTxt;
+}
+
+function renderMobileSheetContent(tool, selClip) {
+  const s = selClip?.settings || defaultClipSettings();
+  const isAnnual = getPlanInfo().isAnnual;
+
+  if (tool === 'edit') {
+    if (!selClip) {
+      return `<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px">${L('Toca un clip en la línea de tiempo o importa un video para editar.', 'Tap a clip on the timeline or import a video to edit.')}</div>`;
+    }
+    const speedRate = Number(s.speedRate ?? 1);
+    return `
+      <div class="mob-action-row">
+        <button class="mob-action-btn" id="mobSplitBtn" type="button">${ico('scissors', 'ico-sm')} ${L('Dividir', 'Split')}</button>
+        <button class="mob-action-btn" id="mobDupBtn" type="button">${ico('layers', 'ico-sm')} ${L('Duplicar', 'Duplicate')}</button>
+        <button class="mob-action-btn danger" id="mobDelBtn" type="button">${ico('close', 'ico-sm')} ${L('Eliminar', 'Delete')}</button>
+      </div>
+      <div class="param-row"><span>${L('Escala', 'Scale')}</span><input id="scaleSlider" class="slider-real" type="range" min="10" max="500" value="${Math.round(s.scalePct ?? 100)}" /><input id="scaleVal" class="param-num-input" type="number" min="10" max="500" value="${Math.round(s.scalePct ?? 100)}" /></div>
+      <div class="param-row"><span>${L('Posición X', 'Pos X')}</span><input id="posXSlider" class="slider-real" type="range" min="-300" max="300" value="${Math.round(s.posX ?? 0)}" /><input id="posXVal" class="param-num-input" type="number" min="-300" max="300" value="${Math.round(s.posX ?? 0)}" /></div>
+      <div class="param-row"><span>${L('Posición Y', 'Pos Y')}</span><input id="posYSlider" class="slider-real" type="range" min="-300" max="300" value="${Math.round(s.posY ?? 0)}" /><input id="posYVal" class="param-num-input" type="number" min="-300" max="300" value="${Math.round(s.posY ?? 0)}" /></div>
+      <div class="param-row"><span>${L('Rotación', 'Rotation')}</span><input id="rotSlider" class="slider-real" type="range" min="-360" max="360" value="${Math.round(s.rotDeg ?? 0)}" /><input id="rotVal" class="param-num-input" type="number" min="-360" max="360" value="${Math.round(s.rotDeg ?? 0)}" /></div>
+      <div class="param-row"><span>${L('Opacidad', 'Opacity')}</span><input id="opacitySlider" class="slider-real" type="range" min="0" max="100" value="${Math.round(s.opacityPct ?? 100)}" /><input id="opacityVal" class="param-num-input" type="number" min="0" max="100" value="${Math.round(s.opacityPct ?? 100)}" /></div>
+      <div class="param-row"><span>${L('Volumen', 'Volume')}</span><input id="volSlider" class="slider-real" type="range" min="0" max="150" value="${Math.round(s.clipVol ?? 100)}" /><input id="volVal" class="param-num-input" type="number" min="0" max="150" value="${Math.round(s.clipVol ?? 100)}" /></div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span style="font-size:10px;color:var(--muted);font-weight:700">${L('Velocidad:', 'Speed:')}</span>
+        ${[0.5, 0.75, 1, 1.15, 1.5, 2].map((sp) => `<button class="q-chip ${Math.abs(speedRate - sp) < 0.02 ? 'hot' : ''}" data-mob-speed="${sp}" type="button">${sp}×</button>`).join('')}
+      </div>`;
+  }
+
+  if (tool === 'media') {
+    const mobAssets = (state.mediaAssets || []).filter((m) => !m.isMaster);
+    return `
+      <button class="btn-export" id="mobImportSheetBtn" style="width:100%" type="button">${ico('plus', 'ico-sm')} ${L('Importar videos, fotos o audios', 'Import videos, photos, or audio')}</button>
+      ${
+        mobAssets.length
+          ? `<div class="mob-card-grid">
+              ${mobAssets
+                .map(
+                  (m) => `<button class="mob-item-card" data-mob-add-media="${m.id}" type="button">
+                    <span style="font-size:10px;color:var(--brand);text-transform:uppercase">${m.kind}</span>
+                    <span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.name)}</span>
+                  </button>`
+                )
+                .join('')}
+            </div>`
+          : `<div style="font-size:10.5px;color:var(--muted);text-align:center">${L('Aún no has importado archivos.', 'No media imported yet.')}</div>`
+      }`;
+  }
+
+  if (tool === 'sfx') {
+    return `
+      <div style="display:flex;flex-direction:column;gap:6px">
+        ${SFX_CATALOG.map((sfx) => {
+          const locked = !isAnnual && isSfxAnnualOnly(sfx.id);
+          return `<div class="mob-sfx-row">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <button class="q-chip sfx-play-btn" data-sfx-preview="${sfx.id}" type="button" style="padding:3px 7px">▶</button>
+              <div style="min-width:0">
+                <div style="font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(sfx.label)}</div>
+                <div style="font-size:9px;color:var(--muted)">${sfx.cat} · ${sfx.dur.toFixed(1)}s${locked ? ' · PRO Anual' : ''}</div>
+              </div>
+            </div>
+            <button class="q-chip ${locked ? '' : 'hot'}" data-mob-add-sfx="${sfx.id}" type="button" style="flex-shrink:0">${locked ? 'PRO' : `+ ${L('Añadir', 'Add')}`}</button>
+          </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  if (tool === 'text') {
+    const dynStyles = [
+      'Pangea Titular', 'Pangea Dorado', 'Pangea Trazo', 'Pangea Cian Glow', 'Pangea Editorial', 'Pangea Ámbar',
+      'Pangea Contador', 'Contador Odómetro', 'Contador Neón', 'Contador Impacto',
+    ];
+    return `
+      ${
+        selClip && selClip.kind === 'text'
+          ? `<div style="display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)">
+              <input id="dynTopTextInp" class="auth-input" style="padding:7px 9px;font-size:11px" type="text" value="${escapeHtml(s.subTopText || '')}" placeholder="${L('Texto superior', 'Top text')}" />
+              <input id="dynMainTextInp" class="auth-input" style="padding:7px 9px;font-size:12px;font-weight:700" type="text" value="${escapeHtml(selClip.text || selClip.name || '')}" placeholder="${L('Texto principal', 'Main text')}" />
+              <input id="dynBotTextInp" class="auth-input" style="padding:7px 9px;font-size:11px" type="text" value="${escapeHtml(s.subBottomText || '')}" placeholder="${L('Texto inferior', 'Bottom text')}" />
+            </div>`
+          : ''
+      }
+      <div class="mob-card-grid">
+        ${dynStyles
+          .map((name) => {
+            const locked = !isAnnual && isDynTextStyleAnnualOnly(name);
+            return `<button class="mob-item-card" data-mob-add-dyn="${escapeHtml(name)}" type="button">
+              <span>${escapeHtml(name)}</span>
+              <span style="font-size:9px;color:${locked ? '#fbbf24' : 'var(--brand)'}">${locked ? 'PRO Anual' : `+ ${L('Insertar', 'Insert')}`}</span>
+            </button>`;
+          })
+          .join('')}
+      </div>`;
+  }
+
+  if (tool === 'subs') {
+    const subStyles = [
+      'Pangea Pop', 'Karaoke', 'Pangea Rebote', 'Caja Resaltada', 'Cine Clean', 'Neón Glow',
+      'Pangea Impacto', 'Pangea Bicolor', 'Máquina', 'Fuego', 'Minimal Pill', 'Glitch Sub',
+      'Titan Pop', 'Degradado Pro', 'Subrayado Vivo', 'Sombra 3D',
+      'Viral Hormozi', 'Podcast Limpio', 'Cinta Amarilla', 'Cyber Magenta',
+      'Editorial Serif', 'Cómic Boom', 'Cristal Blur', 'Rojo YouTube',
+    ];
+    return `
+      <div style="display:flex;gap:6px">
+        <button class="btn-export" id="runSubAnalyzeBtn" style="flex:1" type="button" ${state.analysisProgress.sub ? 'disabled' : ''}>${ico('sparkles', 'ico-sm')} ${L('Analizar audio', 'Analyze audio')}</button>
+        <button class="q-chip hot" id="generateSubsTimelineBtn" type="button">${L('Generar', 'Generate')}</button>
+      </div>
+      <div class="mob-card-grid three">
+        ${subStyles
+          .map((n) => `<button class="mob-item-card ${state.subStyle === n ? 'active' : ''}" data-mob-substyle="${escapeHtml(n)}" type="button">${escapeHtml(n)}</button>`)
+          .join('')}
+      </div>`;
+  }
+
+  if (tool === 'filters') {
+    return `
+      <div class="mob-card-grid three">
+        ${Object.entries(FILTER_PRESETS)
+          .map(([k, f]) => {
+            const locked = !isAnnual && isFilterAnnualOnly(k);
+            return `<button class="mob-item-card ${s.filter === k ? 'active' : ''}" data-mob-filter="${k}" type="button">
+              <span>${escapeHtml(f.label || k)}</span>
+              ${locked ? '<span style="font-size:8.5px;color:#fbbf24">PRO</span>' : ''}
+            </button>`;
+          })
+          .join('')}
+      </div>`;
+  }
+
+  if (tool === 'effects') {
+    return `
+      <div class="mob-card-grid three">
+        ${Object.entries(EFFECT_PRESETS)
+          .map(([k, ef]) => {
+            const locked = !isAnnual && isEffectAnnualOnly(k);
+            return `<button class="mob-item-card ${s.effect === k ? 'active' : ''}" data-mob-effect="${k}" type="button">
+              <span>${escapeHtml(ef.label || k)}</span>
+              ${locked ? '<span style="font-size:8.5px;color:#fbbf24">PRO</span>' : ''}
+            </button>`;
+          })
+          .join('')}
+      </div>`;
+  }
+
+  if (tool === 'trans') {
+    const trList = [
+      ['none', L('Ninguna', 'None')],
+      ['fade', 'Disolver'], ['slide', 'Deslizar'], ['zoom', 'Zoom'], ['wipe', 'Barrido'],
+      ['flash', 'Destello'], ['glitch', 'Glitch'], ['blur', 'Desenfoque'], ['spin', 'Giro'],
+      ['shake', 'Sacudida'], ['crossZoom', 'Cross Zoom'], ['lightLeak', 'Destello Luz'],
+    ];
+    return `
+      <div class="mob-card-grid three">
+        ${trList
+          .map(([k, lbl]) => {
+            const locked = !isAnnual && isTransitionAnnualOnly(k);
+            return `<button class="mob-item-card ${selClip?.transitionIn === k ? 'active' : ''}" data-mob-trans="${k}" type="button">
+              <span>${escapeHtml(lbl)}</span>
+              ${locked ? '<span style="font-size:8.5px;color:#fbbf24">PRO</span>' : ''}
+            </button>`;
+          })
+          .join('')}
+      </div>`;
+  }
+
+  if (tool === 'export') {
+    if (state.exportRes === '2160p') state.exportRes = '1080p';
+    return `
+      <div style="font-size:10.5px;color:var(--muted);line-height:1.4">
+        ${L('Exportación 100% local en tu celular. Recomendado hasta <b>1080p</b> para máxima estabilidad de memoria.', '100% local export on your phone. Up to <b>1080p</b> recommended for optimal memory stability.')}
+      </div>
+      <div style="display:flex;gap:6px">
+        ${['720p', '1080p'].map((r) => `<button class="q-chip ${state.exportRes === r ? 'hot' : ''}" data-mob-expres="${r}" type="button" style="flex:1;justify-content:center">${r}</button>`).join('')}
+        ${[30, 60].map((f) => `<button class="q-chip ${Number(state.exportFps) === f ? 'hot' : ''}" data-mob-expfps="${f}" type="button" style="flex:1;justify-content:center">${f} FPS</button>`).join('')}
+      </div>
+      <button class="btn-export" id="mobRunExportBtn" style="width:100%;padding:11px" type="button" ${state.exporting ? 'disabled' : ''}>
+        ${ico('export', 'ico-sm')} ${state.exporting ? L('Exportando…', 'Exporting…') : L('Exportar Video MP4', 'Export MP4 Video')}
+      </button>`;
+  }
+
+  return '';
+}
+
+function renderMobileStudio(host, selClip, totalDur, playPct) {
+  const toolTitles = {
+    edit: L('Editar Clip', 'Edit Clip'),
+    media: L('Medios', 'Media'),
+    sfx: L('Sonidos (SFX)', 'Sounds (SFX)'),
+    text: L('Textos y Contadores', 'Texts & Counters'),
+    subs: L('Subtítulos', 'Subtitles'),
+    filters: L('Filtros', 'Filters'),
+    effects: L('Efectos GPU', 'GPU Effects'),
+    trans: L('Transiciones', 'Transitions'),
+    export: L('Exportar Video', 'Export Video'),
+  };
+  const mobTrackIds = ['T1', ...getVideoTrackIds().slice(0, 2), ...getAudioTrackIds().slice(0, 2)];
+
+  host.innerHTML = `
+    <div class="cf-mobile-studio" id="cfMobileStudio">
+      <header class="mob-topbar">
+        <button class="mob-brand-btn" data-modal="newProject" type="button">
+          <img src="/assets/pangea-logo.png" alt="Pangea" />
+          <span>${escapeHtml(state.projectName)}</span>
+        </button>
+        <div class="mob-top-actions">
+          ${
+            state.billingState?.user
+              ? `<button class="auth-top-btn signed-in" data-modal="auth" type="button" style="height:26px;font-size:9.5px">
+                   <span class="auth-avatar-dot" style="width:18px;height:18px;font-size:9px">${escapeHtml((state.billingState.user.email || 'U')[0])}</span>
+                   <span>${escapeHtml((state.billingState.user.email || '').split('@')[0].slice(0, 8))}</span>
+                 </button>`
+              : `<button class="auth-top-btn" data-modal="auth" type="button" style="height:26px;padding:0 9px;font-size:9.5px">${ico('user', 'ico-sm')} ${L('Entrar', 'Sign in')}</button>`
+          }
+          <button class="status-pill" id="accountStatusBtn" data-modal="pro" type="button" style="height:26px;padding:0 7px;font-size:9.5px">
+            <span class="pro-mini-tag" id="proMiniTag">PRO</span>
+            <span id="accountStatusText" style="display:none"></span>
+          </button>
+          <button class="mob-export-btn" id="mobTopExportBtn" type="button">${ico('export', 'ico-sm')} ${L('Exportar', 'Export')}</button>
+        </div>
+      </header>
+
+      <section class="mob-viewer">
+        <div class="mob-viewer-floats">
+          <button class="mob-float-pill" id="mobAspectBtn" type="button">${state.aspect}</button>
+          <div style="display:flex;gap:5px">
+            <button class="mob-float-pill" id="undoBtn" type="button" ${undoStack.length ? '' : 'style="opacity:0.4"'}>${ico('undo', 'ico-sm')}</button>
+            <button class="mob-float-pill" id="redoBtn" type="button" ${redoStack.length ? '' : 'style="opacity:0.4"'}>${ico('redo', 'ico-sm')}</button>
+          </div>
+        </div>
+        <div class="video-stage ${state.aspect === '9:16' ? 'is-9-16' : state.aspect === '1:1' ? 'is-1-1' : ''}" id="cfVideoStage">
+          <div class="stage-media-layer" id="stageMediaLayer"></div>
+        </div>
+      </section>
+
+      <div class="mob-transport">
+        <button class="mob-play-btn" id="mobPlayBtn" type="button">${ico(state.playing ? 'pause' : 'play', 'ico-sm')}</button>
+        <span class="mob-time" id="mobTimeLbl">${formatTime(state.playheadSec)} / ${formatTime(totalDur)}</span>
+        <button class="q-chip hot" id="mobQuickImportBtn" type="button" style="height:26px;padding:0 10px">${ico('plus', 'ico-sm')} ${L('Agregar', 'Add')}</button>
+      </div>
+
+      <section class="mob-timeline" id="mobTimeline">
+        <div class="mob-ruler" id="mobRuler">
+          ${[0, 0.25, 0.5, 0.75, 1].map((f) => `<span>${formatTime(totalDur * f)}</span>`).join('')}
+        </div>
+        <div class="mob-tracks" id="mobTracks">
+          <div class="mob-playhead" id="mobPlayhead" style="left:${playPct.toFixed(3)}%"></div>
+          ${mobTrackIds
+            .map((tk) => {
+              const clipsOnTk = state.clips.filter((c) => c.track === tk);
+              if (tk === 'T1' && !clipsOnTk.length) return '';
+              const bg = tk === 'T1' ? '#b45309' : tk.startsWith('V') ? '#1e3a5f' : '#14532d';
+              return `<div class="mob-track-row">
+                <span class="mob-track-tag">${tk}</span>
+                ${clipsOnTk
+                  .map((c) => {
+                    const l = Math.max(0, Math.min(99, (c.start / totalDur) * 100));
+                    const w = Math.max(4, Math.min(100 - l, (c.duration / totalDur) * 100));
+                    return `<div class="mob-clip ${selClip?.id === c.id ? 'sel' : ''}" data-mob-clip="${c.id}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;background:${bg}">${escapeHtml(c.text || c.name || 'Clip')}</div>`;
+                  })
+                  .join('')}
+              </div>`;
+            })
+            .join('')}
+        </div>
+      </section>
+
+      ${
+        state.mobileTool
+          ? `<div class="mob-sheet">
+              <div class="mob-sheet-hdr">
+                <span>${toolTitles[state.mobileTool] || ''}</span>
+                <button class="tl-icon-btn" id="mobCloseSheetBtn" type="button">${ico('close', 'ico-sm')}</button>
+              </div>
+              <div class="mob-sheet-body">${renderMobileSheetContent(state.mobileTool, selClip)}</div>
+            </div>`
+          : ''
+      }
+
+      <nav class="mob-dock">
+        ${[
+          ['edit', L('Editar', 'Edit'), 'scissors'],
+          ['media', L('Medios', 'Media'), 'folder'],
+          ['sfx', L('Sonidos', 'Sounds'), 'music'],
+          ['text', L('Texto', 'Text'), 'subtitle'],
+          ['subs', L('Subtít.', 'Subs'), 'sparkles'],
+          ['filters', L('Filtros', 'Filters'), 'sliders'],
+          ['effects', L('Efectos', 'Effects'), 'wand'],
+          ['trans', L('Transic.', 'Trans.'), 'layers'],
+          ['export', L('Exportar', 'Export'), 'export'],
+        ]
+          .map(([id, lbl, ic]) => `<button class="mob-tool-btn ${state.mobileTool === id ? 'active' : ''}" data-mob-tool="${id}" type="button">${ico(ic)}<span>${lbl}</span></button>`)
+          .join('')}
+      </nav>
+    </div>
+    ${renderModal()}
+    <div class="sim-toast" id="cfLiveToast" style="display:${state.toast ? 'block' : 'none'}">${escapeHtml(state.toast)}</div>
+  `;
+
+  const stageLayer = document.getElementById('stageMediaLayer');
+  if (stageLayer) stageLayer.prepend(cfStageMount);
+
+  bindEvents();
+  bindMobileStudioEvents(selClip, totalDur);
+  syncMembershipPillUI();
+  renderLiveFrame();
+}
+
+function bindMobileStudioEvents(selClip, totalDur) {
+  document.querySelectorAll('[data-mob-tool]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const t = b.dataset.mobTool;
+      state.mobileTool = state.mobileTool === t ? null : t;
+      renderApp();
+    })
+  );
+  document.getElementById('mobCloseSheetBtn')?.addEventListener('click', () => {
+    state.mobileTool = null;
+    renderApp();
+  });
+  document.getElementById('mobTopExportBtn')?.addEventListener('click', () => {
+    state.mobileTool = 'export';
+    renderApp();
+  });
+  document.getElementById('mobPlayBtn')?.addEventListener('click', () => togglePlayback());
+  document.getElementById('mobQuickImportBtn')?.addEventListener('click', () => document.getElementById('cfMediaInput')?.click());
+  document.getElementById('mobImportSheetBtn')?.addEventListener('click', () => document.getElementById('cfMediaInput')?.click());
+  document.getElementById('mobAspectBtn')?.addEventListener('click', () => {
+    const order = ['9:16', '16:9', '1:1'];
+    state.aspect = order[(order.indexOf(state.aspect) + 1) % order.length];
+    renderApp();
+    renderLiveFrame();
+  });
+
+  // Touch scrub on mobile ruler
+  const mobRuler = document.getElementById('mobRuler');
+  if (mobRuler) {
+    const scrubAt = (clientX) => {
+      const rect = mobRuler.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      state.playheadSec = Number((frac * totalDur).toFixed(3));
+      updatePlayheadUI();
+      renderLiveFrame();
+      syncAudioPlayback(state.playing, state.playheadSec);
+    };
+    mobRuler.addEventListener('pointerdown', (e) => {
+      scrubAt(e.clientX);
+      const onMove = (me) => scrubAt(me.clientX);
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  }
+
+  document.querySelectorAll('[data-mob-clip]').forEach((el) =>
+    el.addEventListener('click', () => {
+      setSingleSelectedClip(el.dataset.mobClip);
+      renderApp();
+      renderLiveFrame();
+    })
+  );
+
+  document.getElementById('mobSplitBtn')?.addEventListener('click', () => splitSelectedClipAtPlayhead());
+  document.getElementById('mobDupBtn')?.addEventListener('click', () => duplicateSelectedClip());
+  document.getElementById('mobDelBtn')?.addEventListener('click', () => deleteSelectedClip());
+
+  document.querySelectorAll('[data-mob-speed]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (!selClip) return;
+      applyClipSpeed(selClip, Number(b.dataset.mobSpeed || 1));
+      renderApp();
+      renderLiveFrame();
+    })
+  );
+
+  document.querySelectorAll('[data-mob-add-media]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const m = (state.mediaAssets || []).find((x) => x.id === b.dataset.mobAddMedia);
+      if (m) addAssetToTimeline(m, { startAt: state.playheadSec });
+    })
+  );
+
+  document.querySelectorAll('[data-mob-add-sfx]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const sfxId = b.dataset.mobAddSfx;
+      if (!getPlanInfo().isAnnual && isSfxAnnualOnly(sfxId)) {
+        return promptAnnualUpgrade(L('Este sonido es exclusivo de PRO Anual.', 'This sound is PRO Annual exclusive.'));
+      }
+      const meta = SFX_CATALOG.find((x) => x.id === sfxId);
+      if (!meta) return;
+      pushUndoSnapshot();
+      const url = getSfxWavUrl(sfxId);
+      const track = state.tracks.A2 && !state.tracks.A2.locked ? 'A2' : 'A1';
+      const c = {
+        id: `sfx_${Date.now().toString(36)}_${clipSeq++}`,
+        name: meta.label,
+        kind: 'audio',
+        track,
+        url,
+        start: Number(Math.max(0, state.playheadSec || 0).toFixed(2)),
+        duration: meta.dur,
+        sourceDuration: meta.dur,
+        inPoint: 0,
+        outPoint: meta.dur,
+        settings: defaultClipSettings(),
+      };
+      state.clips.push(c);
+      setSingleSelectedClip(c.id);
+      ensureDecodedAudioBuffer(url);
+      renderApp();
+      notify(L(`Sonido "${meta.label}" añadido`, `Sound "${meta.label}" added`));
+    })
+  );
+
+  document.querySelectorAll('[data-mob-add-dyn]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const dynStyle = b.dataset.mobAddDyn;
+      if (!getPlanInfo().isAnnual && isDynTextStyleAnnualOnly(dynStyle)) {
+        return promptAnnualUpgrade(L('Este texto dinámico es exclusivo de PRO Anual.', 'This dynamic text is PRO Annual exclusive.'));
+      }
+      pushUndoSnapshot();
+      if (!state.tracks.V2) state.tracks.V2 = { locked: false, visible: true };
+      const c = {
+        id: `txt_${Date.now().toString(36)}_${clipSeq++}`,
+        name: isCounterDynStyle(dynStyle) ? '10,000' : L('Idea principal', 'Main idea'),
+        text: isCounterDynStyle(dynStyle) ? '10,000' : L('Idea principal', 'Main idea'),
+        kind: 'text',
+        track: 'V2',
+        start: Number(Math.max(0, state.playheadSec || 0).toFixed(2)),
+        duration: 3.0,
+        inPoint: 0,
+        outPoint: 3.0,
+        settings: {
+          ...defaultClipSettings(),
+          subStyle: dynStyle,
+          subTopText: isCounterDynStyle(dynStyle) ? L('Meta', 'Goal') : L('Contexto', 'Context'),
+          subBottomText: isCounterDynStyle(dynStyle) ? L('en vivo', 'live') : L('Complemento', 'Complement'),
+          counterStart: 0,
+          counterEnd: dynStyle === 'Contador Neón' ? 99.9 : dynStyle === 'Contador Impacto' ? 25000 : 10000,
+          counterPrefix: dynStyle === 'Contador Impacto' ? '$' : dynStyle === 'Pangea Contador' ? '+' : '',
+          counterSuffix: dynStyle === 'Contador Neón' ? '%' : '',
+          counterDecimals: dynStyle === 'Contador Neón' ? 1 : 0,
+        },
+      };
+      state.clips.push(c);
+      setSingleSelectedClip(c.id);
+      renderApp();
+      renderLiveFrame();
+      notify(L(`"${dynStyle}" añadido a V2`, `"${dynStyle}" added to V2`));
+    })
+  );
+
+  document.querySelectorAll('[data-mob-substyle]').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.subStyle = b.dataset.mobSubstyle;
+      state.clips.filter((c) => c.kind === 'subtitle').forEach((c) => {
+        if (!c.settings) c.settings = defaultClipSettings();
+        c.settings.subStyle = state.subStyle;
+      });
+      renderApp();
+      renderLiveFrame();
+    })
+  );
+
+  document.querySelectorAll('[data-mob-filter]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const k = b.dataset.mobFilter;
+      if (!getPlanInfo().isAnnual && isFilterAnnualOnly(k)) {
+        return promptAnnualUpgrade(L('Este filtro es exclusivo de PRO Anual.', 'This filter is PRO Annual exclusive.'));
+      }
+      if (!selClip) return notify(L('Selecciona un clip primero', 'Select a clip first'));
+      if (!selClip.settings) selClip.settings = defaultClipSettings();
+      selClip.settings.filter = k;
+      renderApp();
+      renderLiveFrame();
+    })
+  );
+
+  document.querySelectorAll('[data-mob-effect]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const k = b.dataset.mobEffect;
+      if (!getPlanInfo().isAnnual && isEffectAnnualOnly(k)) {
+        return promptAnnualUpgrade(L('Este efecto es exclusivo de PRO Anual.', 'This effect is PRO Annual exclusive.'));
+      }
+      if (!selClip) return notify(L('Selecciona un clip primero', 'Select a clip first'));
+      if (!selClip.settings) selClip.settings = defaultClipSettings();
+      selClip.settings.effect = k;
+      renderApp();
+      renderLiveFrame();
+    })
+  );
+
+  document.querySelectorAll('[data-mob-trans]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const k = b.dataset.mobTrans;
+      if (!getPlanInfo().isAnnual && isTransitionAnnualOnly(k)) {
+        return promptAnnualUpgrade(L('Esta transición es exclusiva de PRO Anual.', 'This transition is PRO Annual exclusive.'));
+      }
+      if (!selClip) return notify(L('Selecciona un clip primero', 'Select a clip first'));
+      selClip.transitionIn = k === 'none' ? null : k;
+      renderApp();
+      renderLiveFrame();
+    })
+  );
+
+  document.querySelectorAll('[data-mob-expres]').forEach((b) =>
+    b.addEventListener('click', () => { state.exportRes = b.dataset.mobExpRes || b.dataset.mobExpres; renderApp(); })
+  );
+  document.querySelectorAll('[data-mob-expfps]').forEach((b) =>
+    b.addEventListener('click', () => { state.exportFps = Number(b.dataset.mobExpfps || 30); renderApp(); })
+  );
+  document.getElementById('mobRunExportBtn')?.addEventListener('click', () => {
+    startRealExport();
+  });
 }
 
 function syncMembershipPillUI() {
@@ -10908,8 +11397,8 @@ if (typeof window !== 'undefined' && window.__TAURI_INTERNALS__) {
 if (typeof window !== 'undefined') {
   const recheckMobileGate = () => {
     const isMob = detectCurrentMobilePhone();
-    const hasNotice = Boolean(document.getElementById('cfMobileOnlyNotice'));
-    if (isMob !== hasNotice) renderApp();
+    const hasMobileStudio = Boolean(document.getElementById('cfMobileStudio'));
+    if (isMob !== hasMobileStudio) renderApp();
   };
   window.addEventListener('resize', recheckMobileGate);
   window.addEventListener('orientationchange', recheckMobileGate);

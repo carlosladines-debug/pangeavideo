@@ -1,14 +1,15 @@
 {
-  "name": "Pangea Video Studio",
+  "name": "Pangea Video Studio · Cinema Flow",
   "short_name": "Pangea Studio",
-  "description": "Editor de video local-first con GPU WebGL2, IA Real-ESRGAN 4x, filtros CapCut y 13 lentes ópticas.",
+  "description": "Editor de video local-first con GPU WebGL2, keyframes, subtítulos dinámicos, textos animados y 20 sonidos SFX.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#110f10",
-  "theme_color": "#0d0d0d",
+  "orientation": "portrait",
+  "background_color": "#0d0f14",
+  "theme_color": "#0d0f14",
   "icons": [
     {
-      "src": "/icon.png?v=1.0.1",
+      "src": "/icon.png?v=2.0.0",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
