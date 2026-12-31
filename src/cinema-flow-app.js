@@ -5002,7 +5002,7 @@ function renderInspectorBody() {
             <button class="q-chip" id="saveDynTemplateBtn" title="${L('Guardar este estilo en Mis Plantillas', 'Save this style to My Templates')}" type="button">${L('★ Guardar plantilla', '★ Save template')}</button>
             <button class="q-chip" id="loadSystemFontsBtn" data-load-system-fonts="1" title="${L('Cargar fuentes instaladas en tu equipo', 'Load installed system fonts')}" type="button">${L('Cargar fuentes del sistema', 'Load system fonts')} (${state.localFonts.length})</button>
           </div>
-          <div style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,0.02)">
+          <div style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;border:1px solid var(--line);background:var(--panel2)">
             <span style="font-size:9.5px;color:var(--muted);font-weight:600">${L('Fila 1 · Superior (contexto)', 'Row 1 · Top (context)')}</span>
             <input id="dynTopTextInp" type="text" value="${escapeHtml(s.subTopText || '')}" placeholder="${L('Texto superior', 'Top text')}" style="width:100%;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:10.5px" />
             <div style="display:flex;gap:5px;align-items:center">
@@ -5015,7 +5015,7 @@ function renderInspectorBody() {
               <input id="dynTopSizeVal" class="param-num-input" type="number" min="40" max="240" value="${topSzPct}" />
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,0.02)">
+          <div style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;border:1px solid var(--line);background:var(--panel2)">
             <span style="font-size:9.5px;color:var(--muted);font-weight:600">${isCounterDynStyle(activeDynStyle) ? L('Fila 2 · Configuración del Contador', 'Row 2 · Counter Setup') : L('Fila 2 · Principal', 'Row 2 · Main')}</span>
             ${
               isCounterDynStyle(activeDynStyle)
@@ -5044,7 +5044,7 @@ function renderInspectorBody() {
               <input id="dynMainSizeVal" class="param-num-input" type="number" min="40" max="240" value="${mainSzPct}" />
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,0.02)">
+          <div style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;border:1px solid var(--line);background:var(--panel2)">
             <span style="font-size:9.5px;color:var(--muted);font-weight:600">${L('Fila 3 · Inferior (complemento)', 'Row 3 · Bottom (complement)')}</span>
             <input id="dynBotTextInp" type="text" value="${escapeHtml(s.subBottomText || '')}" placeholder="${L('Texto inferior', 'Bottom text')}" style="width:100%;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:10.5px" />
             <div style="display:flex;gap:5px;align-items:center">
@@ -5252,7 +5252,7 @@ function renderModal() {
           .join('')}
       </div>`,
     batch: `
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,0.02)">
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2)">
         <div style="font-size:10px;font-weight:700;color:var(--ink)">${L('Mejora de Calidad y Formato en Lote (100% local)', 'Batch Quality & Format Enhancer (100% local)')}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
           <label style="font-size:9px;color:var(--muted)">${L('Resolución', 'Resolution')}
@@ -5425,7 +5425,7 @@ function renderModal() {
       ${
         st.isAdmin
           ? `<div class="admin-plan-switcher">
-               <span style="font-size:10px;font-weight:800;color:#fbbf24">${ico('crown', 'ico-sm')} ${L('Admin · Licencia Vitalicia · Simular vista:', 'Admin · Lifetime License · Preview plan:')}</span>
+               <span style="font-size:10px;font-weight:800;color:var(--amber-ink)">${ico('crown', 'ico-sm')} ${L('Admin · Licencia Vitalicia · Simular vista:', 'Admin · Lifetime License · Preview plan:')}</span>
                <div style="display:flex;gap:4px;flex-wrap:wrap">
                  ${[
                    ['admin', L('Vitalicia', 'Lifetime')],
@@ -5505,7 +5505,7 @@ function renderModal() {
               <div class="auth-profile-avatar">${escapeHtml(initial)}</div>
               <div style="flex:1;min-width:0">
                 <div style="font-size:13px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(email)}</div>
-                <div style="font-size:10.5px;color:#4ade80;font-weight:700;margin-top:2px">${planBadge}${rem ? ` · ${rem.label}` : ''}</div>
+                <div style="font-size:10.5px;color:var(--ok-ink);font-weight:700;margin-top:2px">${planBadge}${rem ? ` · ${rem.label}` : ''}</div>
               </div>
             </div>
             <div style="display:flex;gap:8px;margin-top:6px">
@@ -5538,9 +5538,9 @@ function renderModal() {
               <canvas id="authPixelBannerCanvas" class="auth-pixel-canvas" width="384" height="90"></canvas>
             </div>
             <div style="text-align:center;margin-top:2px">
-              <div style="font-size:15px;font-weight:900;color:#fff;letter-spacing:-0.01em">${mode === 'signup' ? L('Crea tu cuenta', 'Create your account') : L('Iniciar sesión', 'Sign in')}</div>
+              <div style="font-size:15px;font-weight:900;color:var(--ink);letter-spacing:-0.01em">${mode === 'signup' ? L('Crea tu cuenta', 'Create your account') : L('Iniciar sesión', 'Sign in')}</div>
             </div>
-            ${state.authError ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;font-size:11px">${escapeHtml(state.authError)}</div>` : ''}
+            ${state.authError ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.38);color:var(--danger-ink);font-size:11px">${escapeHtml(state.authError)}</div>` : ''}
             <form id="cfAuthForm" class="auth-form-stack">
               <div class="auth-field">
                 <label for="cfAuthEmail">${L('Correo electrónico', 'Email address')}</label>
@@ -5587,12 +5587,12 @@ function renderModal() {
         <div style="width:48px;height:48px;border-radius:14px;background:rgba(255,69,0,0.14);border:1px solid rgba(255,69,0,0.45);color:var(--brand);display:flex;align-items:center;justify-content:center">
           ${ico('mail')}
         </div>
-        <div style="font-size:15px;font-weight:900;color:#fff">${L('Revisa tu correo para confirmar tu cuenta', 'Check your email to confirm your account')}</div>
+        <div style="font-size:15px;font-weight:900;color:var(--ink)">${L('Revisa tu correo para confirmar tu cuenta', 'Check your email to confirm your account')}</div>
         <div style="font-size:12px;color:var(--muted);line-height:1.5">
           ${L('Te enviamos un enlace de verificación a', 'We sent a verification link to')}<br />
-          <b style="color:#fff">${escapeHtml(state.authConfirmSentEmail || '')}</b>
+          <b style="color:var(--ink)">${escapeHtml(state.authConfirmSentEmail || '')}</b>
         </div>
-        <div style="font-size:10.5px;color:var(--muted);background:rgba(255,255,255,0.03);border:1px solid var(--line);border-radius:8px;padding:9px 11px;line-height:1.45;width:100%">
+        <div style="font-size:10.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;line-height:1.45;width:100%">
           ${L('Abre tu bandeja de entrada (o revisa Spam / Promociones) y confirma tu correo para activar tu cuenta.', 'Open your inbox (or check Spam / Promotions) and confirm your email to activate your account.')}
         </div>
         <button class="auth-submit-btn" id="cfSignupConfirmOkBtn" type="button" style="margin-top:4px">
@@ -5605,7 +5605,7 @@ function renderModal() {
         <button class="step-seg-btn ${state.adminMasterTab === 'testers' ? 'active' : ''}" data-mastertab="testers" type="button">${ico('shield', 'ico-sm')} ${L('Cuentas Tester', 'Tester Accounts')}</button>
         <button class="step-seg-btn ${state.adminMasterTab === 'finance' ? 'active' : ''}" data-mastertab="finance" type="button">${ico('crown', 'ico-sm')} ${L('Finanzas', 'Finance')}</button>
       </div>
-      ${state.adminError ? `<div style="margin-bottom:8px;padding:8px 10px;border-radius:7px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:11px">${escapeHtml(state.adminError)}</div>` : ''}
+      ${state.adminError ? `<div style="margin-bottom:8px;padding:8px 10px;border-radius:7px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:var(--danger-ink);font-size:11px">${escapeHtml(state.adminError)}</div>` : ''}
       ${
         state.adminMasterTab === 'finance'
           ? (() => {
@@ -5701,7 +5701,7 @@ function renderModal() {
                         .map(
                           (t) => `<div class="ext-row" style="padding:7px 9px">
                             <div style="display:flex;flex-direction:column;gap:2px">
-                              <div style="display:flex;align-items:center;gap:6px"><b style="font-size:11.5px;color:var(--ink)">${escapeHtml(t.email)}</b><span class="ver-tag" style="color:#fbbf24">TESTER</span></div>
+                              <div style="display:flex;align-items:center;gap:6px"><b style="font-size:11.5px;color:var(--ink)">${escapeHtml(t.email)}</b><span class="ver-tag" style="color:var(--amber-ink)">TESTER</span></div>
                               <span style="font-size:10px;color:var(--muted)">${L('Último ingreso', 'Last sign in')}: ${t.lastSignInAt ? new Date(t.lastSignInAt).toLocaleDateString() : L('Nunca', 'Never')}</span>
                             </div>
                             <button class="q-chip" data-revoke-tester="${t.id}" type="button">${L('Revocar', 'Revoke')}</button>
@@ -5846,7 +5846,7 @@ function renderKeyframeTimelineView() {
     <div class="tl-kf-shell" id="tlKfShell" data-kf-clip-id="${clip.id}">
       <div class="tl-kf-topbar">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span class="ver-tag" style="background:rgba(255,69,0,0.18);color:#ff946b">◆ KEYFRAMES</span>
+          <span class="ver-tag" style="background:var(--brand-soft);color:var(--brand)">◆ KEYFRAMES</span>
           <b style="font-size:11px;color:var(--ink)">${escapeHtml(clip.name || 'Clip')}</b>
           <span style="font:600 10px ui-monospace,monospace;color:var(--muted)">${relSec.toFixed(2)}s / ${dur.toFixed(2)}s</span>
         </div>
@@ -5930,7 +5930,7 @@ function renderKeyframeTimelineView() {
                       const ch = String.fromCharCode(65 + (idx % 26));
                       const valTxt = activeProp === 'pos' ? `${Math.round(k.x)},${Math.round(k.y)}` : `${Math.round(k.v)}${KF_PROP_META[activeProp].unit}`;
                       const eShort = k.easing === 'linear' ? 'Lin' : k.easing === 'easeIn' ? 'In' : k.easing === 'easeOut' ? 'Out' : k.easing === 'expoOut' ? 'Pro' : k.easing === 'custom' ? 'Pers' : 'I/O';
-                      return `<button class="q-chip ${selIdx === idx ? 'active' : ''}" data-kf-point-idx="${idx}" type="button" style="font-size:9px;padding:1px 6px;${selIdx === idx ? 'border-color:var(--brand);background:rgba(255,69,0,0.2);color:#fff' : ''}" title="${L('Editar curva del Punto', 'Edit curve for Point')} ${ch} (${eShort})">◆ ${ch} · ${valTxt} <span style="opacity:0.75">[${eShort}]</span></button>`;
+                      return `<button class="q-chip ${selIdx === idx ? 'active' : ''}" data-kf-point-idx="${idx}" type="button" style="font-size:9px;padding:1px 6px;${selIdx === idx ? 'border-color:var(--brand);background:var(--brand);color:#fff' : ''}" title="${L('Editar curva del Punto', 'Edit curve for Point')} ${ch} (${eShort})">◆ ${ch} · ${valTxt} <span style="opacity:0.75">[${eShort}]</span></button>`;
                     })
                     .join('')}
                 </div>`
@@ -6469,7 +6469,7 @@ function renderApp() {
                   <button class="ctx-item" id="ctxClearAttrsBtn" type="button">${ico('reset', 'ico-sm')} ${L('Borrar atributos', 'Clear attributes')}</button>
                   <button class="ctx-item" id="ctxDeleteEmptyTracksBtn" type="button">${ico('layers', 'ico-sm')} ${L('Borrar canales vacíos', 'Delete empty channels')}</button>
                   <div class="ctx-sep"></div>
-                  <button class="ctx-item" id="ctxDelBtn" style="color:#f87171" type="button">${ico('close', 'ico-sm')} ${L('Eliminar clip', 'Delete clip')}</button>`
+                  <button class="ctx-item" id="ctxDelBtn" style="color:var(--danger-ink)" type="button">${ico('close', 'ico-sm')} ${L('Eliminar clip', 'Delete clip')}</button>`
             }
           </div>`
         : ''
@@ -6485,7 +6485,7 @@ function renderApp() {
             ${
               state.trackCtxMenu.trackKey !== 'V1' && state.trackCtxMenu.trackKey !== 'A1' && state.trackCtxMenu.trackKey !== 'T1'
                 ? `<div class="ctx-sep"></div>
-                   <button class="ctx-item" id="ctxDeleteTrackBtn" style="color:#f87171" type="button">${ico('close', 'ico-sm')} ${L(`Borrar canal ${state.trackCtxMenu.trackKey}`, `Delete channel ${state.trackCtxMenu.trackKey}`)}</button>`
+                   <button class="ctx-item" id="ctxDeleteTrackBtn" style="color:var(--danger-ink)" type="button">${ico('close', 'ico-sm')} ${L(`Borrar canal ${state.trackCtxMenu.trackKey}`, `Delete channel ${state.trackCtxMenu.trackKey}`)}</button>`
                 : ''
             }
           </div>`
@@ -6502,7 +6502,7 @@ function renderApp() {
                 : `<button class="ctx-item" id="ctxMediaAddEndBtn" type="button">${ico('plus', 'ico-sm')} ${L('Añadir a la línea de tiempo', 'Add to timeline')}</button>
                    <button class="ctx-item" id="ctxMediaAddPlayheadBtn" type="button">${ico('layers', 'ico-sm')} ${L('Insertar en el cabezal', 'Insert at playhead')}</button>
                    <div class="ctx-sep"></div>
-                   <button class="ctx-item" id="ctxMediaDelBtn" style="color:#f87171" type="button">${ico('close', 'ico-sm')} ${L('Eliminar de Medios', 'Remove from Media')}</button>`
+                   <button class="ctx-item" id="ctxMediaDelBtn" style="color:var(--danger-ink)" type="button">${ico('close', 'ico-sm')} ${L('Eliminar de Medios', 'Remove from Media')}</button>`
             }
           </div>`
         : ''
@@ -6515,7 +6515,7 @@ function renderApp() {
             <button class="ctx-item" id="ctxTransOutBtn" type="button">${ico('wand', 'ico-sm')} ${L('Aplicar al final', 'Apply at end')}</button>
             <button class="ctx-item" id="ctxTransBothBtn" type="button">${ico('layers', 'ico-sm')} ${L('Aplicar en unión / ambos', 'Apply at seam / both')}</button>
             <div class="ctx-sep"></div>
-            <button class="ctx-item" id="ctxTransClearBtn" style="color:#f87171" type="button">${ico('close', 'ico-sm')} ${L('Quitar transiciones', 'Clear transitions')}</button>
+            <button class="ctx-item" id="ctxTransClearBtn" style="color:var(--danger-ink)" type="button">${ico('close', 'ico-sm')} ${L('Quitar transiciones', 'Clear transitions')}</button>
           </div>`
         : ''
     }
@@ -6776,7 +6776,7 @@ function renderMobileSheetContent(tool, selClip) {
             const locked = !isAnnual && isFilterAnnualOnly(k);
             return `<button class="mob-item-card ${s.filter === k ? 'active' : ''}" data-mob-filter="${k}" type="button">
               <span>${escapeHtml(f.label || k)}</span>
-              ${locked ? '<span style="font-size:8.5px;color:#fbbf24">PRO</span>' : ''}
+              ${locked ? '<span style="font-size:8.5px;color:var(--amber-ink)">PRO</span>' : ''}
             </button>`;
           })
           .join('')}
@@ -6791,7 +6791,7 @@ function renderMobileSheetContent(tool, selClip) {
             const locked = !isAnnual && isEffectAnnualOnly(k);
             return `<button class="mob-item-card ${s.effect === k ? 'active' : ''}" data-mob-effect="${k}" type="button">
               <span>${escapeHtml(ef.label || k)}</span>
-              ${locked ? '<span style="font-size:8.5px;color:#fbbf24">PRO</span>' : ''}
+              ${locked ? '<span style="font-size:8.5px;color:var(--amber-ink)">PRO</span>' : ''}
             </button>`;
           })
           .join('')}
@@ -6812,7 +6812,7 @@ function renderMobileSheetContent(tool, selClip) {
             const locked = !isAnnual && isTransitionAnnualOnly(k);
             return `<button class="mob-item-card ${selClip?.transitionIn === k ? 'active' : ''}" data-mob-trans="${k}" type="button">
               <span>${escapeHtml(lbl)}</span>
-              ${locked ? '<span style="font-size:8.5px;color:#fbbf24">PRO</span>' : ''}
+              ${locked ? '<span style="font-size:8.5px;color:var(--amber-ink)">PRO</span>' : ''}
             </button>`;
           })
           .join('')}
