@@ -740,10 +740,13 @@ const state = {
   renderLabel: '',
   // Account / Billing / Brand
   hasNamedProject: false,
-  billingState: { user: null, isPro: false, plan: 'free', freeRendersRemaining: TRIAL_RENDER_LIMIT, isAdmin: false, isTester: false, currentPeriodEnd: null },
+  billingState: { user: null, isPro: false, plan: 'free', freeRendersRemaining: TRIAL_RENDER_LIMIT, isAdmin: false, isTester: false, isLifetime: false, currentPeriodEnd: null },
   adminPlanPreview: 'admin',
   proUpsellReason: '',
-  adminMasterTab: 'coupons',
+  adminMasterTab: 'memberships',
+  adminMembers: [],
+  adminMemberQuery: '',
+  adminGrantBusyId: '',
   adminCoupons: [],
   adminTesters: [],
   adminFinance: { summary: null, events: [] },
@@ -5496,7 +5499,7 @@ function renderModal() {
           const email = String(st.user.email || '');
           const initial = (email[0] || 'U').toUpperCase();
           const planBadge = getPlanInfo().isLifetime
-            ? L('∞ Licencia Vitalicia (Admin)', '∞ Lifetime License (Admin)')
+            ? (st.isAdmin ? L('∞ Licencia Vitalicia (Admin)', '∞ Lifetime License (Admin)') : L('∞ Membresía Vitalicia', '∞ Lifetime Membership'))
             : st.isPro
               ? (st.plan === 'pro_annual' ? 'PRO Anual' : 'PRO Mensual')
               : L('Plan Gratuito', 'Free Plan');
@@ -5600,14 +5603,94 @@ function renderModal() {
         </button>
       </div>`,
     adminMaster: `
-      <div class="step-seg" style="margin-bottom:10px">
-        <button class="step-seg-btn ${state.adminMasterTab === 'coupons' ? 'active' : ''}" data-mastertab="coupons" type="button">${ico('sparkles', 'ico-sm')} ${L('Cupones Polar', 'Polar Coupons')}</button>
-        <button class="step-seg-btn ${state.adminMasterTab === 'testers' ? 'active' : ''}" data-mastertab="testers" type="button">${ico('shield', 'ico-sm')} ${L('Cuentas Tester', 'Tester Accounts')}</button>
+      <div class="step-seg" style="margin-bottom:10px;grid-template-columns:repeat(4,1fr)">
+        <button class="step-seg-btn ${state.adminMasterTab === 'memberships' ? 'active' : ''}" data-mastertab="memberships" type="button">${ico('user', 'ico-sm')} ${L('Membresías', 'Members')}</button>
+        <button class="step-seg-btn ${state.adminMasterTab === 'coupons' ? 'active' : ''}" data-mastertab="coupons" type="button">${ico('sparkles', 'ico-sm')} ${L('Cupones', 'Coupons')}</button>
+        <button class="step-seg-btn ${state.adminMasterTab === 'testers' ? 'active' : ''}" data-mastertab="testers" type="button">${ico('shield', 'ico-sm')} ${L('Testers', 'Testers')}</button>
         <button class="step-seg-btn ${state.adminMasterTab === 'finance' ? 'active' : ''}" data-mastertab="finance" type="button">${ico('crown', 'ico-sm')} ${L('Finanzas', 'Finance')}</button>
       </div>
       ${state.adminError ? `<div style="margin-bottom:8px;padding:8px 10px;border-radius:7px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:var(--danger-ink);font-size:11px">${escapeHtml(state.adminError)}</div>` : ''}
       ${
-        state.adminMasterTab === 'finance'
+        state.adminMasterTab === 'memberships'
+          ? (() => {
+              const q = String(state.adminMemberQuery || '').trim().toLowerCase();
+              const allMembers = state.adminMembers || [];
+              const filtered = q
+                ? allMembers.filter((m) => String(m.email || '').toLowerCase().includes(q) || String(m.name || '').toLowerCase().includes(q))
+                : allMembers;
+              return `
+                <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+                  <input id="masterMemberSearch" type="search" value="${escapeHtml(state.adminMemberQuery || '')}" placeholder="${L('Buscar cuenta por nombre o correo…', 'Search account by name or email…')}" style="flex:1;min-width:0;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:11px;outline:none" />
+                  <button class="q-chip" id="masterRefreshBtn" type="button" style="flex-shrink:0">${L('Actualizar', 'Refresh')}</button>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:10px;color:var(--muted)">
+                  <span id="masterMemberCount">${filtered.length} / ${allMembers.length} ${L('cuentas registradas', 'registered accounts')}</span>
+                  <span>${L('Otorgar: 1 Mes · 1 Año · ∞ Vitalicia', 'Grant: 1 Mo · 1 Yr · ∞ Lifetime')}</span>
+                </div>
+                <div id="masterMembersList" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
+                  ${
+                    state.adminLoading
+                      ? `<div style="padding:14px;text-align:center;color:var(--muted)">${L('Cargando cuentas…', 'Loading accounts…')}</div>`
+                      : allMembers.length
+                        ? allMembers
+                            .map((m) => {
+                              const matchKey = `${String(m.name || '').toLowerCase()} ${String(m.email || '').toLowerCase()}`;
+                              const hidden = q && !matchKey.includes(q);
+                              const busy = state.adminGrantBusyId === m.id;
+                              const badgeTxt = m.isAdmin
+                                ? 'ADMIN ∞'
+                                : m.isLifetime
+                                  ? '∞ VITALICIA'
+                                  : m.isPro && m.plan === 'pro_annual'
+                                    ? 'PRO ANUAL'
+                                    : m.isPro
+                                      ? 'PRO MENSUAL'
+                                      : 'FREE';
+                              const badgeCol = m.isAdmin || m.isLifetime
+                                ? 'var(--amber-ink)'
+                                : m.isPro
+                                  ? 'var(--ok-ink)'
+                                  : 'var(--muted)';
+                              const expTxt = m.isAdmin || m.isLifetime
+                                ? L('Sin vencimiento', 'No expiration')
+                                : m.currentPeriodEnd
+                                  ? `${L('Vence', 'Ends')}: ${new Date(m.currentPeriodEnd).toLocaleDateString()}`
+                                  : L('Plan gratuito', 'Free plan');
+                              const isMonthlyActive = !m.isLifetime && m.isPro && m.plan === 'pro_monthly';
+                              const isAnnualActive = !m.isLifetime && m.isPro && m.plan === 'pro_annual';
+                              return `<div class="ext-row" data-member-search="${escapeHtml(matchKey)}" style="${hidden ? 'display:none;' : ''}padding:8px 9px;flex-direction:column;align-items:stretch;gap:6px">
+                                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                                  <div style="min-width:0;display:flex;flex-direction:column;gap:2px">
+                                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                      <b style="font-size:11.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis">${escapeHtml(m.name || m.email)}</b>
+                                      <span class="ver-tag" style="color:${badgeCol}">${badgeTxt}</span>
+                                      ${m.isTester ? `<span class="ver-tag" style="color:var(--info-ink)">TESTER</span>` : ''}
+                                    </div>
+                                    <span style="font-size:10px;color:var(--muted);word-break:break-all">${escapeHtml(m.email)} · ${expTxt}</span>
+                                  </div>
+                                </div>
+                                ${
+                                  m.isAdmin
+                                    ? `<div style="font-size:9.5px;color:var(--muted)">${L('Cuenta administrativa principal (licencia vitalicia permanente)', 'Primary admin account (permanent lifetime license)')}</div>`
+                                    : `<div style="display:flex;gap:5px;flex-wrap:wrap">
+                                         <button class="q-chip ${isMonthlyActive ? 'hot' : ''}" data-grant-user="${m.id}" data-grant-type="monthly" type="button" ${busy ? 'disabled' : ''} style="font-size:9.5px;padding:3px 8px">${L('1 Mes', '1 Month')}</button>
+                                         <button class="q-chip ${isAnnualActive ? 'hot' : ''}" data-grant-user="${m.id}" data-grant-type="annual" type="button" ${busy ? 'disabled' : ''} style="font-size:9.5px;padding:3px 8px">${L('1 Año', '1 Year')}</button>
+                                         <button class="q-chip ${m.isLifetime ? 'hot' : ''}" data-grant-user="${m.id}" data-grant-type="lifetime" type="button" ${busy ? 'disabled' : ''} style="font-size:9.5px;padding:3px 8px">∞ ${L('Vitalicia', 'Lifetime')}</button>
+                                         ${
+                                           m.isPro || m.isLifetime
+                                             ? `<button class="q-chip" data-grant-user="${m.id}" data-grant-type="free" type="button" ${busy ? 'disabled' : ''} style="font-size:9.5px;padding:3px 8px;margin-left:auto;color:var(--danger-ink)">${L('Quitar', 'Revoke')}</button>`
+                                             : ''
+                                         }
+                                       </div>`
+                                }
+                              </div>`;
+                            })
+                            .join('')
+                        : `<div style="padding:14px;text-align:center;color:var(--muted)">${L('No hay cuentas registradas aún.', 'No accounts registered yet.')}</div>`
+                  }
+                </div>`;
+            })()
+          : state.adminMasterTab === 'finance'
           ? (() => {
               const fin = state.adminFinance || { summary: null, events: [] };
               const sum = fin.summary || { todayUsd: 0, weekUsd: 0, monthUsd: 0, totalUsd: 0, totalUsers: 0, activePro: 0 };
@@ -7884,7 +7967,9 @@ function bindEvents() {
     state.adminError = '';
     renderApp();
     try {
-      if (state.adminMasterTab === 'coupons') {
+      if (state.adminMasterTab === 'memberships') {
+        state.adminMembers = await billing.listAdminMemberships();
+      } else if (state.adminMasterTab === 'coupons') {
         state.adminCoupons = await billing.listAdminCoupons();
       } else if (state.adminMasterTab === 'finance') {
         state.adminFinance = await billing.listAdminFinance();
@@ -7930,6 +8015,52 @@ function bindEvents() {
     })
   );
   document.getElementById('masterRefreshBtn')?.addEventListener('click', () => loadAdminMasterData());
+  document.getElementById('masterMemberSearch')?.addEventListener('input', (e) => {
+    state.adminMemberQuery = e.target.value || '';
+    const q = state.adminMemberQuery.trim().toLowerCase();
+    const list = document.getElementById('masterMembersList');
+    if (!list) return;
+    let shown = 0;
+    const rows = list.querySelectorAll('[data-member-search]');
+    rows.forEach((row) => {
+      const hay = row.getAttribute('data-member-search') || '';
+      const ok = !q || hay.includes(q);
+      row.style.display = ok ? 'flex' : 'none';
+      if (ok) shown += 1;
+    });
+    const cnt = document.getElementById('masterMemberCount');
+    if (cnt) cnt.textContent = `${shown} / ${rows.length} ${L('cuentas registradas', 'registered accounts')}`;
+  });
+  document.querySelectorAll('[data-grant-user]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const userId = b.dataset.grantUser;
+      const grant = b.dataset.grantType;
+      if (!userId || !grant) return;
+      state.adminGrantBusyId = userId;
+      state.adminError = '';
+      renderApp();
+      try {
+        const updated = await billing.grantAdminMembership({ userId, grant });
+        if (updated) {
+          state.adminMembers = (state.adminMembers || []).map((m) => (m.id === updated.id ? updated : m));
+          const grantLabel =
+            grant === 'lifetime'
+              ? L('Vitalicia (∞)', 'Lifetime (∞)')
+              : grant === 'annual'
+                ? L('PRO Anual (1 año)', 'PRO Annual (1 year)')
+                : grant === 'monthly'
+                  ? L('PRO Mensual (1 mes)', 'PRO Monthly (1 month)')
+                  : L('Free (revocada)', 'Free (revoked)');
+          notify(L(`Membresía actualizada para ${updated.email}: ${grantLabel}`, `Membership updated for ${updated.email}: ${grantLabel}`));
+        }
+      } catch (err) {
+        state.adminError = err?.message || 'Error';
+      } finally {
+        state.adminGrantBusyId = '';
+        renderApp();
+      }
+    })
+  );
   document.getElementById('masterCreateCouponForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('masterCouponCode')?.value?.trim();

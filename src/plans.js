@@ -70,6 +70,9 @@ export function getEffectivePlan(billingState, adminPlanPreview = 'admin') {
   if (st.isTester) {
     return { tier: 'pro_annual', isPro: true, isAnnual: true, isLifetime: false, isAdmin: false, isTester: true };
   }
+  if (st.isLifetime) {
+    return { tier: 'lifetime', isPro: true, isAnnual: true, isLifetime: true, isAdmin: false };
+  }
   if (st.isPro && st.plan === 'pro_annual') {
     return { tier: 'pro_annual', isPro: true, isAnnual: true, isLifetime: false, isAdmin: false };
   }

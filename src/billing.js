@@ -114,6 +114,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     isPro: false,
     isAdmin: false,
     isTester: false,
+    isLifetime: false,
     plan: 'free',
     subscriptionStatus: 'inactive',
     currentPeriodEnd: null,
@@ -138,6 +139,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     state.isPro = false;
     state.isAdmin = false;
     state.isTester = false;
+    state.isLifetime = false;
     state.plan = 'free';
     state.subscriptionStatus = 'inactive';
     state.currentPeriodEnd = null;
@@ -180,7 +182,8 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
       state.isPro = Boolean(data.isPro);
       state.isAdmin = Boolean(data.isAdmin || state.user?.app_metadata?.role === 'admin' || state.user?.app_metadata?.is_admin === true);
       state.isTester = Boolean(data.isTester || state.user?.app_metadata?.role === 'tester' || state.user?.app_metadata?.is_tester === true);
-      if (state.isTester) state.isPro = true;
+      state.isLifetime = Boolean(data.isLifetime || state.user?.app_metadata?.is_lifetime === true);
+      if (state.isTester || state.isLifetime) state.isPro = true;
       state.plan = data.plan || 'free';
       state.subscriptionStatus = data.subscriptionStatus || 'inactive';
       state.currentPeriodEnd = data.currentPeriodEnd || null;
@@ -240,6 +243,8 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
       } else {
         state.isPro = false;
         state.isAdmin = false;
+        state.isTester = false;
+        state.isLifetime = false;
         state.plan = 'free';
         state.subscriptionStatus = 'inactive';
         state.freeRendersRemaining = TRIAL_RENDER_LIMIT;
@@ -328,6 +333,7 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     state.isPro = false;
     state.isAdmin = false;
     state.isTester = false;
+    state.isLifetime = false;
     state.plan = 'free';
     state.subscriptionStatus = 'inactive';
     emit();
@@ -524,6 +530,33 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     return data;
   }
 
+  async function listAdminMemberships(query = '') {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const qs = query ? `?q=${encodeURIComponent(query)}` : '';
+    const res = await fetch(resolveBetaApiUrl(`/api/admin-memberships${qs}`), {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${state.accessToken}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudieron cargar las cuentas');
+    return data.members || [];
+  }
+
+  async function grantAdminMembership({ userId = '', email = '', grant = 'monthly' }) {
+    if (!state.accessToken) throw new Error('Inicia sesión primero');
+    const res = await fetch(resolveBetaApiUrl('/api/admin-memberships'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${state.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ userId, email, grant }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudo otorgar la membresía');
+    return data.member;
+  }
+
   function resetLocalDemoTrial() {
     if (cloudEnabled) return;
     state.freeRendersRemaining = setLocalDemoRemaining(TRIAL_RENDER_LIMIT);
@@ -547,6 +580,8 @@ export function createBillingManager({ onChange, onRequireAuth, onRequireUpgrade
     createAdminTester,
     revokeAdminTester,
     listAdminFinance,
+    listAdminMemberships,
+    grantAdminMembership,
     resetLocalDemoTrial,
   };
 }

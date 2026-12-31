@@ -51,9 +51,10 @@ export async function GET(request) {
     }
 
     const isTester = isTesterUser(user);
-    const isPro = profile.subscription_status === 'active' || isTester;
-    let effectivePeriodEnd = profile.current_period_end;
-    if (isPro && !effectivePeriodEnd) {
+    const isLifetime = Boolean(user?.app_metadata?.is_lifetime);
+    const isPro = profile.subscription_status === 'active' || isTester || isLifetime;
+    let effectivePeriodEnd = isLifetime ? null : profile.current_period_end;
+    if (isPro && !isLifetime && !effectivePeriodEnd) {
       const baseTime = new Date(profile.updated_at || profile.created_at || Date.now()).getTime();
       const days = profile.plan === 'pro_annual' ? 365 : 30;
       effectivePeriodEnd = new Date((Number.isFinite(baseTime) ? baseTime : Date.now()) + days * 86_400_000).toISOString();
@@ -105,6 +106,7 @@ export async function GET(request) {
         isPro,
         isAdmin: isAdminUser(user),
         isTester,
+        isLifetime,
         maxDevices,
         activeDeviceCount: deviceCheck.devices.length,
         freeRendersRemaining: profile.free_renders_remaining,

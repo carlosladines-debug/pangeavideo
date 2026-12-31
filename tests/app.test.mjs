@@ -842,6 +842,12 @@ test('Plan capabilities separate Monthly vs Annual and support Admin lifetime & 
   const adminFree = getEffectivePlan({ isAdmin: true }, 'free');
   assert.equal(adminFree.isPro, false);
 
+  const grantedLife = getEffectivePlan({ isAdmin: false, isLifetime: true, isPro: true, plan: 'pro_annual' });
+  assert.equal(grantedLife.isLifetime, true);
+  assert.equal(grantedLife.isAnnual, true);
+  assert.equal(grantedLife.isPro, true);
+  assert.equal(grantedLife.isAdmin, false);
+
   assert.equal(isTransitionAnnualOnly('fade'), false);
   assert.equal(isTransitionAnnualOnly('glitch'), true);
   assert.equal(isEffectAnnualOnly('edgeGlow'), false);
