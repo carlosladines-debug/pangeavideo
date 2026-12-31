@@ -132,6 +132,7 @@ import {
 function ico(name, cls = '') {
   const map = {
     film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -1155,7 +1156,7 @@ const billing = createBillingManager({
     state.billingState = st || state.billingState;
     applyTheme(state.theme);
     syncMembershipPillUI();
-    if (state.modal === 'pro') renderApp();
+    if (state.modal === 'pro' || state.modal === 'auth') renderApp();
   },
   onRequireAuth: () => {
     state.modal = 'pro';
@@ -5209,6 +5210,7 @@ function renderModal() {
     news: `${L('Novedades', "What's New")} · Pangea Video Studio v2.0.0`,
     brand: L('Personalizar Marca y Logo (PRO Anual)', 'Custom Branding (PRO Annual)'),
     pro: L('Membresía PRO · Pangea Studio', 'PRO Membership · Pangea Studio'),
+    auth: st.user ? L('Mi Cuenta · Pangea Studio', 'My Account · Pangea Studio') : L('Iniciar Sesión · Pangea Studio', 'Sign In · Pangea Studio'),
     adminMaster: L('Panel Master · Administrador', 'Master Panel · Administrator'),
     newProject: state.isCreatingNewProject ? L('Nuevo Proyecto', 'New Project') : L('Nombre del Proyecto', 'Project Name'),
     resumeProject: L('Retomar proyecto anterior', 'Resume Previous Project'),
@@ -5466,15 +5468,14 @@ function renderModal() {
       </div>
       ${
         st.user
-          ? `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--line)">
-              <span style="font-size:10px">${L('Conectado como', 'Signed in as')} <b>${escapeHtml(st.user.email)}</b></span>
-              <button class="q-chip" id="cfSignOutBtn" type="button">${L('Cerrar sesión', 'Sign out')}</button>
+          ? `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--line)">
+              <span style="font-size:10px">${L('Cuenta activa:', 'Signed in as')} <b>${escapeHtml(st.user.email)}</b></span>
+              <button class="q-chip" data-modal="auth" type="button">${L('Mi cuenta', 'My account')}</button>
             </div>`
-          : `<form id="cfAuthForm" style="display:flex;gap:6px;padding-top:6px;border-top:1px solid var(--line)">
-              <input id="cfAuthEmail" type="email" required placeholder="tu@correo.com" style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:11px" />
-              <input id="cfAuthPass" type="password" required minlength="6" placeholder="••••••" style="width:120px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:11px" />
-              <button class="btn-export" type="submit">${L('Entrar / Crear', 'Sign in / up')}</button>
-            </form>`
+          : `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line)">
+              <span style="font-size:10px;color:var(--muted)">${L('¿Ya tienes cuenta o quieres registrarte?', 'Already have an account or want to sign up?')}</span>
+              <button class="auth-top-btn" data-modal="auth" type="button" style="height:26px;font-size:10px">${L('Iniciar sesión / Crear cuenta', 'Sign in / Create account')}</button>
+            </div>`
       }
       ${
         st.isAdmin
@@ -5483,6 +5484,63 @@ function renderModal() {
             </div>`
           : ''
       }`,
+    auth: st.user
+      ? (() => {
+          const email = String(st.user.email || '');
+          const initial = (email[0] || 'U').toUpperCase();
+          const planBadge = getPlanInfo().isLifetime
+            ? L('∞ Licencia Vitalicia (Admin)', '∞ Lifetime License (Admin)')
+            : st.isPro
+              ? (st.plan === 'pro_annual' ? 'PRO Anual' : 'PRO Mensual')
+              : L('Plan Gratuito', 'Free Plan');
+          return `
+            <div class="auth-profile-card">
+              <div class="auth-profile-avatar">${escapeHtml(initial)}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:13px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(email)}</div>
+                <div style="font-size:10.5px;color:#4ade80;font-weight:700;margin-top:2px">${planBadge}${rem ? ` · ${rem.label}` : ''}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button class="btn-export" data-modal="pro" style="flex:1" type="button">${ico('crown', 'ico-sm')} ${L('Ver Membresía PRO', 'View PRO Membership')}</button>
+              <button class="q-chip" id="cfSignOutBtn" style="padding:0 14px" type="button">${L('Cerrar sesión', 'Sign out')}</button>
+            </div>`;
+        })()
+      : (() => {
+          const mode = state.authTab === 'signup' ? 'signup' : 'login';
+          return `
+            <div class="auth-modal-hero">
+              <img src="/assets/pangea-logo.png" alt="Pangea Studio" style="height:26px" />
+              <div style="font-size:15px;font-weight:900;color:#fff">${mode === 'signup' ? L('Crea tu cuenta Pangea Studio', 'Create your Pangea Studio account') : L('Bienvenido de vuelta', 'Welcome back')}</div>
+              <div style="font-size:10.5px;color:var(--muted)">${mode === 'signup' ? L('Guarda tu licencia, sincroniza tus beneficios y activa PRO cuando quieras.', 'Keep your license synced and unlock PRO anytime.') : L('Inicia sesión para activar tu licencia PRO y tu marca personalizada.', 'Sign in to activate your PRO license and custom branding.')}</div>
+            </div>
+            <div class="step-seg" style="margin-top:4px">
+              <button class="step-seg-btn ${mode === 'login' ? 'active' : ''}" data-authtab="login" type="button">${L('Iniciar sesión', 'Sign in')}</button>
+              <button class="step-seg-btn ${mode === 'signup' ? 'active' : ''}" data-authtab="signup" type="button">${L('Crear cuenta', 'Create account')}</button>
+            </div>
+            ${state.authError ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;font-size:11px">${escapeHtml(state.authError)}</div>` : ''}
+            <form id="cfAuthForm" class="auth-form-stack">
+              <div class="auth-field">
+                <label for="cfAuthEmail">${L('Correo electrónico', 'Email address')}</label>
+                <input id="cfAuthEmail" class="auth-input" type="email" required autocomplete="email" placeholder="tu@correo.com" />
+              </div>
+              <div class="auth-field">
+                <label for="cfAuthPass">${L('Contraseña', 'Password')}</label>
+                <div class="auth-input-wrap">
+                  <input id="cfAuthPass" class="auth-input" type="${state.authShowPass ? 'text' : 'password'}" required minlength="6" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" placeholder="${L('Mínimo 6 caracteres', 'At least 6 characters')}" style="padding-right:36px" />
+                  <button class="auth-eye-btn" id="cfTogglePassBtn" type="button" title="${L('Mostrar / ocultar', 'Show / hide')}">${state.authShowPass ? '🙈' : '👁'}</button>
+                </div>
+              </div>
+              <button class="auth-submit-btn" id="cfAuthSubmitBtn" type="submit" ${state.authBusy ? 'disabled' : ''}>
+                ${state.authBusy ? L('Conectando…', 'Connecting…') : mode === 'signup' ? L('Crear cuenta gratis', 'Create free account') : L('Iniciar sesión', 'Sign in')}
+              </button>
+            </form>
+            <div class="auth-perks-bar">
+              <div class="auth-perk">🔒 ${L('Videos 100% locales', '100% local videos')}</div>
+              <div class="auth-perk">⚡ ${L('Sincroniza tu PRO', 'Sync your PRO plan')}</div>
+              <div class="auth-perk">💻 ${L('Hasta 2 equipos', 'Up to 2 devices')}</div>
+            </div>`;
+        })(),
     adminMaster: `
       <div class="step-seg" style="margin-bottom:10px">
         <button class="step-seg-btn ${state.adminMasterTab === 'coupons' ? 'active' : ''}" data-mastertab="coupons" type="button">${ico('sparkles', 'ico-sm')} ${L('Cupones Polar', 'Polar Coupons')}</button>
@@ -6048,6 +6106,16 @@ function renderApp() {
         }
       </div>
       <div class="top-right">
+        ${
+          state.billingState?.user
+            ? `<button class="auth-top-btn signed-in" id="authTopBtn" data-modal="auth" type="button" title="${escapeHtml(state.billingState.user.email || L('Mi cuenta', 'My account'))}">
+                 <span class="auth-avatar-dot">${escapeHtml((state.billingState.user.email || 'U')[0])}</span>
+                 <span>${escapeHtml((state.billingState.user.email || '').split('@')[0].slice(0, 12))}</span>
+               </button>`
+            : `<button class="auth-top-btn" id="authTopBtn" data-modal="auth" type="button" title="${L('Iniciar sesión o crear cuenta', 'Sign in or create account')}">
+                 ${ico('user', 'ico-sm')} ${L('Iniciar sesión', 'Sign in')}
+               </button>`
+        }
         <button class="status-pill" id="accountStatusBtn" data-modal="pro" type="button">
           <canvas id="seasonalPixelCanvas" class="pixel-canvas" width="16" height="16"></canvas>
           <span class="pro-mini-tag" id="proMiniTag">PRO</span>
@@ -10289,23 +10357,53 @@ function bindEvents() {
   });
   document.getElementById('buyMonthlyBtn')?.addEventListener('click', () => billing.startPolarCheckout('pro_monthly', document.getElementById('promoInput')?.value?.trim() || ''));
   document.getElementById('buyAnnualBtn')?.addEventListener('click', () => billing.startPolarCheckout('pro_annual', document.getElementById('promoInput')?.value?.trim() || ''));
-  document.getElementById('cfSignOutBtn')?.addEventListener('click', async () => { await billing.signOut(); renderApp(); });
+  document.getElementById('cfSignOutBtn')?.addEventListener('click', async () => {
+    await billing.signOut();
+    state.authError = '';
+    state.modal = null;
+    notify(L('Sesión cerrada', 'Signed out'));
+    renderApp();
+  });
+  document.querySelectorAll('[data-authtab]').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.authTab = b.dataset.authtab;
+      state.authError = '';
+      renderApp();
+    })
+  );
+  document.getElementById('cfTogglePassBtn')?.addEventListener('click', () => {
+    state.authShowPass = !state.authShowPass;
+    const inp = document.getElementById('cfAuthPass');
+    const btn = document.getElementById('cfTogglePassBtn');
+    if (inp) inp.type = state.authShowPass ? 'text' : 'password';
+    if (btn) btn.textContent = state.authShowPass ? '🙈' : '👁';
+  });
   document.getElementById('cfAuthForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const em = document.getElementById('cfAuthEmail')?.value?.trim();
     const pw = document.getElementById('cfAuthPass')?.value;
+    if (!em || !pw) return;
+    state.authBusy = true;
+    state.authError = '';
+    renderApp();
     try {
-      await billing.signInWithEmail(em, pw);
-      notify(L('Sesión iniciada', 'Signed in'));
-      renderApp();
-    } catch {
-      try {
+      if (state.authTab === 'signup') {
         await billing.signUpWithEmail(em, pw);
-        notify(L('Cuenta creada · revisa tu correo', 'Account created'));
+        state.authBusy = false;
+        state.modal = null;
+        notify(L('Cuenta creada · revisa tu correo', 'Account created · check your email'));
         renderApp();
-      } catch (err) {
-        notify(err?.message || 'Auth error');
+      } else {
+        await billing.signInWithEmail(em, pw);
+        state.authBusy = false;
+        state.modal = null;
+        notify(L('Sesión iniciada correctamente', 'Signed in successfully'));
+        renderApp();
       }
+    } catch (err) {
+      state.authBusy = false;
+      state.authError = err?.message || L('No se pudo completar el acceso. Verifica tus datos.', 'Authentication failed. Check your credentials.');
+      renderApp();
     }
   });
 }
