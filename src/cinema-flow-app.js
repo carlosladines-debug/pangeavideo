@@ -5510,7 +5510,25 @@ function renderModal() {
             <div style="display:flex;gap:8px;margin-top:6px">
               <button class="btn-export" data-modal="pro" style="flex:1" type="button">${ico('crown', 'ico-sm')} ${L('Ver Membresía PRO', 'View PRO Membership')}</button>
               <button class="q-chip" id="cfSignOutBtn" style="padding:0 14px" type="button">${L('Cerrar sesión', 'Sign out')}</button>
-            </div>`;
+            </div>
+            ${
+              detectCurrentMobilePhone()
+                ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
+                    <div class="kv">
+                      <span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink)">${ico('sliders', 'ico-sm')} ${L('Tema del estudio', 'Studio theme')}</span>
+                      <span class="ver-tag">${escapeHtml(state.theme)}</span>
+                    </div>
+                    <div class="theme-swatch-row">
+                      <button class="theme-swatch-btn ${state.theme === 'original' ? 'active' : ''}" data-th="original" type="button">Original</button>
+                      <button class="theme-swatch-btn ${state.theme === 'black' ? 'active' : ''}" data-th="black" type="button">${L('Negro', 'Black')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'light' ? 'active' : ''}" data-th="light" type="button">${L('Blanco', 'Light')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'midnight' ? 'active' : ''}" data-th="midnight" type="button">${L('Noche', 'Midnight')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'emerald' ? 'active' : ''}" data-th="emerald" type="button">${L('Bosque', 'Emerald')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'violet' ? 'active' : ''}" data-th="violet" type="button">${L('Púrpura', 'Violet')}</button>
+                    </div>
+                  </div>`
+                : ''
+            }`;
         })()
       : (() => {
           const mode = state.authTab === 'signup' ? 'signup' : 'login';
@@ -5542,7 +5560,26 @@ function renderModal() {
                 ${ico(mode === 'signup' ? 'user' : 'userPlus', 'ico-sm')}
                 <span>${mode === 'signup' ? L('Ya tengo cuenta · Iniciar sesión', 'Already have an account · Sign in') : L('Crear cuenta nueva', 'Create new account')}</span>
               </button>
-            </form>`;
+            </form>
+            ${
+              detectCurrentMobilePhone()
+                ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
+                    <button class="q-chip" data-modal="pro" type="button" style="justify-content:center;padding:6px 10px">${ico('crown', 'ico-sm')} ${L('Ver planes PRO', 'View PRO plans')}</button>
+                    <div class="kv">
+                      <span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink)">${ico('sliders', 'ico-sm')} ${L('Tema del estudio', 'Studio theme')}</span>
+                      <span class="ver-tag">${escapeHtml(state.theme)}</span>
+                    </div>
+                    <div class="theme-swatch-row">
+                      <button class="theme-swatch-btn ${state.theme === 'original' ? 'active' : ''}" data-th="original" type="button">Original</button>
+                      <button class="theme-swatch-btn ${state.theme === 'black' ? 'active' : ''}" data-th="black" type="button">${L('Negro', 'Black')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'light' ? 'active' : ''}" data-th="light" type="button">${L('Blanco', 'Light')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'midnight' ? 'active' : ''}" data-th="midnight" type="button">${L('Noche', 'Midnight')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'emerald' ? 'active' : ''}" data-th="emerald" type="button">${L('Bosque', 'Emerald')}</button>
+                      <button class="theme-swatch-btn ${state.theme === 'violet' ? 'active' : ''}" data-th="violet" type="button">${L('Púrpura', 'Violet')}</button>
+                    </div>
+                  </div>`
+                : ''
+            }`;
         })(),
     signupConfirm: `
       <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:8px 4px 2px">
@@ -6609,10 +6646,62 @@ function renderMobileSheetContent(tool, selClip) {
       </div>`;
   }
 
+  if (tool === 'ai') {
+    const stabActive = Boolean(s.stabAnalyzed && Number(s.stabPct || 0) > 0);
+    return `
+      <div class="mob-ai-card">
+        <div class="mob-ai-hdr">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:11px;color:var(--ink)"><i class="${stabActive ? 'dot-on' : 'dot-off'}"></i> ${L('Estabilización de Tomas', 'Shot Stabilization')}</span>
+          <button class="f-pill ${stabActive ? 'active' : ''}" id="toggleStabOnBtn" type="button">${stabActive ? 'ON' : 'OFF'}</button>
+        </div>
+        <div style="display:flex;gap:4px">
+          ${[
+            ['perspectiva', L('Perspectiva', 'Perspective')],
+            ['semejanza', L('Semejanza', 'Similarity')],
+            ['traslacion', L('Traslación', 'Translation')],
+          ]
+            .map(([k, l]) => `<button class="f-pill ${(s.stabMode || 'perspectiva') === k ? 'active' : ''}" data-stabmode="${k}" type="button" style="flex:1">${l}</button>`)
+            .join('')}
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn-export btn-progress" id="analyzeStabBtn" style="flex:1" type="button" ${state.analysisProgress.stab ? 'disabled' : ''}>${renderProgressBtnContent('stab', 'target', s.stabAnalyzed ? L('Re-analizar y aplicar', 'Re-analyze & apply') : L('Aplicar estabilización', 'Apply stabilization'))}</button>
+          ${s.stabAnalyzed ? `<button class="q-chip" id="resetStabBtn" type="button">${L('Quitar', 'Clear')}</button>` : ''}
+        </div>
+        <div class="param-row"><span>${L('Intensidad', 'Strength')}</span><input id="stabSlider" class="slider-real" type="range" min="0" max="100" value="${Math.round(s.stabPct ?? 0)}" /><input id="stabVal" class="param-num-input" type="number" min="0" max="100" value="${Math.round(s.stabPct ?? 0)}" /></div>
+      </div>
+
+      <div class="mob-ai-card">
+        <div class="mob-ai-hdr">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:11px;color:var(--ink)"><i class="${s.rnnoiseOn ? 'dot-on' : 'dot-off'}"></i> ${L('Quitar Ruido (RNNoise IA)', 'Noise Reduction (RNNoise AI)')}</span>
+          <button class="f-pill ${s.rnnoiseOn ? 'active' : ''}" id="toggleRnnoiseBtn" type="button">${s.rnnoiseOn ? 'ON' : 'OFF'}</button>
+        </div>
+        <div class="param-row"><span>${L('Reducción', 'Strength')}</span><input id="rnnSlider" class="slider-real" type="range" min="0" max="100" value="${Math.round(s.rnnoise ?? 60)}" ${s.rnnoiseOn ? '' : 'disabled'} /><input id="rnnVal" class="param-num-input" type="number" min="0" max="100" value="${Math.round(s.rnnoise ?? 60)}" ${s.rnnoiseOn ? '' : 'disabled'} /></div>
+      </div>
+
+      <div class="mob-ai-card">
+        <div class="mob-ai-hdr">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:11px;color:var(--ink)"><i class="${s.subjectTrackOn ? 'dot-on' : 'dot-off'}"></i> ${L('Reencuadre por Sujeto', 'Subject Reframe')}</span>
+          <button class="f-pill ${s.subjectTrackOn ? 'active' : ''}" id="toggleSubjectTrackBtn" type="button">${s.subjectTrackOn ? 'ON' : 'OFF'}</button>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn-export btn-progress" id="autoTrackSubjectBtn" style="flex:1" type="button" ${!s.subjectTrackOn || state.analysisProgress.track ? 'disabled' : ''}>${renderProgressBtnContent('track', 'sparkles', L('Reencuadrar', 'Reframe'))}</button>
+          <button class="q-chip hot btn-progress" id="analyzeClipAiBtn" style="flex:1;justify-content:center" type="button" ${state.analysisProgress.ai ? 'disabled' : ''}>${renderProgressBtnContent('ai', 'scissors', L('IA Cortes', 'AI Cuts'))}</button>
+        </div>
+      </div>`;
+  }
+
   if (tool === 'text') {
-    const dynStyles = [
-      'Pangea Titular', 'Pangea Dorado', 'Pangea Trazo', 'Pangea Cian Glow', 'Pangea Editorial', 'Pangea Ámbar',
-      'Pangea Contador', 'Contador Odómetro', 'Contador Neón', 'Contador Impacto',
+    const dynTitleStyles = [
+      ['Pangea Titular', 'Contexto', 'PRINCIPAL', 'Complemento', 'color:#fff;font-weight:900'],
+      ['Pangea Dorado', 'Texto base', 'Principal', 'contexto', 'color:#fff;font-weight:900', 'color:#f59e0b;font-style:italic;font-family:serif'],
+      ['Pangea Trazo', 'Contexto', 'PRINCIPAL', 'Complemento', 'color:transparent;-webkit-text-stroke:1px #fff;font-weight:900'],
+      ['Pangea Cian Glow', 'Contexto', 'Principal', 'Complemento', 'color:#38bdf8;text-shadow:0 0 8px #38bdf8;font-weight:900'],
+      ['Pangea Editorial', 'Texto de contexto', 'Principal', 'Complemento', 'color:#fb923c;font-family:serif;font-weight:800'],
+      ['Pangea Ámbar', 'Contexto', 'Principal', 'Complemento', 'color:transparent;-webkit-text-stroke:1px #f59e0b;text-shadow:0 0 8px rgba(245,158,11,0.55);font-style:italic;font-weight:900'],
+      ['Pangea Contador', 'Meta alcanzada', '+10,000', 'en tiempo real', 'color:#4ade80;font-weight:900;text-shadow:0 0 8px rgba(74,222,128,0.45)'],
+      ['Contador Odómetro', 'Crecimiento', '01,250', 'rodillo digital', 'color:#38bdf8;font-family:ui-monospace,monospace;font-weight:900'],
+      ['Contador Neón', 'En vivo', '99.9%', 'pulso neón', 'color:#f472b6;font-weight:900;text-shadow:0 0 10px #ec4899'],
+      ['Contador Impacto', 'Facturación', '$25,000', 'con barra meta', 'color:#facc15;font-weight:900;text-shadow:0 2px 10px rgba(250,204,21,0.5)'],
     ];
     return `
       ${
@@ -6625,12 +6714,14 @@ function renderMobileSheetContent(tool, selClip) {
           : ''
       }
       <div class="mob-card-grid">
-        ${dynStyles
-          .map((name) => {
+        ${dynTitleStyles
+          .map(([name, tTop, tMain, tBot, stMain, stBot = '']) => {
             const locked = !isAnnual && isDynTextStyleAnnualOnly(name);
-            return `<button class="mob-item-card" data-mob-add-dyn="${escapeHtml(name)}" type="button">
-              <span>${escapeHtml(name)}</span>
-              <span style="font-size:9px;color:${locked ? '#fbbf24' : 'var(--brand)'}">${locked ? 'PRO Anual' : `+ ${L('Insertar', 'Insert')}`}</span>
+            return `<button class="mob-item-card" data-mob-add-dyn="${escapeHtml(name)}" type="button" style="position:relative;min-height:58px">
+              ${locked ? '<span class="pro-lock-badge">ANUAL</span>' : ''}
+              <small style="font-size:7.5px;color:var(--muted);font-weight:600">${tTop}</small>
+              <b style="font-size:12px;line-height:1.1;${stMain}">${tMain}</b>
+              <small style="font-size:7.5px;color:var(--muted);${stBot}">${tBot}</small>
             </button>`;
           })
           .join('')}
@@ -6639,20 +6730,39 @@ function renderMobileSheetContent(tool, selClip) {
 
   if (tool === 'subs') {
     const subStyles = [
-      'Pangea Pop', 'Karaoke', 'Pangea Rebote', 'Caja Resaltada', 'Cine Clean', 'Neón Glow',
-      'Pangea Impacto', 'Pangea Bicolor', 'Máquina', 'Fuego', 'Minimal Pill', 'Glitch Sub',
-      'Titan Pop', 'Degradado Pro', 'Subrayado Vivo', 'Sombra 3D',
-      'Viral Hormozi', 'Podcast Limpio', 'Cinta Amarilla', 'Cyber Magenta',
-      'Editorial Serif', 'Cómic Boom', 'Cristal Blur', 'Rojo YouTube',
+      ['Pangea Pop', 'color:#facc15;font-weight:900'],
+      ['Karaoke', 'background:#ed2f00;color:#fff;padding:2px 6px;border-radius:4px;font-weight:800'],
+      ['Pangea Rebote', 'color:#facc15;font-weight:900;text-shadow:0 2px 0 #000'],
+      ['Caja Resaltada', 'background:#22c55e;color:#07110a;padding:2px 6px;border-radius:4px;font-weight:900'],
+      ['Cine Clean', 'font-family:serif;letter-spacing:1.2px;color:#f6f1ef;font-weight:600'],
+      ['Neón Glow', 'color:#38bdf8;text-shadow:0 0 8px #38bdf8;font-weight:800'],
+      ['Pangea Impacto', 'color:#facc15;font-weight:900;-webkit-text-stroke:1px #000'],
+      ['Pangea Bicolor', 'color:#4ade80;font-weight:900'],
+      ['Máquina', 'font-family:ui-monospace,monospace;color:#4ade80;background:#0b1410;padding:2px 5px;border-radius:4px;font-weight:700'],
+      ['Fuego', 'color:#fb923c;text-shadow:0 0 10px #f97316;font-weight:900'],
+      ['Minimal Pill', 'background:#fff;color:#111827;padding:2px 7px;border-radius:99px;font-weight:800'],
+      ['Glitch Sub', 'color:#fff;text-shadow:-2px 0 #22d3ee,2px 0 #f43f5e;font-weight:900'],
+      ['Titan Pop', 'color:#facc15;font-weight:900;-webkit-text-stroke:1.2px #000'],
+      ['Degradado Pro', 'background:linear-gradient(90deg,#22d3ee,#f472b6);-webkit-background-clip:text;color:transparent;font-weight:900'],
+      ['Subrayado Vivo', 'color:#fff;font-weight:900;border-bottom:2px solid #facc15'],
+      ['Sombra 3D', 'color:#fb923c;font-weight:900;text-shadow:2px 2px 0 #000'],
+      ['Viral Hormozi', 'color:#22c55e;font-weight:900;-webkit-text-stroke:1px #000'],
+      ['Podcast Limpio', 'background:rgba(15,23,42,0.9);color:#38bdf8;padding:2px 6px;border-radius:5px;font-weight:800'],
+      ['Cinta Amarilla', 'background:#facc15;color:#09090b;padding:2px 6px;border-radius:3px;font-weight:900'],
+      ['Cyber Magenta', 'color:#f472b6;text-shadow:-2px 0 #22d3ee,0 0 8px #ec4899;font-weight:900'],
+      ['Editorial Serif', 'font-family:Georgia,serif;font-style:italic;color:#fde68a;font-weight:700'],
+      ['Cómic Boom', 'color:#22d3ee;font-weight:900;-webkit-text-stroke:1px #000'],
+      ['Cristal Blur', 'background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);color:#fbbf24;padding:2px 6px;border-radius:5px;font-weight:800'],
+      ['Rojo YouTube', 'background:#ef4444;color:#fff;padding:2px 6px;border-radius:4px;font-weight:900'],
     ];
     return `
       <div style="display:flex;gap:6px">
         <button class="btn-export" id="runSubAnalyzeBtn" style="flex:1" type="button" ${state.analysisProgress.sub ? 'disabled' : ''}>${ico('sparkles', 'ico-sm')} ${L('Analizar audio', 'Analyze audio')}</button>
         <button class="q-chip hot" id="generateSubsTimelineBtn" type="button">${L('Generar', 'Generate')}</button>
       </div>
-      <div class="mob-card-grid three">
+      <div class="mob-card-grid">
         ${subStyles
-          .map((n) => `<button class="mob-item-card ${state.subStyle === n ? 'active' : ''}" data-mob-substyle="${escapeHtml(n)}" type="button">${escapeHtml(n)}</button>`)
+          .map(([n, st]) => `<button class="mob-item-card ${state.subStyle === n ? 'active' : ''}" data-mob-substyle="${escapeHtml(n)}" type="button"><span style="font-size:10.5px;${st}">${escapeHtml(n.toUpperCase())}</span></button>`)
           .join('')}
       </div>`;
   }
@@ -6729,6 +6839,7 @@ function renderMobileSheetContent(tool, selClip) {
 function renderMobileStudio(host, selClip, totalDur, playPct) {
   const toolTitles = {
     edit: L('Editar Clip', 'Edit Clip'),
+    ai: L('Estudio IA (Estabilizar, Ruido, Cortes)', 'AI Studio (Stabilize, Noise, Cuts)'),
     media: L('Medios', 'Media'),
     sfx: L('Sonidos (SFX)', 'Sounds (SFX)'),
     text: L('Textos y Contadores', 'Texts & Counters'),
@@ -6739,27 +6850,38 @@ function renderMobileStudio(host, selClip, totalDur, playPct) {
     export: L('Exportar Video', 'Export Video'),
   };
   const mobTrackIds = ['T1', ...getVideoTrackIds().slice(0, 2), ...getAudioTrackIds().slice(0, 2)];
+  const planInfo = getPlanInfo();
+  const planTag = planInfo.isLifetime
+    ? '∞'
+    : planInfo.isAnnual
+      ? 'PRO+'
+      : planInfo.isPro
+        ? 'PRO'
+        : 'FREE';
+  const planTagCls = planInfo.isPro || planInfo.isLifetime ? 'is-pro' : 'is-free';
 
   host.innerHTML = `
     <div class="cf-mobile-studio" id="cfMobileStudio">
       <header class="mob-topbar">
         <button class="mob-brand-btn" data-modal="newProject" type="button">
           <img src="/assets/pangea-logo.png" alt="Pangea" />
+          <span class="mob-brand-sep"></span>
           <span>${escapeHtml(state.projectName)}</span>
         </button>
         <div class="mob-top-actions">
           ${
             state.billingState?.user
-              ? `<button class="auth-top-btn signed-in" data-modal="auth" type="button" style="height:26px;font-size:9.5px">
-                   <span class="auth-avatar-dot" style="width:18px;height:18px;font-size:9px">${escapeHtml((state.billingState.user.email || 'U')[0])}</span>
-                   <span>${escapeHtml((state.billingState.user.email || '').split('@')[0].slice(0, 8))}</span>
+              ? `<button class="auth-top-btn signed-in" data-modal="auth" type="button" style="height:28px;font-size:10px;gap:5px">
+                   <span class="auth-avatar-dot" style="width:19px;height:19px;font-size:9px">${escapeHtml((state.billingState.user.email || 'U')[0])}</span>
+                   <span>${escapeHtml((state.billingState.user.email || '').split('@')[0].slice(0, 9))}</span>
+                   <span class="mob-plan-dot ${planTagCls}">${planTag}</span>
                  </button>`
-              : `<button class="auth-top-btn" data-modal="auth" type="button" style="height:26px;padding:0 9px;font-size:9.5px">${ico('user', 'ico-sm')} ${L('Entrar', 'Sign in')}</button>`
+              : `<button class="auth-top-btn" data-modal="auth" type="button" style="height:28px;padding:0 9px;font-size:10px;gap:5px">
+                   ${ico('user', 'ico-sm')}
+                   <span>${L('Entrar', 'Sign in')}</span>
+                   <span class="mob-plan-dot ${planTagCls}">${planTag}</span>
+                 </button>`
           }
-          <button class="status-pill" id="accountStatusBtn" data-modal="pro" type="button" style="height:26px;padding:0 7px;font-size:9.5px">
-            <span class="pro-mini-tag" id="proMiniTag">PRO</span>
-            <span id="accountStatusText" style="display:none"></span>
-          </button>
           <button class="mob-export-btn" id="mobTopExportBtn" type="button">${ico('export', 'ico-sm')} ${L('Exportar', 'Export')}</button>
         </div>
       </header>
@@ -6824,6 +6946,7 @@ function renderMobileStudio(host, selClip, totalDur, playPct) {
       <nav class="mob-dock">
         ${[
           ['edit', L('Editar', 'Edit'), 'scissors'],
+          ['ai', L('IA Tools', 'AI Tools'), 'target'],
           ['media', L('Medios', 'Media'), 'folder'],
           ['sfx', L('Sonidos', 'Sounds'), 'music'],
           ['text', L('Texto', 'Text'), 'subtitle'],
