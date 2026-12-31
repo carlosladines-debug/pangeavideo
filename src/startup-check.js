@@ -92,6 +92,13 @@ export function detectVideoFps(videoEl, onDetected) {
   };
 }
 
+const WEB_DEPS_CACHE_NAME = 'pangea-studio-deps-v2';
+const WEB_DEPS_FLAG_KEY = 'pangea_web_deps_installed_v2';
+const WEB_COMPLEMENTS = [
+  { id: 'model', url: '/models/realesr-general-x4v3.onnx', label: 'Modelo IA local (Real-ESRGAN 4×)' },
+  { id: 'wasm', url: '/ort/ort-wasm-simd-threaded.asyncify.wasm', label: 'Motor neuronal ONNX Runtime (WASM)' },
+];
+
 async function checkAssetExists(url) {
   try {
     const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
@@ -101,6 +108,22 @@ async function checkAssetExists(url) {
   }
 }
 
+async function isWebComplementCached(url) {
+  try {
+    if (typeof caches !== 'undefined') {
+      const cache = await caches.open(WEB_DEPS_CACHE_NAME);
+      const match = await cache.match(url);
+      if (match) return true;
+    }
+  } catch {}
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(WEB_DEPS_FLAG_KEY) === '1') {
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 /**
  * Inspects required local assets (Real-ESRGAN ONNX model, ORT WASM) and
  * Desktop native dependencies (FFmpeg). Returns structured status items and
@@ -108,23 +131,36 @@ async function checkAssetExists(url) {
  */
 export async function checkAppStartupDependencies() {
   const isTauri = isTauriRuntime();
-  const [hasModel, hasWasm] = await Promise.all([
+  const [hasModel, hasWasm, cachedModel, cachedWasm] = await Promise.all([
     checkAssetExists('/models/realesr-general-x4v3.onnx'),
     checkAssetExists('/ort/ort-wasm-simd-threaded.asyncify.wasm'),
+    isTauri ? Promise.resolve(true) : isWebComplementCached('/models/realesr-general-x4v3.onnx'),
+    isTauri ? Promise.resolve(true) : isWebComplementCached('/ort/ort-wasm-simd-threaded.asyncify.wasm'),
   ]);
+
+  const modelOk = isTauri ? hasModel : hasModel && cachedModel;
+  const wasmOk = isTauri ? hasWasm : hasWasm && cachedWasm;
 
   const items = [
     {
       id: 'model',
       label: 'Modelo IA local (Real-ESRGAN 4×)',
-      ok: hasModel,
-      detail: hasModel ? 'Instalado (/models/realesr-general-x4v3.onnx)' : 'Archivo de modelo no encontrado',
+      ok: modelOk,
+      detail: modelOk
+        ? 'Instalado y listo en el equipo'
+        : hasModel
+          ? 'Pendiente de instalar en caché local del navegador'
+          : 'Archivo de modelo no encontrado',
     },
     {
       id: 'wasm',
-      label: 'Motor neuronal ONNX Runtime',
-      ok: hasWasm,
-      detail: hasWasm ? 'Listo (/ort/ort-wasm-simd-threaded.asyncify.wasm)' : 'Motor WASM faltante',
+      label: 'Motor neuronal ONNX Runtime (WASM)',
+      ok: wasmOk,
+      detail: wasmOk
+        ? 'Instalado y listo para aceleración local'
+        : hasWasm
+          ? 'Pendiente de instalar en caché local del navegador'
+          : 'Motor WASM faltante',
     },
   ];
 
@@ -147,15 +183,65 @@ export async function checkAppStartupDependencies() {
 
   const missingDesktopFfmpeg = Boolean(isTauri && desktopDeps && !desktopDeps.ffmpegAvailable);
   const missingWebAssets = !hasModel || !hasWasm;
+  const needsWebInstall = !isTauri && (!modelOk || !wasmOk);
+  const missingNames = items.filter((it) => !it.ok).map((it) => it.label);
 
   return {
     isTauri,
-    allReady: !missingDesktopFfmpeg && !missingWebAssets,
+    allReady: !missingDesktopFfmpeg && !missingWebAssets && !needsWebInstall,
     needsFfmpegInstall: missingDesktopFfmpeg,
+    needsWebInstall,
     missingWebAssets,
+    missingNames,
     desktopDeps,
     items,
   };
+}
+
+export async function installWebComplements(onProgress) {
+  let cache = null;
+  try {
+    if (typeof caches !== 'undefined') {
+      cache = await caches.open(WEB_DEPS_CACHE_NAME);
+    }
+  } catch {}
+
+  for (let i = 0; i < WEB_COMPLEMENTS.length; i += 1) {
+    const comp = WEB_COMPLEMENTS[i];
+    if (onProgress) {
+      onProgress({
+        step: i + 1,
+        total: WEB_COMPLEMENTS.length,
+        label: comp.label,
+        pct: Math.round((i / WEB_COMPLEMENTS.length) * 100),
+      });
+    }
+    const res = await fetch(comp.url, { cache: 'reload' });
+    if (!res.ok) {
+      throw new Error(`No se pudo descargar ${comp.label} (HTTP ${res.status})`);
+    }
+    if (cache) {
+      await cache.put(comp.url, res.clone());
+    } else {
+      await res.arrayBuffer();
+    }
+  }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(WEB_DEPS_FLAG_KEY, '1');
+    }
+  } catch {}
+
+  if (onProgress) {
+    onProgress({
+      step: WEB_COMPLEMENTS.length,
+      total: WEB_COMPLEMENTS.length,
+      label: 'Completado',
+      pct: 100,
+    });
+  }
+  return checkAppStartupDependencies();
 }
 
 export async function authorizeAndInstallFfmpeg() {

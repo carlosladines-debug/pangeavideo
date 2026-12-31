@@ -10,6 +10,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { detectCurrentMobilePhone } from './mobile-guard.js';
 import {
+  checkAppStartupDependencies,
+  authorizeAndInstallFfmpeg,
+  installWebComplements,
+  restartApplication,
+} from './startup-check.js';
+import {
   DEFAULT_SETTINGS,
   FILTER_PRESETS,
   EFFECT_PRESETS,
@@ -752,6 +758,11 @@ const state = {
   adminFinance: { summary: null, events: [] },
   adminLoading: false,
   adminError: '',
+  startupDepsReport: null,
+  startupDepsInstalling: false,
+  startupDepsProgress: '',
+  startupDepsError: '',
+  startupDepsNeedsRestart: false,
   openAcc: {
     transform: true,
     blend: false,
@@ -5225,6 +5236,7 @@ function renderModal() {
     newProject: state.isCreatingNewProject ? L('Nuevo Proyecto', 'New Project') : L('Nombre del Proyecto', 'Project Name'),
     resumeProject: L('Retomar proyecto anterior', 'Resume Previous Project'),
     transitionHandles: L('Faltan fotogramas para la transición', 'Insufficient Frames for Transition'),
+    startupDeps: L('Complementos necesarios del equipo', 'Required System Complements'),
   };
 
   const bodies = {
@@ -5351,6 +5363,9 @@ function renderModal() {
       <div class="ext-row" style="margin-top:4px">
         <span style="display:inline-flex;align-items:center;gap:6px">${ico('layers', 'ico-sm')} ${L('Núcleos / Memoria', 'CPU Cores / RAM')}</span>
         <b>${navigator.hardwareConcurrency || 4} cores · ${navigator.deviceMemory || '8+'} GB</b>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px">
+        <button class="q-chip hot" id="openStartupDepsBtn" type="button">${ico('shield', 'ico-sm')} ${L('Revisar / Instalar complementos', 'Check / Install complements')}</button>
       </div>`,
     local: `<p style="margin:0;line-height:1.5;color:var(--ink)">${L('Tus videos, imágenes y audios <b>no se suben a la nube</b>. Todo el análisis, edición y exportación se procesa 100% localmente en tu equipo.', 'Your videos, images, and audio <b>never leave your computer</b>. All analysis, editing, and export run 100% locally.')}</p>`,
     help: `
@@ -5841,6 +5856,72 @@ function renderModal() {
           <button class="btn-export" id="confirmTrimTransBtn" type="button">${ico('scissors', 'ico-sm')} ${L('Recortar clips y aplicar', 'Trim clips & apply')}</button>
         </div>
       </div>`,
+    startupDeps: (() => {
+      const rep = state.startupDepsReport || { isTauri: false, allReady: false, items: [], missingNames: [] };
+      const missingText = (rep.missingNames || []).join(', ');
+      return `
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${
+            state.startupDepsNeedsRestart
+              ? `<div style="padding:10px 12px;border-radius:9px;border:1px solid rgba(46,184,114,0.45);background:rgba(46,184,114,0.12);color:var(--ok-ink);font-size:11.5px;line-height:1.45;font-weight:700">
+                   ${
+                     rep.isTauri
+                       ? L('✓ Todos los complementos se instalaron correctamente. Reinicia Pangea Video Studio para aplicar los cambios.', '✓ All complements installed successfully. Restart Pangea Video Studio to apply changes.')
+                       : L('✓ Todos los complementos se instalaron correctamente en tu navegador. Recarga la página para aplicar los cambios.', '✓ All complements installed successfully in your browser. Reload the page to apply changes.')
+                   }
+                 </div>`
+              : `<div style="font-size:11.5px;color:var(--ink);line-height:1.48">
+                   ${
+                     rep.allReady
+                       ? L('Tu equipo cuenta con todos los complementos necesarios para ejecutar Pangea Video Studio al 100%.', 'Your device has all required complements to run Pangea Video Studio at 100%.')
+                       : L(
+                           `Para que Pangea Video Studio funcione correctamente en tu equipo, necesita instalar: <b>${escapeHtml(missingText || 'complementos locales')}</b>.`,
+                           `To work properly on your device, Pangea Video Studio needs to install: <b>${escapeHtml(missingText || 'local complements')}</b>.`
+                         )
+                   }
+                 </div>`
+          }
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${(rep.items || [])
+              .map(
+                (it) => `<div class="ext-row" style="padding:7px 9px">
+                  <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                    <b style="font-size:11px;color:var(--ink)">${escapeHtml(it.label)}</b>
+                    <span style="font-size:9.5px;color:var(--muted)">${escapeHtml(it.detail)}</span>
+                  </div>
+                  <span class="ver-tag" style="color:${it.ok ? 'var(--ok-ink)' : 'var(--amber-ink)'};flex-shrink:0">${it.ok ? '✓ OK' : L('FALTA', 'MISSING')}</span>
+                </div>`
+              )
+              .join('')}
+          </div>
+          ${
+            state.startupDepsInstalling
+              ? `<div style="padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:11px;color:var(--ink);display:flex;align-items:center;gap:8px">
+                   <span>${escapeHtml(state.startupDepsProgress || L('Instalando complementos…', 'Installing complements…'))}</span>
+                 </div>`
+              : ''
+          }
+          ${
+            state.startupDepsError
+              ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:var(--danger-ink);font-size:11px">${escapeHtml(state.startupDepsError)}</div>`
+              : ''
+          }
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;flex-wrap:wrap">
+            ${
+              state.startupDepsNeedsRestart
+                ? `<button class="btn-export" id="restartAfterDepsBtn" type="button" style="width:100%;padding:10px">
+                     ${rep.isTauri ? L('Reiniciar programa ahora', 'Restart app now') : L('Recargar página ahora', 'Reload page now')}
+                   </button>`
+                : !rep.allReady
+                  ? `<button class="q-chip" id="skipStartupDepsBtn" type="button" ${state.startupDepsInstalling ? 'disabled' : ''}>${L('Más tarde', 'Later')}</button>
+                     <button class="btn-export" id="installStartupDepsBtn" type="button" ${state.startupDepsInstalling ? 'disabled' : ''}>
+                       ${state.startupDepsInstalling ? L('Instalando…', 'Installing…') : L('Aceptar e instalar complementos', 'Accept & install complements')}
+                     </button>`
+                  : `<button class="btn-export" id="skipStartupDepsBtn" type="button">${L('Listo', 'Done')}</button>`
+            }
+          </div>
+        </div>`;
+    })(),
   };
 
   const isWide = ['projects', 'batch', 'gallery', 'diag', 'pro'].includes(state.modal);
@@ -8015,6 +8096,56 @@ function bindEvents() {
     })
   );
   document.getElementById('masterRefreshBtn')?.addEventListener('click', () => loadAdminMasterData());
+  document.getElementById('openStartupDepsBtn')?.addEventListener('click', async () => {
+    state.startupDepsError = '';
+    state.startupDepsNeedsRestart = false;
+    state.startupDepsReport = await checkAppStartupDependencies();
+    state.modal = 'startupDeps';
+    renderApp();
+  });
+  document.getElementById('skipStartupDepsBtn')?.addEventListener('click', () => {
+    state.modal = null;
+    renderApp();
+  });
+  document.getElementById('restartAfterDepsBtn')?.addEventListener('click', () => {
+    restartApplication();
+  });
+  document.getElementById('installStartupDepsBtn')?.addEventListener('click', async () => {
+    if (state.startupDepsInstalling) return;
+    const rep = state.startupDepsReport;
+    state.startupDepsInstalling = true;
+    state.startupDepsError = '';
+    state.startupDepsProgress = rep?.isTauri
+      ? L('Instalando FFmpeg nativo en tu equipo…', 'Installing native FFmpeg on your device…')
+      : L('Descargando e instalando complementos locales…', 'Downloading and installing local complements…');
+    renderApp();
+    try {
+      if (rep?.needsFfmpegInstall) {
+        await authorizeAndInstallFfmpeg();
+      }
+      if (rep?.needsWebInstall) {
+        await installWebComplements(({ step, total, label }) => {
+          state.startupDepsProgress = `${L('Instalando', 'Installing')} (${step}/${total}): ${label}…`;
+          renderApp();
+        });
+      }
+      const nextReport = await checkAppStartupDependencies();
+      state.startupDepsReport = nextReport;
+      if (nextReport.allReady) {
+        state.startupDepsNeedsRestart = true;
+      } else {
+        state.startupDepsError = L(
+          'Algunos complementos aún requieren verificación manual. Intenta nuevamente.',
+          'Some complements still need manual verification. Please try again.'
+        );
+      }
+    } catch (err) {
+      state.startupDepsError = err?.message || L('No se pudo completar la instalación de complementos.', 'Could not complete complement installation.');
+    } finally {
+      state.startupDepsInstalling = false;
+      renderApp();
+    }
+  });
   document.getElementById('masterMemberSearch')?.addEventListener('input', (e) => {
     state.adminMemberQuery = e.target.value || '';
     const q = state.adminMemberQuery.trim().toLowerCase();
@@ -11505,6 +11636,16 @@ applyTheme(state.theme);
 maybeOpenDailyNewsModal();
 renderApp();
 billing.init().catch(() => {});
+// Automatic startup system & complement verification (Desktop FFmpeg + Web AI/WASM cache)
+checkAppStartupDependencies()
+  .then((report) => {
+    state.startupDepsReport = report;
+    if (!report.allReady && !state.modal) {
+      state.modal = 'startupDeps';
+      renderApp();
+    }
+  })
+  .catch(() => {});
 if (typeof window !== 'undefined' && typeof window.queryLocalFonts === 'function') {
   const armFirstGestureFontPrompt = () => {
     let triggered = false;
