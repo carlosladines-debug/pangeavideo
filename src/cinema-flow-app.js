@@ -1139,6 +1139,7 @@ function playRenderDoneSound() {
 }
 
 function notify(msg) {
+  if (detectCurrentMobilePhone()) return;
   state.toast = msg;
   const existing = document.getElementById('cfLiveToast');
   if (existing) {
@@ -6961,7 +6962,6 @@ function renderMobileStudio(host, selClip, totalDur, playPct) {
       </nav>
     </div>
     ${renderModal()}
-    <div class="sim-toast" id="cfLiveToast" style="display:${state.toast ? 'block' : 'none'}">${escapeHtml(state.toast)}</div>
   `;
 
   const stageLayer = document.getElementById('stageMediaLayer');
