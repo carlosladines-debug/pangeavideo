@@ -52,6 +52,7 @@ import {
   getSeasonGreetings,
   formatRemainingMembership,
   renderSeasonalPixelFrame,
+  renderAuthPixelBanner,
 } from './seasonal-badge.js';
 import {
   processBrandLogoFile,
@@ -133,6 +134,8 @@ function ico(name, cls = '') {
   const map = {
     film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>',
     user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    userPlus: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>',
+    eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -5509,14 +5512,12 @@ function renderModal() {
       : (() => {
           const mode = state.authTab === 'signup' ? 'signup' : 'login';
           return `
-            <div class="auth-modal-hero">
-              <img src="/assets/pangea-logo.png" alt="Pangea Studio" style="height:26px" />
-              <div style="font-size:15px;font-weight:900;color:#fff">${mode === 'signup' ? L('Crea tu cuenta Pangea Studio', 'Create your Pangea Studio account') : L('Bienvenido de vuelta', 'Welcome back')}</div>
-              <div style="font-size:10.5px;color:var(--muted)">${mode === 'signup' ? L('Guarda tu licencia, sincroniza tus beneficios y activa PRO cuando quieras.', 'Keep your license synced and unlock PRO anytime.') : L('Inicia sesión para activar tu licencia PRO y tu marca personalizada.', 'Sign in to activate your PRO license and custom branding.')}</div>
+            <div class="auth-pixel-frame">
+              <canvas id="authPixelBannerCanvas" class="auth-pixel-canvas" width="160" height="44"></canvas>
             </div>
-            <div class="step-seg" style="margin-top:4px">
-              <button class="step-seg-btn ${mode === 'login' ? 'active' : ''}" data-authtab="login" type="button">${L('Iniciar sesión', 'Sign in')}</button>
-              <button class="step-seg-btn ${mode === 'signup' ? 'active' : ''}" data-authtab="signup" type="button">${L('Crear cuenta', 'Create account')}</button>
+            <div style="text-align:center;margin-top:2px">
+              <div style="font-size:15px;font-weight:900;color:#fff;letter-spacing:-0.01em">${mode === 'signup' ? L('Crea tu cuenta', 'Create your account') : L('Iniciar sesión', 'Sign in')}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">${mode === 'signup' ? L('Sincroniza tu licencia y desbloquea beneficios PRO cuando quieras.', 'Sync your license and unlock PRO benefits anytime.') : L('Accede a tu licencia PRO, marca personalizada y tus proyectos.', 'Access your PRO license, custom brand, and projects.')}</div>
             </div>
             ${state.authError ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;font-size:11px">${escapeHtml(state.authError)}</div>` : ''}
             <form id="cfAuthForm" class="auth-form-stack">
@@ -5527,18 +5528,23 @@ function renderModal() {
               <div class="auth-field">
                 <label for="cfAuthPass">${L('Contraseña', 'Password')}</label>
                 <div class="auth-input-wrap">
-                  <input id="cfAuthPass" class="auth-input" type="${state.authShowPass ? 'text' : 'password'}" required minlength="6" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" placeholder="${L('Mínimo 6 caracteres', 'At least 6 characters')}" style="padding-right:36px" />
-                  <button class="auth-eye-btn" id="cfTogglePassBtn" type="button" title="${L('Mostrar / ocultar', 'Show / hide')}">${state.authShowPass ? '🙈' : '👁'}</button>
+                  <input id="cfAuthPass" class="auth-input" type="${state.authShowPass ? 'text' : 'password'}" required minlength="6" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" placeholder="${L('Mínimo 6 caracteres', 'At least 6 characters')}" style="padding-right:38px" />
+                  <button class="auth-eye-btn" id="cfTogglePassBtn" type="button" title="${L('Mostrar / ocultar', 'Show / hide')}">${ico(state.authShowPass ? 'eyeOff' : 'eye', 'ico-sm')}</button>
                 </div>
               </div>
               <button class="auth-submit-btn" id="cfAuthSubmitBtn" type="submit" ${state.authBusy ? 'disabled' : ''}>
-                ${state.authBusy ? L('Conectando…', 'Connecting…') : mode === 'signup' ? L('Crear cuenta gratis', 'Create free account') : L('Iniciar sesión', 'Sign in')}
+                ${ico(mode === 'signup' ? 'userPlus' : 'user', 'ico-sm')}
+                <span>${state.authBusy ? L('Conectando…', 'Connecting…') : mode === 'signup' ? L('Crear cuenta gratis', 'Create free account') : L('Iniciar sesión', 'Sign in')}</span>
+              </button>
+              <button class="auth-secondary-btn" id="cfSwitchAuthModeBtn" type="button">
+                ${ico(mode === 'signup' ? 'user' : 'userPlus', 'ico-sm')}
+                <span>${mode === 'signup' ? L('Ya tengo cuenta · Iniciar sesión', 'Already have an account · Sign in') : L('Crear cuenta nueva', 'Create new account')}</span>
               </button>
             </form>
             <div class="auth-perks-bar">
-              <div class="auth-perk">🔒 ${L('Videos 100% locales', '100% local videos')}</div>
-              <div class="auth-perk">⚡ ${L('Sincroniza tu PRO', 'Sync your PRO plan')}</div>
-              <div class="auth-perk">💻 ${L('Hasta 2 equipos', 'Up to 2 devices')}</div>
+              <div class="auth-perk">${ico('lock', 'ico-sm')}<span>${L('Videos 100% locales', '100% local videos')}</span></div>
+              <div class="auth-perk">${ico('sparkles', 'ico-sm')}<span>${L('Sincroniza tu PRO', 'Sync your PRO plan')}</span></div>
+              <div class="auth-perk">${ico('cpu', 'ico-sm')}<span>${L('Hasta 2 equipos', 'Up to 2 devices')}</span></div>
             </div>`;
         })(),
     adminMaster: `
@@ -10364,20 +10370,22 @@ function bindEvents() {
     notify(L('Sesión cerrada', 'Signed out'));
     renderApp();
   });
-  document.querySelectorAll('[data-authtab]').forEach((b) =>
-    b.addEventListener('click', () => {
-      state.authTab = b.dataset.authtab;
-      state.authError = '';
-      renderApp();
-    })
-  );
+  document.getElementById('cfSwitchAuthModeBtn')?.addEventListener('click', () => {
+    state.authTab = state.authTab === 'signup' ? 'login' : 'signup';
+    state.authError = '';
+    renderApp();
+  });
   document.getElementById('cfTogglePassBtn')?.addEventListener('click', () => {
     state.authShowPass = !state.authShowPass;
     const inp = document.getElementById('cfAuthPass');
     const btn = document.getElementById('cfTogglePassBtn');
     if (inp) inp.type = state.authShowPass ? 'text' : 'password';
-    if (btn) btn.textContent = state.authShowPass ? '🙈' : '👁';
+    if (btn) btn.innerHTML = ico(state.authShowPass ? 'eyeOff' : 'eye', 'ico-sm');
   });
+  const authPixelCanvas = document.getElementById('authPixelBannerCanvas');
+  if (authPixelCanvas) {
+    renderAuthPixelBanner(authPixelCanvas, { date: new Date(), lang: getCurrentLanguage(), tick: state.authPixelTick || 0 });
+  }
   document.getElementById('cfAuthForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const em = document.getElementById('cfAuthEmail')?.value?.trim();
@@ -10842,6 +10850,12 @@ setInterval(() => {
   state.memberTick++;
   syncMembershipPillUI();
 }, 3500);
+setInterval(() => {
+  const c = document.getElementById('authPixelBannerCanvas');
+  if (!c) return;
+  state.authPixelTick = ((state.authPixelTick || 0) + 1) % 10000;
+  renderAuthPixelBanner(c, { date: new Date(), lang: getCurrentLanguage(), tick: state.authPixelTick });
+}, 200);
 setInterval(sampleEditorResourcePct, 1000);
 
 if (typeof window !== 'undefined' && window.__TAURI_INTERNALS__) {
