@@ -4269,3 +4269,24 @@ input, textarea, select, [contenteditable='true'] {
 .mob-sheet-body .q-chip {
   font-size: 10px;
 }
+
+
+/* Keep dark preview canvas background on Text & Subtitle style cards even in Light Theme */
+[data-theme="light"] .sub-card,
+[data-theme="light"] .dyn-text-card,
+[data-theme="light"] .mob-item-card[data-mob-add-dyn],
+[data-theme="light"] .mob-item-card[data-mob-substyle] {
+  background: #14151b;
+  border-color: rgba(15, 23, 42, 0.22);
+  color: #f4f4f6;
+}
+[data-theme="light"] .mob-item-card[data-mob-add-dyn] small {
+  color: #cbd5e1;
+}
+[data-theme="light"] .sub-card.active,
+[data-theme="light"] .dyn-text-card.active,
+[data-theme="light"] .mob-item-card[data-mob-add-dyn].active,
+[data-theme="light"] .mob-item-card[data-mob-substyle].active {
+  background: #1c1414;
+  border-color: var(--brand);
+}
