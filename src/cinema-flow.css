@@ -4197,3 +4197,49 @@ input, textarea, select, [contenteditable='true'] {
   justify-content: space-between;
   gap: 8px;
 }
+
+
+/* Theme-aware contrast for Pangea original logo & Account button (Light Theme) */
+[data-theme="light"] .brand-lockup img[src*="pangea-logo"],
+[data-theme="light"] .mob-brand-btn img[src*="pangea-logo"],
+[data-theme="light"] .app-splash-logo {
+  filter: invert(1) hue-rotate(180deg) contrast(1.18);
+}
+[data-theme="light"] .auth-top-btn {
+  border-color: rgba(2, 132, 199, 0.5);
+  background: rgba(14, 165, 233, 0.12);
+  color: #0c4a6e;
+  box-shadow: none;
+}
+[data-theme="light"] .auth-top-btn:hover {
+  background: rgba(14, 165, 233, 0.22);
+  color: #082f49;
+}
+[data-theme="light"] .auth-top-btn.signed-in {
+  border-color: rgba(22, 163, 74, 0.5);
+  background: rgba(34, 197, 94, 0.14);
+  color: #14532d;
+}
+[data-theme="light"] .mob-plan-dot.is-free {
+  background: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+[data-theme="light"] .mob-tool-btn.active {
+  color: #111827;
+  background: rgba(255, 69, 0, 0.12);
+}
+[data-theme="light"] .mob-timeline {
+  background: #eceef2;
+}
+[data-theme="light"] .mob-track-row {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+[data-theme="light"] .mob-track-tag {
+  color: rgba(15, 23, 42, 0.55);
+}
+[data-theme="light"] .mob-float-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.18);
+  color: #111827;
+}
