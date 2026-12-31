@@ -5215,6 +5215,7 @@ function renderModal() {
     brand: L('Personalizar Marca y Logo (PRO Anual)', 'Custom Branding (PRO Annual)'),
     pro: L('Membresía PRO · Pangea Studio', 'PRO Membership · Pangea Studio'),
     auth: st.user ? L('Mi Cuenta · Pangea Studio', 'My Account · Pangea Studio') : L('Iniciar Sesión · Pangea Studio', 'Sign In · Pangea Studio'),
+    signupConfirm: L('Confirma tu correo · Pangea Studio', 'Confirm your email · Pangea Studio'),
     adminMaster: L('Panel Master · Administrador', 'Master Panel · Administrator'),
     newProject: state.isCreatingNewProject ? L('Nuevo Proyecto', 'New Project') : L('Nombre del Proyecto', 'Project Name'),
     resumeProject: L('Retomar proyecto anterior', 'Resume Previous Project'),
@@ -5510,29 +5511,7 @@ function renderModal() {
               <button class="q-chip" id="cfSignOutBtn" style="padding:0 14px" type="button">${L('Cerrar sesión', 'Sign out')}</button>
             </div>`;
         })()
-      : state.authConfirmSentEmail
-        ? `
-            <div class="auth-pixel-frame">
-              <canvas id="authPixelBannerCanvas" class="auth-pixel-canvas" width="384" height="90"></canvas>
-            </div>
-            <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:10px 6px 4px">
-              <div style="width:46px;height:46px;border-radius:12px;background:rgba(255,69,0,0.14);border:1px solid rgba(255,69,0,0.45);color:var(--brand);display:flex;align-items:center;justify-content:center">
-                ${ico('mail')}
-              </div>
-              <div style="font-size:15px;font-weight:900;color:#fff">${L('Revisa tu correo para confirmar', 'Check your email to confirm')}</div>
-              <div style="font-size:11.5px;color:var(--muted);line-height:1.5">
-                ${L('Enviamos un enlace de confirmación a', 'We sent a confirmation link to')}<br />
-                <b style="color:#fff">${escapeHtml(state.authConfirmSentEmail)}</b>
-              </div>
-              <div style="font-size:10.5px;color:var(--muted);background:rgba(255,255,255,0.03);border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.45;width:100%">
-                ${L('Abre tu bandeja de entrada (o carpeta de Spam / Promociones) y haz clic en el botón de confirmación para activar tu cuenta.', 'Open your inbox (or Spam / Promotions folder) and click the confirmation button to activate your account.')}
-              </div>
-              <button class="auth-submit-btn" id="cfAuthBackToLoginBtn" type="button" style="margin-top:4px">
-                ${ico('user', 'ico-sm')}
-                <span>${L('Ir a Iniciar sesión', 'Go to Sign in')}</span>
-              </button>
-            </div>`
-        : (() => {
+      : (() => {
           const mode = state.authTab === 'signup' ? 'signup' : 'login';
           return `
             <div class="auth-pixel-frame">
@@ -5564,6 +5543,23 @@ function renderModal() {
               </button>
             </form>`;
         })(),
+    signupConfirm: `
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:8px 4px 2px">
+        <div style="width:48px;height:48px;border-radius:14px;background:rgba(255,69,0,0.14);border:1px solid rgba(255,69,0,0.45);color:var(--brand);display:flex;align-items:center;justify-content:center">
+          ${ico('mail')}
+        </div>
+        <div style="font-size:15px;font-weight:900;color:#fff">${L('Revisa tu correo para confirmar tu cuenta', 'Check your email to confirm your account')}</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.5">
+          ${L('Te enviamos un enlace de verificación a', 'We sent a verification link to')}<br />
+          <b style="color:#fff">${escapeHtml(state.authConfirmSentEmail || '')}</b>
+        </div>
+        <div style="font-size:10.5px;color:var(--muted);background:rgba(255,255,255,0.03);border:1px solid var(--line);border-radius:8px;padding:9px 11px;line-height:1.45;width:100%">
+          ${L('Abre tu bandeja de entrada (o revisa Spam / Promociones) y confirma tu correo para activar tu cuenta.', 'Open your inbox (or check Spam / Promotions) and confirm your email to activate your account.')}
+        </div>
+        <button class="auth-submit-btn" id="cfSignupConfirmOkBtn" type="button" style="margin-top:4px">
+          <span>${L('Aceptar', 'Accept')}</span>
+        </button>
+      </div>`,
     adminMaster: `
       <div class="step-seg" style="margin-bottom:10px">
         <button class="step-seg-btn ${state.adminMasterTab === 'coupons' ? 'active' : ''}" data-mastertab="coupons" type="button">${ico('sparkles', 'ico-sm')} ${L('Cupones Polar', 'Polar Coupons')}</button>
@@ -10387,10 +10383,11 @@ function bindEvents() {
     notify(L('Sesión cerrada', 'Signed out'));
     renderApp();
   });
-  document.getElementById('cfAuthBackToLoginBtn')?.addEventListener('click', () => {
+  document.getElementById('cfSignupConfirmOkBtn')?.addEventListener('click', () => {
     state.authConfirmSentEmail = '';
     state.authTab = 'login';
     state.authError = '';
+    state.modal = null;
     renderApp();
   });
   document.getElementById('cfSwitchAuthModeBtn')?.addEventListener('click', () => {
@@ -10423,7 +10420,7 @@ function bindEvents() {
         await billing.signUpWithEmail(em, pw);
         state.authBusy = false;
         state.authConfirmSentEmail = em;
-        notify(L('Revisa tu correo para confirmar tu cuenta', 'Check your email to confirm your account'));
+        state.modal = 'signupConfirm';
         renderApp();
       } else {
         await billing.signInWithEmail(em, pw);
