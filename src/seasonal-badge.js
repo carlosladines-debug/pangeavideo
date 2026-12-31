@@ -196,6 +196,7 @@ const PIXEL_FONT_5X5 = {
   L: ['10000', '10000', '10000', '10000', '11111'],
   M: ['10001', '11011', '10101', '10001', '10001'],
   N: ['10001', '11001', '10101', '10011', '10001'],
+  Ñ: ['10001', '11001', '10101', '10011', '10001'],
   O: ['01110', '10001', '10001', '10001', '01110'],
   P: ['11110', '10001', '11110', '10000', '10000'],
   Q: ['01110', '10001', '10101', '10010', '01101'],
@@ -219,144 +220,173 @@ const PIXEL_FONT_5X5 = {
   8: ['01110', '10001', '01110', '10001', '01110'],
   9: ['01110', '10001', '01111', '00001', '01110'],
   '!': ['1', '1', '1', '0', '1'],
+  '¡': ['1', '0', '1', '1', '1'],
   '.': ['0', '0', '0', '0', '1'],
   '%': ['1001', '0010', '0100', '1001', '0000'],
   ' ': ['00', '00', '00', '00', '00'],
 };
 
-function measurePixelText(text, scale = 1) {
-  const clean = String(text || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function sanitizePixelStr(text) {
+  return String(text || '')
+    .toUpperCase()
+    .replace(/Ñ/g, '\u0001')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0001/g, 'Ñ');
+}
+
+function measurePixelText(text, scale = 1, letterGap = 1) {
+  const clean = sanitizePixelStr(text);
   let w = 0;
   for (let i = 0; i < clean.length; i++) {
     const g = PIXEL_FONT_5X5[clean[i]] || PIXEL_FONT_5X5[' '];
-    w += (g[0].length + 1) * scale;
+    w += (g[0].length + letterGap) * scale;
   }
-  return Math.max(0, w - scale);
-}
-
-function drawPixelText(ctx, text, cx, y, color, scale = 1) {
-  const clean = String(text || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const totalW = measurePixelText(clean, scale);
-  let x = Math.round(cx - totalW / 2);
-  ctx.fillStyle = color;
-  for (let i = 0; i < clean.length; i++) {
-    const g = PIXEL_FONT_5X5[clean[i]] || PIXEL_FONT_5X5[' '];
-    for (let r = 0; r < g.length; r++) {
-      for (let c = 0; c < g[r].length; c++) {
-        if (g[r][c] === '1') {
-          ctx.fillRect(x + c * scale, y + r * scale, scale, scale);
-        }
-      }
-    }
-    x += (g[0].length + 1) * scale;
-  }
-}
-
-function drawPixelFirework(ctx, cx, cy, tick, phaseOffset, color) {
-  const p = (tick + phaseOffset) % 7;
-  if (p === 0) {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(cx, cy, 2, 2);
-    return;
-  }
-  const r = Math.min(7, p + 1);
-  ctx.fillStyle = p >= 5 ? 'rgba(255,255,255,0.45)' : color;
-  const pts = [
-    [cx - r, cy], [cx + r, cy], [cx, cy - r], [cx, cy + r],
-    [cx - Math.round(r * 0.7), cy - Math.round(r * 0.7)],
-    [cx + Math.round(r * 0.7), cy - Math.round(r * 0.7)],
-    [cx - Math.round(r * 0.7), cy + Math.round(r * 0.7)],
-    [cx + Math.round(r * 0.7), cy + Math.round(r * 0.7)],
-  ];
-  pts.forEach(([x, y]) => ctx.fillRect(x, y, 1, 1));
+  return Math.max(0, w - letterGap * scale);
 }
 
 /**
- * Renders an animated retro Pixel-Art LED marquee (160x44 logical pixels) for the Login modal.
- * Alternates between "PANGEA STUDIO / VIDEO STUDIO" and the active international holiday.
+ * Renders an animated retro LED Pixel-Art display for the Login modal.
+ * Uses a sharp LED dot-matrix (cell pitch = 3px, 2px lit LED + 1px dark housing gap).
+ * Alternates between the exact "PANGEA / STUDIO | VIDEO / STUDIO" pixel-art logo lockup
+ * and the active international holiday (e.g. "¡FELIZ AÑO NUEVO 2027!").
  */
 export function renderAuthPixelBanner(canvas, { date = new Date(), lang = 'es', tick = 0 } = {}) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const W = canvas.width;
-  const H = canvas.height;
-  ctx.imageSmoothingEnabled = false;
 
-  // Dark LED matrix backdrop
-  ctx.fillStyle = '#080a0f';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#111521';
-  for (let gy = 2; gy < H; gy += 4) {
-    for (let gx = 2; gx < W; gx += 4) {
-      ctx.fillRect(gx, gy, 1, 1);
+  const PITCH = 3; // 3px per LED cell (2px lit LED + 1px dark gap)
+  const cols = Math.floor(canvas.width / PITCH);
+  const rows = Math.floor(canvas.height / PITCH);
+
+  // Dark LED panel background + subtle unlit matrix dots
+  ctx.fillStyle = '#07080d';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#12151f';
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      ctx.fillRect(c * PITCH + 1, r * PITCH + 1, PITCH - 1, PITCH - 1);
     }
   }
 
-  // Pixel border accents
-  ctx.fillStyle = '#1f2536';
-  ctx.fillRect(0, 0, W, 1);
-  ctx.fillRect(0, H - 1, W, 1);
+  const setLed = (gx, gy, color) => {
+    const rx = Math.round(gx);
+    const ry = Math.round(gy);
+    if (rx < 0 || rx >= cols || ry < 0 || ry >= rows) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(rx * PITCH + 1, ry * PITCH + 1, PITCH - 1, PITCH - 1);
+  };
+
+  const drawLedText = (text, cx, y, color, scale = 1, letterGap = 1) => {
+    const clean = sanitizePixelStr(text);
+    const totalW = measurePixelText(clean, scale, letterGap);
+    let x = Math.round(cx - totalW / 2);
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      const g = PIXEL_FONT_5X5[ch] || PIXEL_FONT_5X5[' '];
+      // Draw crisp tilde above Ñ
+      if (ch === 'Ñ') {
+        for (let tc = 1; tc <= 3; tc++) {
+          for (let sy = 0; sy < scale; sy++) {
+            for (let sx = 0; sx < scale; sx++) {
+              setLed(x + tc * scale + sx, y - 2 * scale + sy, color);
+            }
+          }
+        }
+      }
+      for (let r = 0; r < g.length; r++) {
+        for (let c = 0; c < g[r].length; c++) {
+          if (g[r][c] === '1') {
+            for (let sy = 0; sy < scale; sy++) {
+              for (let sx = 0; sx < scale; sx++) {
+                setLed(x + c * scale + sx, y + r * scale + sy, color);
+              }
+            }
+          }
+        }
+      }
+      x += (g[0].length + letterGap) * scale;
+    }
+  };
+
+  const drawLedFirework = (cx, cy, phaseOffset, color) => {
+    const p = (tick + phaseOffset) % 8;
+    if (p === 0) {
+      setLed(cx, cy, '#ffffff');
+      return;
+    }
+    const rad = Math.min(7, p + 1);
+    const col = p >= 6 ? '#334155' : color;
+    const d = Math.round(rad * 0.72);
+    [
+      [cx - rad, cy], [cx + rad, cy], [cx, cy - rad], [cx, cy + rad],
+      [cx - d, cy - d], [cx + d, cy - d], [cx - d, cy + d], [cx + d, cy + d],
+    ].forEach(([fx, fy]) => setLed(fx, fy, col));
+  };
 
   const season = getActiveSeason(date);
-  const slide = Math.floor(tick / 16) % 2; // alternates every ~3.2s at 200ms/tick
-  const localTick = tick % 16;
-
-  // Subtle scan-wipe transition on slide change (first 2 ticks)
-  const wipeOffset = localTick === 0 ? 3 : localTick === 1 ? 1 : 0;
+  const slide = Math.floor(tick / 18) % 2; // alternates every ~3.6s
+  const localTick = tick % 18;
+  const wipeY = localTick === 0 ? 2 : localTick === 1 ? 1 : 0;
 
   if (slide === 0) {
-    // Scene 1: PANGEA STUDIO + VIDEO STUDIO pixel-art brand display
-    const starCol = tick % 2 === 0 ? '#ff6b35' : '#fde047';
-    // Animated pixel film-frame corners
-    ctx.fillStyle = '#ff4500';
-    for (let y = 5; y < H - 5; y += 6) {
-      ctx.fillRect(5, y, 2, 3);
-      ctx.fillRect(W - 7, y, 2, 3);
-    }
-    // Twinkling pixel stars
-    ctx.fillStyle = starCol;
-    ctx.fillRect(15, 9 + (tick % 2), 2, 2);
-    ctx.fillRect(W - 18, 28 - (tick % 2), 2, 2);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(19, 31, 1, 1);
-    ctx.fillRect(W - 16, 10, 1, 1);
+    // Scene 1: Exact PANGEA / STUDIO  |  VIDEO / STUDIO pixel-art logo lockup
+    const divX = Math.round(cols * 0.62);
+    const leftCx = Math.round(divX * 0.5) + 1;
+    const rightCx = Math.round((divX + cols) * 0.5) - 1;
 
-    drawPixelText(ctx, 'PANGEA STUDIO', W / 2, 10 + wipeOffset, '#ffffff', 2);
-    drawPixelText(ctx, 'VIDEO STUDIO', W / 2, 27 + wipeOffset, '#ff5a1f', 1);
-    // Subtle underline bar
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(Math.round(W / 2 - 28), 35, 56, 1);
+    // Subtle animated pixel shimmer sweep across the logo
+    const sweepX = ((tick * 4) % (cols + 20)) - 10;
+    const leftMainCol = Math.abs(sweepX - leftCx) < 12 ? '#fff7ed' : '#ffffff';
+
+    // Left: PANGEA (bold 2x white) + STUDIO (orange-red with wide tracking)
+    drawLedText('PANGEA', leftCx, 6 + wipeY, leftMainCol, 2, 1);
+    drawLedText('STUDIO', leftCx, 20 + wipeY, '#ff3b00', 1, 2);
+
+    // Center vertical pixel divider
+    for (let y = 5; y <= rows - 6; y++) {
+      setLed(divX, y, '#475569');
+    }
+
+    // Right: VIDEO (white) + STUDIO (orange-red)
+    drawLedText('VIDEO', rightCx, 8 + wipeY, '#ffffff', 1, 1);
+    drawLedText('STUDIO', rightCx, 17 + wipeY, '#ff3b00', 1, 1);
+
+    // Corner pixel indicator dots
+    const accent = tick % 2 === 0 ? '#ff4500' : '#fb923c';
+    setLed(3, 3, accent);
+    setLed(cols - 4, 3, accent);
+    setLed(3, rows - 4, '#38bdf8');
+    setLed(cols - 4, rows - 4, '#38bdf8');
     return;
   }
 
-  // Scene 2: International Holiday pixel-art greeting!
+  // Scene 2: International Holiday pixel-art greeting (with real Ñ!)
   const targetYear = date.getMonth() + 1 === 12 ? date.getFullYear() + 1 : date.getFullYear();
-  let line1 = lang === 'en' ? 'CINEMA FLOW V2.0' : 'CINEMA FLOW V2.0';
-  let line2 = lang === 'en' ? '100% LOCAL STUDIO' : '100% LOCAL STUDIO';
+  let line1 = 'CINEMA FLOW V2.0';
+  let line2 = '100% LOCAL STUDIO';
   let col1 = '#38bdf8';
   let col2 = '#facc15';
+  let scale2 = 1;
 
   if (season === 'newyear') {
-    line1 = lang === 'en' ? 'HAPPY NEW YEAR' : 'FELIZ ANO NUEVO';
+    line1 = lang === 'en' ? 'HAPPY NEW YEAR' : 'FELIZ AÑO NUEVO';
     line2 = `${targetYear}`;
     col1 = '#fde047';
-    col2 = '#38bdf8';
-    drawPixelFirework(ctx, 18, 14, tick, 0, '#fde047');
-    drawPixelFirework(ctx, W - 18, 16, tick, 3, '#f472b6');
-    drawPixelFirework(ctx, 26, 32, tick, 5, '#38bdf8');
-    drawPixelFirework(ctx, W - 26, 31, tick, 2, '#4ade80');
+    col2 = '#ffffff';
+    scale2 = 2;
+    drawLedFirework(11, 10, 0, '#fde047');
+    drawLedFirework(cols - 12, 11, 3, '#f472b6');
+    drawLedFirework(18, 22, 5, '#38bdf8');
+    drawLedFirework(cols - 19, 22, 2, '#4ade80');
   } else if (season === 'christmas') {
     line1 = lang === 'en' ? 'MERRY CHRISTMAS' : 'FELIZ NAVIDAD';
     line2 = 'PANGEA STUDIO';
     col1 = '#4ade80';
     col2 = '#ef4444';
-    // Falling pixel snow
-    ctx.fillStyle = '#e0f2fe';
-    for (let s = 0; s < 10; s++) {
-      const sx = (s * 17 + 7) % W;
-      const sy = (tick * 2 + s * 9) % H;
-      ctx.fillRect(sx, sy, 1, 1);
+    for (let s = 0; s < 14; s++) {
+      setLed((s * 11 + 5) % cols, (tick + s * 5) % rows, '#e0f2fe');
     }
   } else if (season === 'valentine') {
     line1 = lang === 'en' ? 'HAPPY VALENTINES' : 'FELIZ SAN VALENTIN';
@@ -364,13 +394,11 @@ export function renderAuthPixelBanner(canvas, { date = new Date(), lang = 'es', 
     col1 = '#fb7185';
     col2 = '#fde047';
     const hc = tick % 2 === 0 ? '#f43f5e' : '#fb7185';
-    ctx.fillStyle = hc;
-    [[14, 18], [W - 18, 18]].forEach(([hx, hy]) => {
-      ctx.fillRect(hx, hy, 2, 2);
-      ctx.fillRect(hx + 3, hy, 2, 2);
-      ctx.fillRect(hx, hy + 2, 5, 2);
-      ctx.fillRect(hx + 1, hy + 4, 3, 1);
-      ctx.fillRect(hx + 2, hy + 5, 1, 1);
+    [[9, 13], [cols - 14, 13]].forEach(([hx, hy]) => {
+      setLed(hx, hy, hc); setLed(hx + 1, hy, hc); setLed(hx + 3, hy, hc); setLed(hx + 4, hy, hc);
+      for (let i = 0; i < 5; i++) setLed(hx + i, hy + 1, hc);
+      for (let i = 1; i < 4; i++) setLed(hx + i, hy + 2, hc);
+      setLed(hx + 2, hy + 3, hc);
     });
   } else if (season === 'halloween') {
     line1 = 'FELIZ HALLOWEEN';
@@ -399,6 +427,6 @@ export function renderAuthPixelBanner(canvas, { date = new Date(), lang = 'es', 
     col2 = '#f472b6';
   }
 
-  drawPixelText(ctx, line1, W / 2, 10 + wipeOffset, col1, 1);
-  drawPixelText(ctx, line2, W / 2, 22 + wipeOffset, col2, season === 'newyear' ? 2 : 1);
+  drawLedText(line1, cols / 2, 7 + wipeY, col1, 1, 1);
+  drawLedText(line2, cols / 2, (scale2 === 2 ? 15 : 18) + wipeY, col2, scale2, scale2 === 2 ? 2 : 1);
 }
