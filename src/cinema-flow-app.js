@@ -5513,11 +5513,10 @@ function renderModal() {
           const mode = state.authTab === 'signup' ? 'signup' : 'login';
           return `
             <div class="auth-pixel-frame">
-              <canvas id="authPixelBannerCanvas" class="auth-pixel-canvas" width="160" height="44"></canvas>
+              <canvas id="authPixelBannerCanvas" class="auth-pixel-canvas" width="384" height="90"></canvas>
             </div>
             <div style="text-align:center;margin-top:2px">
               <div style="font-size:15px;font-weight:900;color:#fff;letter-spacing:-0.01em">${mode === 'signup' ? L('Crea tu cuenta', 'Create your account') : L('Iniciar sesión', 'Sign in')}</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px">${mode === 'signup' ? L('Sincroniza tu licencia y desbloquea beneficios PRO cuando quieras.', 'Sync your license and unlock PRO benefits anytime.') : L('Accede a tu licencia PRO, marca personalizada y tus proyectos.', 'Access your PRO license, custom brand, and projects.')}</div>
             </div>
             ${state.authError ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;font-size:11px">${escapeHtml(state.authError)}</div>` : ''}
             <form id="cfAuthForm" class="auth-form-stack">
@@ -5540,12 +5539,7 @@ function renderModal() {
                 ${ico(mode === 'signup' ? 'user' : 'userPlus', 'ico-sm')}
                 <span>${mode === 'signup' ? L('Ya tengo cuenta · Iniciar sesión', 'Already have an account · Sign in') : L('Crear cuenta nueva', 'Create new account')}</span>
               </button>
-            </form>
-            <div class="auth-perks-bar">
-              <div class="auth-perk">${ico('lock', 'ico-sm')}<span>${L('Videos 100% locales', '100% local videos')}</span></div>
-              <div class="auth-perk">${ico('sparkles', 'ico-sm')}<span>${L('Sincroniza tu PRO', 'Sync your PRO plan')}</span></div>
-              <div class="auth-perk">${ico('cpu', 'ico-sm')}<span>${L('Hasta 2 equipos', 'Up to 2 devices')}</span></div>
-            </div>`;
+            </form>`;
         })(),
     adminMaster: `
       <div class="step-seg" style="margin-bottom:10px">
