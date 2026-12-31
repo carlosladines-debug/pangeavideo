@@ -134,6 +134,7 @@ function ico(name, cls = '') {
   const map = {
     film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>',
     user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     userPlus: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>',
     eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -5509,7 +5510,29 @@ function renderModal() {
               <button class="q-chip" id="cfSignOutBtn" style="padding:0 14px" type="button">${L('Cerrar sesión', 'Sign out')}</button>
             </div>`;
         })()
-      : (() => {
+      : state.authConfirmSentEmail
+        ? `
+            <div class="auth-pixel-frame">
+              <canvas id="authPixelBannerCanvas" class="auth-pixel-canvas" width="384" height="90"></canvas>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:10px 6px 4px">
+              <div style="width:46px;height:46px;border-radius:12px;background:rgba(255,69,0,0.14);border:1px solid rgba(255,69,0,0.45);color:var(--brand);display:flex;align-items:center;justify-content:center">
+                ${ico('mail')}
+              </div>
+              <div style="font-size:15px;font-weight:900;color:#fff">${L('Revisa tu correo para confirmar', 'Check your email to confirm')}</div>
+              <div style="font-size:11.5px;color:var(--muted);line-height:1.5">
+                ${L('Enviamos un enlace de confirmación a', 'We sent a confirmation link to')}<br />
+                <b style="color:#fff">${escapeHtml(state.authConfirmSentEmail)}</b>
+              </div>
+              <div style="font-size:10.5px;color:var(--muted);background:rgba(255,255,255,0.03);border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.45;width:100%">
+                ${L('Abre tu bandeja de entrada (o carpeta de Spam / Promociones) y haz clic en el botón de confirmación para activar tu cuenta.', 'Open your inbox (or Spam / Promotions folder) and click the confirmation button to activate your account.')}
+              </div>
+              <button class="auth-submit-btn" id="cfAuthBackToLoginBtn" type="button" style="margin-top:4px">
+                ${ico('user', 'ico-sm')}
+                <span>${L('Ir a Iniciar sesión', 'Go to Sign in')}</span>
+              </button>
+            </div>`
+        : (() => {
           const mode = state.authTab === 'signup' ? 'signup' : 'login';
           return `
             <div class="auth-pixel-frame">
@@ -10364,7 +10387,14 @@ function bindEvents() {
     notify(L('Sesión cerrada', 'Signed out'));
     renderApp();
   });
+  document.getElementById('cfAuthBackToLoginBtn')?.addEventListener('click', () => {
+    state.authConfirmSentEmail = '';
+    state.authTab = 'login';
+    state.authError = '';
+    renderApp();
+  });
   document.getElementById('cfSwitchAuthModeBtn')?.addEventListener('click', () => {
+    state.authConfirmSentEmail = '';
     state.authTab = state.authTab === 'signup' ? 'login' : 'signup';
     state.authError = '';
     renderApp();
@@ -10392,8 +10422,8 @@ function bindEvents() {
       if (state.authTab === 'signup') {
         await billing.signUpWithEmail(em, pw);
         state.authBusy = false;
-        state.modal = null;
-        notify(L('Cuenta creada · revisa tu correo', 'Account created · check your email'));
+        state.authConfirmSentEmail = em;
+        notify(L('Revisa tu correo para confirmar tu cuenta', 'Check your email to confirm your account'));
         renderApp();
       } else {
         await billing.signInWithEmail(em, pw);
