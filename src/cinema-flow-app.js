@@ -6720,9 +6720,9 @@ function renderMobileSheetContent(tool, selClip) {
             const locked = !isAnnual && isDynTextStyleAnnualOnly(name);
             return `<button class="mob-item-card" data-mob-add-dyn="${escapeHtml(name)}" type="button" style="position:relative;min-height:58px">
               ${locked ? '<span class="pro-lock-badge">ANUAL</span>' : ''}
-              <small style="font-size:7.5px;color:var(--muted);font-weight:600">${tTop}</small>
+              <small style="font-size:7.5px;color:#cbd5e1;font-weight:600">${tTop}</small>
               <b style="font-size:12px;line-height:1.1;${stMain}">${tMain}</b>
-              <small style="font-size:7.5px;color:var(--muted);${stBot}">${tBot}</small>
+              <small style="font-size:7.5px;color:#e2e8f0;${stBot}">${tBot}</small>
             </button>`;
           })
           .join('')}
